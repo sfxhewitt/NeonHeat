@@ -1,6 +1,7 @@
 /**
  * What props really break into: the piece_* meshes of props.glb with the props' own textures, flown like the rest of the
- * debris. One pool per material (planks, plastic, metal, stone, card), so only what is actually broken costs a draw call.
+ * debris. Which prop makes which pieces is its own `breaks` field in props.json, by way of `breaks` in content/fx.json. Two
+ * pools, so never more than two draw calls, and none when nothing is broken. Glass props have no pieces: they make shards.
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, GLSL3, Mesh, NoBlending, ShaderMaterial, type Object3D, type Texture } from 'three';
 import type { RenderApi } from '../core/contracts';
@@ -13,7 +14,8 @@ import { Pool, type Layout } from './pool';
 const LAYOUT: Layout = [['aP', 4], ['aV', 4], ['aR', 4], ['aB', 4], ['aS', 4]];
 const DRAG = 0.15;
 const KEEP = 0.5;
-const CAPACITY = 40;
+const CAPACITY = 48;
+const GROUPS = [['plank', 'card'], ['plastic', 'metal', 'stone']];
 
 const VS = VERT + /* glsl */ `
 in vec3 normal2;
@@ -76,10 +78,12 @@ void main() {
 
 interface Family {
   pool: Pool;
+  /** Its pieces: number in the merged mesh and half thickness. */
+  first: number;
   half: number[];
 }
 
-/** Merges the pieces of one family; each vertex knows which piece it belongs to. */
+/** Merges pieces into one mesh; each vertex knows which piece it belongs to. */
 function merge(meshes: Mesh[]): { geo: BufferGeometry; half: number[] } {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], which: number[] = [], index: number[] = [], half: number[] = [];
   meshes.forEach((m, k) => {
@@ -109,6 +113,7 @@ function merge(meshes: Mesh[]): { geo: BufferGeometry; half: number[] } {
 
 export class Pieces {
   readonly families = new Map<string, Family>();
+  readonly pools: Pool[] = [];
 
   /** The renderer has already loaded the props: borrow its meshes and textures rather than load them twice. */
   constructor(private readonly env: Env, private readonly rng: Rng, linear: boolean) {
@@ -127,9 +132,18 @@ export class Pieces {
       glslVersion: GLSL3, name: 'fx-pieces', vertexShader: VS, fragmentShader: FS, defines: linear ? { HDR_LINEAR: 1 } : {},
       uniforms: { ...env.u, tBase: { value: pack.atlas.base }, tNr: { value: pack.atlas.nr }, tMask: { value: pack.atlas.mask } }, blending: NoBlending, side: DoubleSide,
     });
-    for (const [name, meshes] of found) {
-      const { geo, half } = merge(meshes);
-      this.families.set(name, { pool: new Pool(geo, CAPACITY, LAYOUT, mat, env.render.scene, 1), half });
+    for (const group of GROUPS) {
+      const names = group.filter((n) => found.has(n));
+      if (!names.length) continue;
+      const { geo, half } = merge(names.flatMap((n) => found.get(n)!));
+      const pool = new Pool(geo, CAPACITY, LAYOUT, mat, env.render.scene, 1);
+      this.pools.push(pool);
+      let first = 0;
+      for (const n of names) {
+        const count = found.get(n)!.length;
+        this.families.set(n, { pool, first, half: half.slice(first, first + count) });
+        first += count;
+      }
     }
   }
 
@@ -155,7 +169,7 @@ export class Pieces {
     rx /= l; ry /= l; rz /= l;
     a[o + 8] = rx; a[o + 9] = ry; a[o + 10] = rz; a[o + 11] = rng.sign() * rng.range(3, 11) / Math.max(0.5, scale);
     a[o + 12] = t1; a[o + 13] = t2; a[o + 14] = fl - f.half[k]! * s; a[o + 15] = rng.next();
-    a[o + 16] = s; a[o + 17] = k; a[o + 18] = f.half[k]!; a[o + 19] = bounce;
+    a[o + 16] = s; a[o + 17] = f.first + k; a[o + 18] = f.half[k]!; a[o + 19] = bounce;
     return true;
   }
 }

@@ -4,7 +4,7 @@
  *   const fx = (await import('/labs/fx.scenes.ts')).attach(__lab); fx.slow(true); fx.go('glass'); fx.world(0.1);
  */
 import { Vector3, type PerspectiveCamera } from 'three';
-import type { BulletView, EnemyType, EventBus, GameEvents, PropDef, RenderApi, Surface, TimeState, Vec3Tuple, WeaponId } from '../src/core/contracts';
+import type { BulletView, EnemyType, EventBus, GameEvents, LevelData, PropDef, RenderApi, Surface, TimeState, Vec3Tuple, WeaponId } from '../src/core/contracts';
 
 interface Round extends BulletView { owner?: 'hero' | number; damage?: number; pierce?: number; left?: number; passed?: number; whizzed?: boolean }
 interface Lab {
@@ -108,7 +108,12 @@ export function attach(lab: Lab) {
     slamFloor: () => { cam(1.9, 1.55, 3.7, -0.2, 0.35, 1.2, 50); bus.emit('bodyImpact', { id: 901, pos: new Vector3(-0.2, 0, 1.2), normal: new Vector3(0, 1, 0), speed: 12, surface: 'concrete' }); },
     knock: () => { cam(-2.7, 1.65, 5.0, -4.9, 1.45, 3.4, 50); bus.emit('bodyImpact', { id: 901, pos: new Vector3(-5.0, 1.4, 3.4), normal: new Vector3(1, 0, 0), speed: 4.6, surface: 'concrete' }); },
     launch: () => { cam(2.9, 1.5, 3.2, 0.2, 1.25, 0.9, 52); bus.emit('launch', { id: 901, pos: new Vector3(0, 1.3, 1.6), dir: unit([-0.1, 0.2, -1]), speed: 15, hits: 5 }); },
-    neon: () => { cam(-8.9, 2.2, 5.6, -11.8, 3.3, 3.4, 52); bus.emit('neonBreak', { id: 15, pos: new Vector3(-11.85, 3.25, 3.2), color: [1, 0.02, 0.67] }); },
+    /** The nearest sign to (-11.9, 3.2, 3.4), or to any point passed in window.near. */
+    neon: () => {
+      const near = (globalThis as { near?: Vec3Tuple }).near ?? [-11.9, 3.2, 3.4];
+      const n = [...(game.level as LevelData).neon].sort((p, q) => v(p.pos).distanceTo(v(near)) - v(q.pos).distanceTo(v(near)))[0]!;
+      bus.emit('neonBreak', { id: n.id, pos: v(n.pos), color: n.color });
+    },
     land: () => { cam(1.6, 0.95, 3.2, 0, 0.3, 1.5, 50); bus.emit('land', { pos: new Vector3(0, 0, 1.5), speed: 7, surface: 'concrete', who: 99 }); },
     planks: broken('planks'), card: broken('card'), plasticBreak: broken('plastic'), metalBreak: broken('metal'), stone: broken('stone'), glassBreak: broken('glass'),
     pickup: () => { cam(-4.6, 1.5, 5.4, -6.0, 0.7, 7.4, 46); bus.emit('pickup', { kind: 'hornet', pos: new Vector3(-6, 0, 7.4) }); },

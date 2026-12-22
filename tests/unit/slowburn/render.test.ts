@@ -1,14 +1,18 @@
-import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, SphereGeometry, Vector3, Vector4, type Mesh } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DataUtils, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3, Vector4, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { greybox } from '../../../apps/slowburn/src/assets/greybox';
-import type { LevelData, LightGroup, LoadedLevel, Tier } from '../../../apps/slowburn/src/core/contracts';
+import type { LevelData, LightGroup, LoadedLevel, PropBody, PropDef, Tier } from '../../../apps/slowburn/src/core/contracts';
 import { tierFor } from '../../../apps/slowburn/src/render/bench';
+import { CellMesh, fuse, sortCells, type Sight } from '../../../apps/slowburn/src/render/cells';
 import { CFG, featuresFor, LAYER_COUNT, qualityFor } from '../../../apps/slowburn/src/render/config';
 import { probeLevel } from '../../../apps/slowburn/src/render/env';
 import { BODY_LIGHT, fillProbes, LightField } from '../../../apps/slowburn/src/render/field';
 import { animateGroups, groupLevel, NeonTable, turnHue } from '../../../apps/slowburn/src/render/groups';
 import { dress, layersIn } from '../../../apps/slowburn/src/render/level';
 import { LightPool } from '../../../apps/slowburn/src/render/lights';
+import { Registry } from '../../../apps/slowburn/src/render/materials';
+import { PropViews } from '../../../apps/slowburn/src/render/props';
+import { herd, Rows } from '../../../apps/slowburn/src/render/rigid';
 
 const group = (mode: LightGroup['mode'], o: Partial<LightGroup> = {}): LightGroup => ({ channel: 0, color: [1, 0.1, 0.6], mode, speed: 1, min: 0.2, max: 1, ...o });
 
@@ -233,5 +237,132 @@ describe('skinning', () => {
     const o = 12 * 4; // first bone after the head of the row
     const got = vertex.clone().applyQuaternion(new Quaternion(data[o + 4], data[o + 5], data[o + 6], data[o + 7])).add(new Vector3(data[o], data[o + 1], data[o + 2]));
     expect(got.distanceTo(want)).toBeLessThan(1e-5);
+  });
+});
+
+describe('level cells', () => {
+  /** A street of bevelled blocks: two rows along z, each its own mesh and one of them moved by its matrix. */
+  const street = (): Mesh[] => [-6, 6].map((x) => {
+    const parts: number[] = [], normals: number[] = [];
+    for (let z = 0; z < 60; z += 3) for (const [size, off] of [[2, 0], [0.012, 1.02]] as const) {
+      const g = new BoxGeometry(size, size, size).toNonIndexed().translate(off, 1 + off, z);
+      parts.push(...(g.getAttribute('position').array as Float32Array));
+      normals.push(...(g.getAttribute('normal').array as Float32Array));
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(parts), 3));
+    g.setAttribute('normal', new BufferAttribute(new Int16Array(normals.map((n) => Math.round(n * 32767))), 3, true));
+    const m = new Mesh(g);
+    m.position.x = x;
+    m.updateMatrixWorld();
+    return m;
+  });
+  const cut = (cubes: number[]): { g: BufferGeometry; cells: ReturnType<typeof sortCells>; tris: number } => {
+    const g = fuse(street(), ['position', 'normal']);
+    const tris = g.getIndex()!.count / 3;
+    return { g, cells: sortCells(g, { cell: [4, 4], cubes, bold: [[0.04, 0.003]] }), tris };
+  };
+  const draw = (m: CellMesh, eye: PerspectiveCamera, multi = true): number => {
+    m.onBeforeRender({ extensions: { has: () => multi } } as unknown as WebGLRenderer, null, eye);
+    let n = 0;
+    for (let i = 0; i < m._multiDrawCount; i++) n += m._multiDrawCounts[i]!;
+    return n / 3;
+  };
+  const look = (z: number, to: number): PerspectiveCamera => {
+    const c = new PerspectiveCamera(50, 2, 0.1, 200);
+    c.position.set(0, 1.5, z);
+    c.lookAt(0, 1.5, to);
+    c.updateMatrixWorld();
+    return c;
+  };
+
+  it('puts meshes together where they stand, with vertices on four-byte steps', () => {
+    const g = fuse(street(), ['position', 'normal']);
+    g.computeBoundingBox();
+    expect(g.boundingBox!.min.x).toBeCloseTo(-7, 4);
+    expect(g.boundingBox!.max.x).toBeGreaterThan(6.9);
+    const n = g.getAttribute('normal');
+    expect((n.itemSize * n.array.BYTES_PER_ELEMENT) % 4).toBe(0);
+    expect(Math.hypot(n.getX(0), n.getY(0), n.getZ(0))).toBeCloseTo(1, 3);
+  });
+  it('keeps every triangle exactly once in the finest level, and only whole ones in the coarser', () => {
+    const { g, cells, tris } = cut([0.03]);
+    const sum = [0, 1, 2].map((l) => cells.reduce((n, c) => n + c.lods[l]![1] / 3, 0));
+    expect(sum[0]).toBe(tris);
+    // The big blocks are always there. Small studs fold away unless they straddle two cubes; the last level drops them all.
+    expect(sum[1]).toBeGreaterThanOrEqual(tris / 2);
+    expect(sum[1]).toBeLessThan(tris * 0.75);
+    expect(sum[2]).toBe(tris / 2);
+    const index = g.getIndex()!;
+    const seen = new Uint8Array(index.count);
+    for (const c of cells) for (const [from, n] of c.lods) for (let i = from; i < from + n; i++) seen[i]! += 1;
+    expect(seen.every((x) => x === 1)).toBe(true);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < index.count; i++) expect(index.getX(i)).toBeLessThan(p.count);
+  });
+  it('draws what is in view, coarser far away, and everything when asked', () => {
+    const { g, cells, tris } = cut([0.03]);
+    let sight: Sight = { first: 0, steps: [], end: Infinity };
+    const m = new CellMesh(g, cells, () => sight);
+    const all = draw(m, look(-5, 60));
+    const back = draw(m, look(-5, -60));
+    expect(all).toBeGreaterThan(tris * 0.7);
+    expect(back).toBe(0);
+    sight = { first: 0, steps: [15], end: Infinity };
+    expect(draw(m, look(-5, 60))).toBeLessThan(all * 0.8);
+    sight = { first: 0, steps: [], end: 20 };
+    expect(draw(m, look(-5, 60))).toBeLessThan(all * 0.6);
+    m.userData.all = true;
+    expect(draw(m, look(-5, -60))).toBe(tris);
+  });
+  it('needs far fewer ranges where every range is a call of its own', () => {
+    const { g, cells } = cut([0.03]);
+    const m = new CellMesh(g, cells, () => ({ first: 0, steps: [], end: Infinity }));
+    draw(m, look(-5, 60));
+    const many = m._multiDrawCount;
+    draw(m, look(-5, 60), false);
+    expect(m._multiDrawCount).toBeLessThan(many / 3);
+  });
+});
+
+describe('loose things', () => {
+  it('share one mesh in which every vertex knows its row', () => {
+    const a = new BoxGeometry(1, 1, 1), b = new SphereGeometry(1, 6, 4);
+    const g = herd([{ geo: a, row: 7 }, { geo: b, row: 9 }]);
+    const n = a.getAttribute('position').count;
+    expect(g.getAttribute('aRow').getX(n - 1)).toBe(7);
+    expect(g.getAttribute('aRow').getX(n)).toBe(9);
+    expect(g.getIndex()!.count).toBe(a.getIndex()!.count + b.getIndex()!.count);
+  });
+  it('follow their bodies: broken ones vanish, and a reused place may hold another type', () => {
+    const rows = new Rows();
+    const scene = new Scene();
+    const lights = new LightPool(4);
+    const mats = { solid: {}, glow: {}, painted: null };
+    for (const k of ['main', 'mirror', 'depth', 'ground'] as const) (mats.solid as Record<string, unknown>)[k] = { name: k };
+    const v = new PropViews(scene, new Registry(), () => mats as never, () => null, lights, rows);
+    const def = (shape: PropDef['shape']): PropDef => ({ mesh: 'none', shape, half: [0.2, 0.2, 0.2], mass: 1, surface: 'wood', friction: 1, restitution: 0, hp: 1, breaks: 'none' }) as PropDef;
+    const defs = { crate: def('box'), drum: def('cylinder') };
+    const body = (type: string, x: number): PropBody => ({ type, alive: true, pos: new Vector3(x, 0, 0), quat: new Quaternion() }) as unknown as PropBody;
+    const list = [body('crate', 1), body('crate', 2)];
+    const data = rows.texture.image.data as Float32Array;
+    const shown = (): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i < data.length; i += 8) if (data[i + 3]! > 0) out.push(data[i]!);
+      return out.sort((p, q) => p - q);
+    };
+    v.set(list, defs);
+    v.update(new Vector3(), 1 / 60);
+    expect(shown()).toEqual([1, 2]);
+    (list[0] as { alive: boolean }).alive = false;
+    v.update(new Vector3(), 1 / 60);
+    expect(shown()).toEqual([2]);
+    list[0] = body('drum', 5);
+    v.update(new Vector3(), 1 / 60);
+    v.update(new Vector3(), 1 / 60);
+    expect(shown()).toEqual([2, 5]);
+    v.clear();
+    expect(shown()).toEqual([]);
+    expect(scene.children.length).toBe(0);
   });
 });

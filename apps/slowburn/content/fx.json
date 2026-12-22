@@ -6,35 +6,35 @@
   "factions": { "rustmouth": [0.78, 1.0, 0.05], "choir": [1.0, 0.06, 0.66], "kurogane": [1.0, 0.09, 0.13] },
 
   "puffs": {
-    "dust":      { "book": "puff", "size": [0.26, 0.40], "grow": 1.2, "life": [1.3, 2.1], "albedo": [0.50, 0.49, 0.47], "opacity": 0.50, "hue": [1, 1, 1], "heat": 0, "drag": 3.6, "gravity": -0.04, "soft": 0.22, "frames": [2, 58], "fade": [0.02, 0.40], "spin": 0.22, "slip": 5 },
+    "dust":      { "body": 0.55, "book": "puff", "size": [0.26, 0.40], "grow": 1.2, "life": [1.3, 2.1], "albedo": [0.50, 0.49, 0.47], "opacity": 0.50, "hue": [1, 1, 1], "heat": 0, "drag": 3.6, "gravity": -0.04, "soft": 0.22, "frames": [2, 58], "fade": [0.02, 0.40], "spin": 0.22, "slip": 5 },
     "dustSmall": { "like": "dust", "size": [0.12, 0.20], "life": [0.7, 1.2], "opacity": 0.42 },
     "dustJet":   { "like": "dust", "book": "jet", "size": [0.26, 0.40], "life": [0.8, 1.2], "opacity": 0.62, "drag": 4, "frames": [6, 56], "fade": [0.0, 0.35], "stands": true },
     "dustRoll":  { "like": "dust", "size": [0.36, 0.55], "grow": 1.35, "life": [1.6, 2.6], "opacity": 0.40, "drag": 2.6, "gravity": 0.05, "soft": 0.35 },
     "dustBig":   { "like": "dust", "size": [0.55, 0.85], "grow": 1.3, "life": [2.0, 3.2], "opacity": 0.55, "drag": 2.8, "soft": 0.45 },
-    "powder":    { "like": "dust", "size": [0.16, 0.28], "albedo": [0.82, 0.86, 0.9], "opacity": 0.26, "life": [0.8, 1.4] },
+    "powder":    { "like": "dust", "body": 0.2, "size": [0.16, 0.28], "albedo": [0.82, 0.86, 0.9], "opacity": 0.26, "life": [0.8, 1.4] },
     "splinterDust": { "like": "dust", "albedo": [0.52, 0.38, 0.24], "opacity": 0.40 },
-    "mist":      { "like": "dust", "size": [0.20, 0.34], "albedo": [0.70, 0.76, 0.84], "opacity": 0.26, "life": [0.5, 0.9], "gravity": 1.2 },
+    "mist":      { "like": "dust", "body": 0.15, "size": [0.20, 0.34], "albedo": [0.70, 0.76, 0.84], "opacity": 0.26, "life": [0.5, 0.9], "gravity": 1.2 },
     "spray":     { "like": "mist", "book": "jet", "size": [0.40, 0.62], "life": [0.5, 0.8], "opacity": 0.34, "frames": [6, 50], "stands": true, "gravity": 3 },
 
-    "gunsmoke":  { "like": "dust", "size": [0.14, 0.22], "grow": 1.7, "albedo": [0.42, 0.43, 0.46], "opacity": 0.20, "life": [0.7, 1.2], "drag": 5, "gravity": -0.35, "frames": [6, 60], "soft": 0.15 },
-    "thread":    { "book": "wisp", "size": [0.26, 0.36], "grow": 1.25, "life": [1.5, 2.1], "albedo": [0.55, 0.57, 0.62], "opacity": 0.50, "hue": [1, 1, 1], "heat": 0, "drag": 1, "gravity": -0.10, "soft": 0.10, "frames": [2, 62], "fade": [0.05, 0.60], "spin": 0, "slip": 2, "stands": true },
-    "muzzleFire":{ "book": "jet", "size": [0.16, 0.22], "grow": 1.0, "life": [0.16, 0.22], "albedo": [0.30, 0.30, 0.33], "opacity": 0.30, "hue": [1.0, 0.40, 0.06], "heat": 7, "drag": 6, "gravity": 0, "soft": 0.08, "frames": [6, 40], "fade": [0.0, 0.5], "spin": 0, "slip": 4, "stands": true },
+    "gunsmoke":  { "like": "dust", "body": 0.1, "far": 15, "size": [0.14, 0.22], "grow": 1.7, "albedo": [0.42, 0.43, 0.46], "opacity": 0.20, "life": [0.7, 1.2], "drag": 5, "gravity": -0.35, "frames": [6, 60], "soft": 0.15 },
+    "thread":    { "body": 0, "far": 12, "book": "wisp", "size": [0.24, 0.32], "grow": 2.6, "life": [1.1, 1.6], "albedo": [0.60, 0.63, 0.70], "opacity": 0.60, "hue": [1, 1, 1], "heat": 0, "drag": 1, "gravity": -0.10, "soft": 0.10, "frames": [2, 58], "fade": [0.08, 0.22], "spin": 0, "slip": 2, "stands": true },
+    "muzzleFire":{ "body": 0.2, "book": "jet", "size": [0.16, 0.22], "grow": 1.0, "life": [0.16, 0.22], "albedo": [0.30, 0.30, 0.33], "opacity": 0.30, "hue": [1.0, 0.40, 0.06], "heat": 7, "drag": 6, "gravity": 0, "soft": 0.08, "frames": [6, 40], "fade": [0.0, 0.5], "spin": 0, "slip": 4, "stands": true },
     "muzzleCold":{ "like": "muzzleFire", "hue": [0.08, 0.52, 1.0], "heat": 7 },
 
-    "faction":   { "book": "blast", "size": [0.13, 0.20], "grow": 1.8, "life": [0.16, 0.28], "albedo": [0.10, 0.10, 0.12], "opacity": 0.0, "hue": [1, 1, 1], "heat": 0.9, "drag": 4.5, "gravity": -0.3, "soft": 0.18, "frames": [3, 40], "fade": [0.0, 0.35], "spin": 0.4, "slip": 6 },
-    "fireball":  { "book": "blast", "size": [1.7, 2.3], "grow": 1.15, "life": [1.9, 2.7], "albedo": [0.34, 0.31, 0.30], "opacity": 0.92, "hue": [1.0, 0.33, 0.045], "heat": 13, "drag": 2.7, "gravity": -1.0, "soft": 0.6, "frames": [0, 62], "fade": [0.0, 0.62], "spin": 0.14, "slip": 5 },
+    "faction":   { "body": 0, "book": "blast", "size": [0.13, 0.20], "grow": 1.8, "life": [0.16, 0.28], "albedo": [0.10, 0.10, 0.12], "opacity": 0.0, "hue": [1, 1, 1], "heat": 0.9, "drag": 4.5, "gravity": -0.3, "soft": 0.18, "frames": [3, 40], "fade": [0.0, 0.35], "spin": 0.4, "slip": 6 },
+    "fireball":  { "body": 1, "book": "blast", "size": [1.7, 2.3], "grow": 1.15, "life": [1.9, 2.7], "albedo": [0.24, 0.22, 0.21], "opacity": 0.95, "hue": [1.0, 0.33, 0.045], "heat": 17, "drag": 2.7, "gravity": -1.0, "soft": 0.6, "frames": [0, 62], "fade": [0.0, 0.62], "spin": 0.14, "slip": 5 },
     "fireLick":  { "like": "fireball", "size": [0.7, 1.15], "life": [0.8, 1.3], "opacity": 0.7, "heat": 11, "frames": [2, 48], "fade": [0.0, 0.45] },
-    "soot":      { "like": "fireball", "size": [1.7, 2.6], "grow": 1.4, "life": [2.8, 4.4], "albedo": [0.40, 0.38, 0.38], "opacity": 0.60, "heat": 0, "drag": 1.6, "gravity": -0.65, "frames": [22, 62], "fade": [0.10, 0.45] },
-    "plasma":    { "like": "fireball", "size": [1.2, 1.7], "life": [0.9, 1.4], "albedo": [0.34, 0.42, 0.56], "opacity": 0.30, "hue": [0.06, 0.42, 1.0], "heat": 7, "drag": 3.2, "gravity": -0.2, "fade": [0.0, 0.4] },
-    "frost":     { "like": "dust", "size": [0.6, 1.0], "grow": 1.4, "albedo": [0.62, 0.74, 0.90], "opacity": 0.30, "life": [1.4, 2.4], "gravity": 0.15 },
-    "steam":     { "book": "jet", "size": [0.75, 1.15], "grow": 1.4, "life": [2.2, 3.4], "albedo": [0.72, 0.75, 0.80], "opacity": 0.46, "hue": [1, 1, 1], "heat": 0, "drag": 1.1, "gravity": -0.25, "soft": 0.35, "frames": [9, 60], "fade": [0.08, 0.40], "spin": 0, "slip": 5, "stands": true }
+    "soot":      { "like": "fireball", "size": [1.7, 2.6], "grow": 1.4, "life": [2.8, 4.4], "albedo": [0.36, 0.34, 0.34], "opacity": 0.82, "heat": 0, "drag": 1.6, "gravity": -0.65, "frames": [22, 62], "fade": [0.10, 0.45] },
+    "plasma":    { "like": "fireball", "body": 0.4, "size": [1.2, 1.7], "life": [0.9, 1.4], "albedo": [0.34, 0.42, 0.56], "opacity": 0.30, "hue": [0.06, 0.42, 1.0], "heat": 7, "drag": 3.2, "gravity": -0.2, "fade": [0.0, 0.4] },
+    "frost":     { "like": "dust", "body": 0.3, "size": [0.6, 1.0], "grow": 1.4, "albedo": [0.62, 0.74, 0.90], "opacity": 0.30, "life": [1.4, 2.4], "gravity": 0.15 },
+    "steam":     { "body": 0.25, "book": "jet", "size": [0.75, 1.15], "grow": 1.4, "life": [2.2, 3.4], "albedo": [0.72, 0.75, 0.80], "opacity": 0.46, "hue": [1, 1, 1], "heat": 0, "drag": 1.1, "gravity": -0.25, "soft": 0.35, "frames": [9, 60], "fade": [0.08, 0.40], "spin": 0, "slip": 5, "stands": true }
   },
 
   "sparks": {
     "spark":   { "kind": "spark", "hue": [1.0, 0.46, 0.11], "bright": 24, "width": [0.0030, 0.0055], "streak": 0.020, "drag": 2.4, "gravity": 9.8, "life": [0.22, 0.75], "bounce": true },
     "sparkBig":{ "like": "spark", "bright": 22, "width": [0.005, 0.010], "streak": 0.030, "drag": 1.3, "life": [0.5, 1.5] },
     "chrome":  { "like": "spark", "hue": [0.55, 0.80, 1.0], "bright": 17, "width": [0.0028, 0.0050], "drag": 3.0, "life": [0.18, 0.55] },
-    "tinted":  { "like": "spark", "hue": [1, 1, 1], "bright": 12, "width": [0.0030, 0.0060], "drag": 2.6, "life": [0.3, 0.8] },
+    "tinted":  { "like": "spark", "hue": [1, 1, 1], "bright": 34, "width": [0.0045, 0.0095], "drag": 2.6, "life": [0.3, 0.8] },
     "cold":    { "like": "spark", "hue": [0.10, 0.60, 1.0], "bright": 16, "width": [0.004, 0.008], "streak": 0.028, "drag": 1.6, "gravity": 5, "life": [0.3, 1.0] },
     "suck":    { "like": "cold", "bright": 12, "streak": 0.016, "drag": 0.05, "gravity": 0, "life": [0.055, 0.075], "bounce": false },
     "ember":   { "kind": "ember", "hue": [1.0, 0.34, 0.07], "bright": 7, "width": [0.0035, 0.0075], "streak": 0.004, "drag": 1.5, "gravity": -0.55, "life": [1.4, 3.4], "bounce": false },
@@ -326,8 +326,8 @@
       "puffs": [ { "use": "spray", "n": 8, "axis": "dir", "cone": 0.5, "speed": [0.6, 1.4], "spread": 0.6, "scale": [1.6, 2.6], "wait": [0.0, 0.2] }, { "use": "mist", "n": 8, "axis": "dir", "cone": 0.9, "speed": [0.6, 2.4], "spread": 0.6, "scale": [1.5, 2.4] } ]
     },
     "neonGo": {
-      "sparks": [ { "use": "tinted", "n": 40, "axis": "normal", "cone": 1.35, "speed": [1.5, 8.0], "tint": "light", "spread": 0.12 }, { "use": "tinted", "n": 26, "axis": "up", "cone": 1.6, "speed": [0.3, 2.5], "tint": "light", "spread": 0.2, "wait": [0.08, 0.7] }, { "use": "glitter", "n": 34, "axis": "normal", "cone": 1.3, "speed": [0.8, 4.0], "spread": 0.2 } ],
-      "glows": [ { "use": "arcLight", "n": 7, "axis": "normal", "cone": 1.5, "length": [0.25, 0.7], "tint": "light", "wait": [0.0, 0.45] }, { "use": "popLight", "n": 1, "tint": "light", "scale": [2.6, 3.0] }, { "use": "popLight", "n": 2, "tint": "light", "scale": [1.2, 1.8], "wait": [0.12, 0.4] } ],
+      "sparks": [ { "use": "tinted", "n": 95, "axis": "normal", "cone": 1.35, "speed": [1.5, 8.0], "tint": "light", "spread": 0.12 }, { "use": "tinted", "n": 26, "axis": "up", "cone": 1.6, "speed": [0.3, 2.5], "tint": "light", "spread": 0.2, "wait": [0.08, 0.7] }, { "use": "glitter", "n": 34, "axis": "normal", "cone": 1.3, "speed": [0.8, 4.0], "spread": 0.2 } ],
+      "glows": [ { "use": "arcLight", "n": 12, "axis": "normal", "cone": 1.5, "length": [0.25, 0.8], "tint": "light", "wait": [0.0, 0.40] }, { "use": "popLight", "n": 1, "tint": "light", "scale": [2.6, 3.0] }, { "use": "popLight", "n": 2, "tint": "light", "scale": [1.2, 1.8], "wait": [0.12, 0.4] } ],
       "puffs": [ { "use": "faction", "n": 3, "axis": "normal", "speed": [0.4, 1.4], "cone": 0.9, "tint": "light", "scale": [1.0, 1.5] }, { "use": "gunsmoke", "n": 3, "axis": "up", "speed": [0.3, 0.8], "cone": 0.6, "scale": [1.2, 1.8], "wait": [0.1, 0.4] } ],
       "light": { "power": 3.6, "range": 7, "life": 0.30, "push": 0.5, "cap": 2.6 }
     },
@@ -426,7 +426,7 @@
 
   "glass": { "thick": 0.014, "bevel": 0.0065, "drag": 0.35, "bounce": [0.2, 0.42], "life": 9.0, "belly": 0.012, "bend": 0.042, "crackSpeed": 34, "hole": [0.24, 0.62], "hang": [0.05, 0.42], "star": [0.22, 0.32], "spread": 1.18 },
 
-  "rain": { "streaks": 1700, "box": [17, 10, 17], "closeDrops": 1500, "close": [6.4, 5.0, 6.4], "speed": 9.2, "width": 0.0017, "bright": 2.1, "splashes": 420, "splashRange": 6.5, "shutter": 0.028 },
+  "rain": { "streaks": 1700, "box": [17, 10, 17], "closeDrops": 2400, "close": [5.4, 4.0, 5.4], "speed": 9.2, "width": 0.0017, "bright": 2.1, "splashes": 420, "splashRange": 6.5, "shutter": 0.028 },
   "air": { "motes": 220, "box": 8, "bright": 1.0, "embers": 90 },
 
   "vents": { "lantern": [[3.5, 0.03, 9.3, 0.05, 1, 0, 0.5], [1.0, 0.03, -6.6, 0, 1, 0.05, 0.8], [-0.7, 0.03, -21.4, 0, 1, 0, 0.9], [1.5, 0.03, -30.2, 0, 1, 0, 0.8], [4.4, 0.03, -40.6, 0, 1, 0, 0.8], [0.98, 0.93, 9.9, 1, 0.22, 0, 0.6], [4.42, 1.18, 13.4, -1, 0.22, 0, 0.6], [4.42, 1.0, 3.0, -1, 0.22, 0, 0.6], [-12.05, 1.6, -17.55, 0.1, 1, 0, 0.7], [-12.05, 1.65, -18.4, 0.1, 1, 0, 0.8], [-12.05, 1.5, -19.3, 0.1, 1, 0, 0.6], [-8.86, 1.2, -17.3, 0, 1, 0, 0.2], [-8.9, 1.2, -18.4, 0, 1, 0, 0.2], [-8.84, 1.2, -20.2, 0, 1, 0, 0.2], [-8.9, 1.2, -21.25, 0, 1, 0, 0.2]], "choir": [], "tower": [], "helipad": [[-6.9, 4.1, 6.9, 0.1, 1, 0, 1.0], [-4.3, 4.1, 6.9, 0.1, 1, 0, 1.0], [-2.4, 5.6, 6.9, 0.1, 1, 0, 0.8]], "testroom": [] }

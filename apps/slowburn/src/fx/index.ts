@@ -3,7 +3,8 @@
  * them into pooled GPU particles; update(time) moves the clock. Look and numbers: content/fx.json. Test page: labs/fx.html.
  *
  * Draw calls: lit world: debris, marks, panes, pieces of glass. After it: weather, smoke, sparks, glows, bullets.
- * Distortion buffer: bent air, bent glass, rain lenses (Slowburn only). Twelve when everything happens at once.
+ * Distortion buffer: bent air, bent glass, rain lenses (Slowburn only). Twelve when everything happens at once,
+ * two more while broken props lie about.
  */
 import { Mesh, Scene, Vector3 } from 'three';
 import { assetBase, loadJson } from '../assets/load';
@@ -122,7 +123,7 @@ export class Fx implements FxApi {
     this.glass = new Glass(env, this.decals, this.distort.uvPerM, rng, linear);
     this.weather = new Weather(env, this.distort.uvPerM, shadow);
     this.burst = new Burst(env, { puffs: this.puffs, sparks: this.sparks, glows: this.glows, solids: this.solids, warps: this.distort, decals: this.decals, pieces: this.pieces }, rng);
-    this.all = [this.puffs.pool, this.sparks.pool, this.glows.pool, this.solids.pool, this.decals.pool, this.distort.pool, this.rounds.pool, ...[...this.pieces.families.values()].map((f) => f.pool)];
+    this.all = [this.puffs.pool, this.sparks.pool, this.glows.pool, this.solids.pool, this.decals.pool, this.distort.pool, this.rounds.pool, ...this.pieces.pools];
     this.listen();
     await this.warm();
     this.ready = true;
@@ -211,7 +212,7 @@ export class Fx implements FxApi {
   /** For the lab and budget checks. */
   measure(): FxStats {
     const { live, peak } = this.stats;
-    const names = ['puffs', 'sparks', 'glows', 'solids', 'decals', 'warps', 'bullets', ...this.pieces.families.keys()];
+    const names = ['puffs', 'sparks', 'glows', 'solids', 'decals', 'warps', 'bullets', 'piecesA', 'piecesB'];
     this.all.forEach((p, i) => {
       live[names[i]!] = p.live;
       peak[names[i]!] = p.peak;
