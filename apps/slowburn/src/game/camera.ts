@@ -22,6 +22,7 @@ export class CameraRig {
   private dist: number = C.dist;
   private fov: number = C.fov;
   private roll = 0;
+  private sink = 0;
   private side = 1;
   private shakeT = 0;
   private kick = 0;
@@ -48,7 +49,7 @@ export class CameraRig {
     this.pivot.copy(runner.pos).y += C.up;
     this.mode = 'play';
     this.back = 1;
-    this.shakeT = this.kick = this.roll = 0;
+    this.shakeT = this.kick = this.roll = this.sink = 0;
     this.dist = C.dist;
   }
 
@@ -139,6 +140,16 @@ export class CameraRig {
     this.dist = free < this.dist ? damp(this.dist, free, 45, dt) : damp(this.dist, free, 6, dt);
     this.dist = Math.min(this.dist, free + 0.02);
     cam.position.copy(base).addScaledVector(_f, -this.dist);
+
+    // Backed against a wall in a dive or a slide, sink with the Runner: they never drop out of the bottom of the picture.
+    let sink = 0;
+    if (dive) {
+      const flat = Math.hypot(runner.chest.x - cam.position.x, runner.chest.z - cam.position.z);
+      const low = Math.max(runner.pos.y + C.diveFloor, runner.chest.y + flat * Math.tan(this.fov * (Math.PI / 360) * C.diveFrame - p));
+      sink = Math.max(0, cam.position.y - low);
+    }
+    this.sink = damp(this.sink, sink, sink > this.sink ? 14 : 5, dt);
+    cam.position.y -= this.sink;
 
     // Roll into a sideways dive.
     const lateral = dive ? runner.diveDir.x * _r.x + runner.diveDir.z * _r.z : 0;

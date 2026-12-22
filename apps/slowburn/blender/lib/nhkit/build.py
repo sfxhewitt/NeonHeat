@@ -607,23 +607,32 @@ def _lamps(level, group):
 
 
 def _prove(st, mesh, layout):
-    """Ask the baker where its texels are and compare with where they should be. Catches any mix-up of charts at once."""
+    """Ask the baker where its texels are and compare with where each triangle's own mapping puts them. The error is measured in
+    texels of that triangle, so coarse charts (small lm) are judged as strictly as fine ones. Any mix-up of charts shows at once."""
     pos = st.surface(1, 'POSITION')
     g, n = mesh.g, layout.size
     t = np.flatnonzero(~mesh.hidden & (layout.bake[g.t].min((1, 2)) > 0))
     uv = layout.bake[g.t[t]] * n
     e0, e1 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
-    t = t[np.abs(e0[:, 0] * e1[:, 1] - e0[:, 1] * e1[:, 0]) > 12]  # comfortably larger than a texel
+    det = e0[:, 0] * e1[:, 1] - e0[:, 1] * e1[:, 0]
+    k = np.abs(det) > 12  # comfortably larger than a texel
+    t, uv, e0, e1, det = t[k], uv[k], e0[k], e1[k], det[k]
     if not len(t):
         return 0.0
-    c = layout.bake[g.t[t]].mean(1) * n
-    i = np.floor(c).astype(int)
-    a = pos[i[:, 1], i[:, 0]]
-    far = np.linalg.norm(a[:, :3] - g.v[g.t[t]].mean(1), axis=1)
-    bad = float(((far > 1.2 / layout.density / 0.25) | (a[:, 3] < 0.5)).mean())
-    if bad > 0.01:
-        raise SystemExit(f'nhkit bug: {bad * 100:.1f}% of the lightmap belongs to the wrong surface (median {np.median(far):.2f} m off)')
-    return bad
+    i = np.floor(uv.mean(1)).astype(int)  # the texel under the middle of the triangle
+    q = i + 0.5 - uv[:, 0]
+    b1, b2 = (q[:, 0] * e1[:, 1] - q[:, 1] * e1[:, 0]) / det, (e0[:, 0] * q[:, 1] - e0[:, 1] * q[:, 0]) / det
+    a, b, c = (g.v[g.t[t, j]] for j in range(3))
+    want = a + (b - a) * b1[:, None] + (c - a) * b2[:, None]
+    texel = np.sqrt(np.linalg.norm(np.cross(b - a, c - a), axis=1) / np.abs(det))
+    got = pos[i[:, 1], i[:, 0]]
+    off = np.where(got[:, 3] < 0.5, np.inf, np.linalg.norm(got[:, :3] - want, axis=1) / texel)
+    bad = off > 0.75
+    if bad.mean() > 0.003:
+        worst = np.argsort(-off)[:5]
+        where = '; '.join(f'{mesh.parts[mesh.tpart[t[j]]].chunk} at {tuple(np.round(want[j], 1).tolist())}' for j in worst)
+        raise SystemExit(f'nhkit bug: {bad.sum()} of {len(t)} triangles got the light of another surface. Worst: {where}')
+    return float(bad.mean())
 
 
 def bake(level, mesh, layout, vol, ps, log):

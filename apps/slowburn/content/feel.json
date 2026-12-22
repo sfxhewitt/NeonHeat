@@ -19,7 +19,7 @@
   "hits": { "burnPush": 0.5, "burnLift": 0.95, "burnSpin": 0.8, "normalStack": 0 },
   "camera": {
     "fov": 52, "burnFov": 45, "diveFov": 50, "sprintFov": 55,
-    "dist": 2.75, "burnDist": 2.35, "diveDist": 3.15, "side": 0.56, "up": 1.52, "diveUp": 1.05,
+    "dist": 2.75, "burnDist": 2.35, "diveDist": 3.15, "side": 0.56, "up": 1.52, "diveUp": 1.05, "diveFloor": 0.3, "diveFrame": 0.62,
     "pitchMin": -0.95, "pitchMax": 1.05, "follow": 18, "followY": 10, "collideR": 0.2, "diveRoll": 0.085, "shake": 0.035
   },
   "score": {
