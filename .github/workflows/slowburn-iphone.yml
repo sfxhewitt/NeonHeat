@@ -1,0 +1,54 @@
+name: SLOWBURN on a simulated iPhone
+
+# Plays the built game in real Safari on Apple graphics (Metal), which no Linux machine can do.
+# Push a branch called iphone/<anything>. The artifact holds screenshots, what the page said, memory and crash reports.
+on:
+  push:
+    branches: ['iphone/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @neonheat/slowburn build
+      - name: Start an iPhone
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize; system_profiler SPDisplaysDataType | head -20
+          xcrun simctl list runtimes | tail -5
+          DEV=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices | grep "$DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b | tail -2
+          sleep 10
+      - name: The title, as anyone would open it
+        run: apps/slowburn/tools/iphone/run.sh apps/slowburn/dist "$RUNNER_TEMP/iphone" '' 90
+      - name: A fight in Lantern Row
+        run: apps/slowburn/tools/iphone/run.sh apps/slowburn/dist "$RUNNER_TEMP/iphone" '?level=lantern&play&bot&god' 90
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/iphone/crashes"
+          find ~/Library/Logs/DiagnosticReports ~/Library/Logs/CoreSimulator -name '*.ips' -newer pnpm-lock.yaml -exec cp {} "$RUNNER_TEMP/iphone/crashes/" \; 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/iphone/crashes" | head -40
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: iphone
+          path: ${{ runner.temp }}/iphone
+          retention-days: 7
