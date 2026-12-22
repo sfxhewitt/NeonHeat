@@ -21,9 +21,22 @@ const spy = `<script>(()=>{
     if (b !== was) { was = b; send('boot', b); }
     if (++beat % 10 === 0) {
       const g = l && l.game, r = l && l.render3d;
-      send('beat', g ? { mode: g.mode, level: g.levelId, tier: r.quality.tier, size: [r.w, r.h], calls: r.stats.calls, tris: r.stats.triangles, codec: r.squeeze.codec, err: r.squeeze.error, frames: window.__frames } : b);
+      send('beat', g ? { mode: g.mode, level: g.levelId, tier: r.quality.tier, size: [r.w, r.h], calls: r.stats.calls, tris: r.stats.triangles, codec: r.squeeze.codec, err: r.squeeze.error, frames: window.__frames, gpu: Math.round(M.tex) } : b);
     }
   }, 200);
+  // What the GPU is asked for: textures in MB, and every program by name as it is linked and as it is first used.
+  const G = WebGL2RenderingContext.prototype, wrap = (n, f) => { const o = G[n]; G[n] = function (...a) { return f.call(this, o, a); }; };
+  const M = window.__gpu = { tex: 0, made: 0, programs: 0 }, held = new WeakMap(), cur = {}, names = new WeakMap(), src = new WeakMap(), used = new WeakSet();
+  const bytes = { 0x881a: 8, 0x8814: 16, 0x8d70: 16, 0x8d7c: 4, 0x8229: 1, 0x822b: 2 };
+  wrap('bindTexture', function (o, a) { cur[a[0]] = a[1]; return o.apply(this, a); });
+  const put = (t, f, w, h, d, l) => { let b = 0; for (let i = 0; i < l; i++) b += Math.max(1, w >> i) * Math.max(1, h >> i) * (f >= 0x93b0 && f < 0x9400 ? 1 : bytes[f] || 4); b = b * d / 1e6; held.set(t, b); M.tex += b; M.made += b; };
+  wrap('texStorage2D', function (o, a) { put(cur[a[0]], a[2], a[3], a[4], a[0] === 0x8513 ? 6 : 1, a[1]); return o.apply(this, a); });
+  wrap('texStorage3D', function (o, a) { put(cur[a[0]], a[2], a[3], a[4], a[5], a[1]); return o.apply(this, a); });
+  wrap('deleteTexture', function (o, a) { if (a[0]) M.tex -= held.get(a[0]) || 0; return o.apply(this, a); });
+  wrap('shaderSource', function (o, a) { if (a[0]) src.set(a[0], a[1]); return o.apply(this, a); });
+  wrap('attachShader', function (o, a) { const s = a[1] && src.get(a[1]); if (a[0] && s) { const n = names.get(a[0]) || { n: '', kb: 0 }; n.n = (/SHADER_NAME (\S+)/.exec(s) || [0, n.n])[1]; n.kb += s.length / 1000; names.set(a[0], n); } return o.apply(this, a); });
+  wrap('linkProgram', function (o, a) { M.programs++; const n = names.get(a[0]) || {}; send('link', M.programs + ' ' + n.n + ' ' + Math.round(n.kb || 0) + 'kB tex ' + Math.round(M.tex) + '/' + Math.round(M.made)); return o.apply(this, a); });
+  wrap('useProgram', function (o, a) { if (a[0] && !used.has(a[0])) { used.add(a[0]); send('use', (names.get(a[0]) || {}).n + ' tex ' + Math.round(M.tex) + '/' + Math.round(M.made)); } return o.apply(this, a); });
   window.__frames = 0; const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   const open = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) { const c = open.apply(this, a); if (/webgl/.test(a[0])) send('context', a[0] + ' ' + (c ? (c.isContextLost() ? 'LOST' : 'ok') : 'null')); return c; };
