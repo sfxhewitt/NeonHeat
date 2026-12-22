@@ -133,7 +133,9 @@ void addFlashes(inout Light l, vec3 p) {
   for (int i = 0; i < ${FLASHES}; i++) {
     vec3 d = uFlashPos[i].xyz - p;
     float r2 = dot(d, d), w = sat(1.0 - r2 * r2 * uFlashPos[i].w * uFlashPos[i].w);
-    addLamp(l, d * inversesqrt(r2 + 1e-4), uFlashCol[i].rgb * (w * w / (r2 + uFlashCol[i].w)));
+    vec3 e = uFlashCol[i].rgb * (w * w / (r2 + uFlashCol[i].w));
+    /* inside a fireball smoke is lit, not bleached: keep its shape */
+    addLamp(l, d * inversesqrt(r2 + 1e-4), e * min(1.0, 1.6 / max(max(e.r, e.g), max(e.b, 1e-4))));
   }
 }
 vec3 shine(Light l, vec3 n) { return max(l.c + l.x * n.x + l.y * n.y + l.z * n.z, vec3(0.0)); }

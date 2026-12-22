@@ -6,7 +6,7 @@ import type { WeaponView } from '../core/contracts';
 import { CFG } from './config';
 import { dress, isEmitter, layersIn } from './level';
 import { simplify } from './lod';
-import type { Registry } from './materials';
+import type { PassShapes, Registry } from './materials';
 import { flatten, type PropMaterials } from './props';
 import type { Rows } from './rigid';
 
@@ -86,6 +86,8 @@ interface Gun {
 /** All guns of one kind: one instanced mesh per part, listing the rows of those in sight. */
 interface Rack {
   meshes: Mesh[];
+  /** Per mesh, what it wears in each pass: `main` is set while all are far away. */
+  shapes: { all: PassShapes; light: BufferGeometry }[];
   geos: InstancedBufferGeometry[];
   list: InstancedBufferAttribute;
   guns: Gun[];
@@ -134,7 +136,7 @@ export class Weapons {
     if (had) return had;
     const list = new InstancedBufferAttribute(new Float32Array(SHOWN), 1);
     list.setUsage(DynamicDrawUsage);
-    const r: Rack = { meshes: [], geos: [], list, guns: [] };
+    const r: Rack = { meshes: [], shapes: [], geos: [], list, guns: [] };
     const many = (from: BufferGeometry): InstancedBufferGeometry => {
       const g = new InstancedBufferGeometry();
       g.setIndex(from.getIndex());
@@ -150,14 +152,17 @@ export class Weapons {
       const plain = kind === 'painted';
       const mirror = plain ? many(simplify(geo, geo.getIndex(), CFG.guns.lod[0], true)) : full;
       const shade = plain ? many(simplify(geo, geo.getIndex(), CFG.guns.lod[1], false)) : full;
+      const light = plain ? many(simplify(geo, geo.getIndex(), CFG.guns.lod[2], true)) : full;
+      const all: PassShapes = { mirror, depth: shade, ground: shade };
       const mesh = new Mesh<BufferGeometry>(full);
       mesh.name = `gun:${id}`;
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.visible = false;
-      this.reg.add(mesh, mats[kind] ?? mats.solid, { shapes: { mirror, depth: shade, ground: shade }, reach: { mirror: CFG.guns.reach[0], depth: CFG.guns.reach[1] } });
+      this.reg.add(mesh, mats[kind] ?? mats.solid, { shapes: all, reach: { mirror: CFG.guns.reach[0], depth: CFG.guns.reach[1] } });
       this.scene.add(mesh);
       r.meshes.push(mesh);
+      r.shapes.push({ all, light });
     }
     this.racks.set(id, r);
     return r;
@@ -205,6 +210,8 @@ export class Weapons {
       for (let i = 0; i < r.meshes.length; i++) {
         r.meshes[i]!.visible = n > 0;
         r.meshes[i]!.userData.near = near;
+        const s = r.shapes[i]!;
+        s.all.main = near > CFG.guns.farAt ? s.light : undefined;
       }
       if (n) r.list.needsUpdate = true;
     }

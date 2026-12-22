@@ -30,6 +30,10 @@ export interface PuffSpec {
   spin: number;
   /** Start up to this many frames in, for variety. */
   slip: number;
+  /** 1 = hides what is behind it (soot), 0 = only ever adds light, so it can never be darker than its background. */
+  body: number;
+  /** Not made at all further away than this. */
+  far?: number;
   /** Stands on its nozzle along its velocity (jet, wisp). */
   stands?: boolean;
 }

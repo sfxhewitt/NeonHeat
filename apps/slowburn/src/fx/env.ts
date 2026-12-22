@@ -67,7 +67,7 @@ export class Env {
       uTubePos: { value: v4(TUBES) }, uTubeHalf: { value: v4(TUBES) }, uTubeCol: { value: Array.from({ length: TUBES }, () => new Vector3()) },
       uKeyAt: { value: new Vector4(0, 0, 0, -1) }, uKeyTo: { value: new Vector4(0, -1, 0, 0) }, uKeyLit: { value: new Vector4(0, 0, 0, 1) }, uKeyFar: { value: 10 },
       tGrain: { value: grain }, tRoof: { value: null }, uRoof: { value: new Vector4(0, 0, 1, 1) },
-      uWind: { value: new Vector2() }, uEye: { value: this.eye },
+      uWind: { value: new Vector2() }, uSky: { value: new Vector3() }, uEye: { value: this.eye },
     };
   }
 
@@ -77,6 +77,7 @@ export class Env {
     for (const f of this.flashes) f.born = -99;
     const u = this.u;
     u.uHaze!.value = l.fog.density;
+    (u.uSky!.value as Vector3).set(...l.fog.color).multiplyScalar(1.6);
     (u.uWind!.value as Vector2).set(l.weather.wind[0], l.weather.wind[1]);
     this.ground = new Ground(l);
     this.roof?.dispose();

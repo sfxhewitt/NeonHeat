@@ -242,6 +242,7 @@ export class Hud {
     const u = this.goal.offsetHeight > 0 ? parseFloat(getComputedStyle(this.goal).fontSize) / 15 : 1;
     this.reticle.unit = this.pops.unit = Math.max(0.86, u);
     this.controls.layout();
+    this.pops.flip = this.controls.leftHanded;
     const s = this.score.parentElement!;
     this.pops.target.x = s.offsetLeft + s.offsetWidth - 24;
     this.pops.target.y = s.offsetTop + s.offsetHeight / 2;

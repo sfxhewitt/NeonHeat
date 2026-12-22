@@ -29,7 +29,7 @@ in vec4 aV; /* velocity, life */
 in vec4 aS; /* half size, growth, turn, turning speed */
 in vec4 aA; /* albedo, opacity */
 in vec4 aH; /* hue of the fire, its strength */
-in vec4 aK; /* book (+8 = stands along its velocity), drag, gravity, softness */
+in vec4 aK; /* book + 8 (stands along its velocity) + 16 * body (0..15), drag, gravity, softness */
 in vec4 aF; /* first frame, last frame, fade in until, fade out from */
 out vec2 vUv;
 flat out vec4 vCell;
@@ -38,6 +38,8 @@ out vec3 vClip;
 flat out vec3 vC; flat out vec3 vX; flat out vec3 vY; flat out vec3 vZ;
 flat out vec3 vAlbedo;
 flat out vec3 vHue;
+flat out float vBody;
+uniform vec3 uSky;
 const vec2 ZOOM[4] = vec2[4](${zoom});
 const float EASE[4] = float[4](${EASE.map((e) => e.toFixed(4)).join(', ')});
 #ifdef KEY_MAP
@@ -56,8 +58,9 @@ float inBeam(vec3 p) { return 0.6; }
 void main() {
   float age = uNow - aP.w, n = age / aV.w;
   if (n < 0.0 || n >= 1.0) GONE
-  int book = int(aK.x) & 7;
-  bool stands = aK.x > 7.5;
+  int code = int(aK.x + 0.5), book = code & 7;
+  bool stands = (code & 8) != 0;
+  vBody = float(code >> 4) / 15.0;
   vec3 p = fly(aP.xyz, aV.xyz, aK.y, aK.z, age);
   p.xz += uWind * age * min(age, 1.0) * 0.35;
   float frame = clamp(mix(aF.x, aF.y, pow(n, EASE[book])), 0.0, 62.99);
@@ -93,6 +96,7 @@ void main() {
   vec3 kd, ke = keyAt(p, kd);
   if (ke.r + ke.g + ke.b > 0.001) addLamp(l, kd, ke * inBeam(p));
   addFlashes(l, p);
+  l.c += uSky; /* the glow of the night sky: no smoke is ever black */
   l = inFrame(l, X, Y, Z);
   vC = l.c; vX = l.x; vY = l.y; vZ = l.z;
   vAlbedo = aA.rgb;
@@ -113,6 +117,7 @@ in vec3 vClip;
 flat in vec3 vC; flat in vec3 vX; flat in vec3 vY; flat in vec3 vZ;
 flat in vec3 vAlbedo;
 flat in vec3 vHue;
+flat in float vBody;
 uniform sampler2D tSmoke;
 uniform sampler2D tMotion;
 vec2 at(vec2 cell, vec2 q) { q = clamp(q, 0.008, 0.992); return (cell + vec2(q.x, 1.0 - q.y)) / 16.0; }
@@ -130,7 +135,7 @@ void main() {
   vec3 l = vC * s.z + (vX * (s.x * 2.0 - 1.0) + vY * (s.y * 2.0 - 1.0) + vZ * (m.y * 2.0 - 1.0)) * 0.9;
   vec3 col = vAlbedo * max(l, vec3(0.0)) * a;
   col += fire(vHue, m.x) * (m.x * vMisc.w * soft);
-  oColor = vec4(col, a);
+  oColor = vec4(col, a * vBody);
 }
 `;
 
@@ -151,6 +156,7 @@ export class Puffs {
   /** One puff. `scale` sizes it, `wait` delays its birth, `tint` replaces the fire hue, `dye` colours the dust. */
   emit(s: PuffSpec, x: number, y: number, z: number, vx: number, vy: number, vz: number, scale = 1, wait = 0, tint: readonly number[] | null = null, dye: readonly number[] | null = null, haste = 1): void {
     const { rng, pool, env } = this;
+    if (s.far && (x - env.eye.x) ** 2 + (y - env.eye.y) ** 2 + (z - env.eye.z) ** 2 > s.far * s.far) return;
     const life = rng.range(s.life[0], s.life[1]) * (s.heat > 0 ? haste : 1);
     const born = env.now + wait;
     const o = pool.slot(born + life);
@@ -163,7 +169,7 @@ export class Puffs {
     a[o + 15] = s.opacity;
     const h = tint ?? s.hue;
     a[o + 16] = h[0]!; a[o + 17] = h[1]!; a[o + 18] = h[2]!; a[o + 19] = s.heat;
-    a[o + 20] = BOOKS[s.book] + (s.stands ? 8 : 0); a[o + 21] = Math.max(0.02, s.drag); a[o + 22] = s.gravity; a[o + 23] = Math.max(0.02, s.soft * scale);
+    a[o + 20] = BOOKS[s.book] + (s.stands ? 8 : 0) + 16 * Math.round(s.body * 15); a[o + 21] = Math.max(0.02, s.drag); a[o + 22] = s.gravity; a[o + 23] = Math.max(0.02, s.soft * scale);
     const slip = rng.next() * s.slip;
     a[o + 24] = s.frames[0]! + slip; a[o + 25] = s.frames[1]!; a[o + 26] = s.fade[0]!; a[o + 27] = s.fade[1]!;
   }

@@ -47,10 +47,11 @@ interface Config {
   cells: { size: [number, number]; cubes: number[]; signCubes: number[]; bold: [number, number][]; blurFar: number };
   /** Cubes (m) that details fold into in the mirror, in shadows and in grounding; metres past which they drop out of the mirror and of the other two. */
   props: { lod: [number, number, number]; reach: [number, number] };
-  guns: { lod: [number, number]; reach: [number, number] };
+  /** The same, and a lighter copy for the picture itself while the nearest gun of a kind is beyond `farAt` m. */
+  guns: { lod: [number, number, number]; reach: [number, number]; farAt: number };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
-  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number, number]; flash: number };
+  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number, number]; reach: [number, number, number]; farAt: number; farCube: number; flash: number };
   env: { size: number; blend: number };
   neonLoss: number;
   looseLayers: string[];

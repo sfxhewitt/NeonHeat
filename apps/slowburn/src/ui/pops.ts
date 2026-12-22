@@ -51,6 +51,8 @@ export class Pops {
   width = 956;
   height = 440;
   unit = 1;
+  /** Controls on the left instead of the right. */
+  flip = false;
   /** Safe area: nothing pops outside it. */
   readonly pad = { l: 76, r: 76, t: 50, b: 60 };
   onPaid: ((points: number) => void) | null = null;
@@ -141,8 +143,13 @@ export class Pops {
     p.y = this.height * 0.4;
   }
 
-  private inX(p: Pop, x: number): number {
-    return clamp(x, this.pad.l + p.w / 2, this.width - this.pad.r - p.w / 2);
+  /** Lower down, the side with the ammo and the Slowburn button is out of bounds; the edge slopes in so nothing jumps. */
+  private inX(p: Pop, x: number, y: number): number {
+    const u = this.unit;
+    const k = clamp01((y - (this.height - 275 * u)) / (55 * u));
+    const l = this.flip ? Math.max(this.pad.l, k * 205 * u) : this.pad.l;
+    const r = this.flip ? this.pad.r : Math.max(this.pad.r, k * 205 * u);
+    return clamp(x, l + p.w / 2, this.width - r - p.w / 2);
   }
   private inY(y: number): number {
     return clamp(y, this.pad.t, this.height - this.pad.b);
@@ -153,13 +160,13 @@ export class Pops {
     const row = P.lift * u;
     let best = Infinity;
     for (const [sx, sy] of SPOTS) {
-      const x = this.inX(p, p.x + sx * (p.w / 2 + 40 * u));
       const y = this.inY(p.y + sy * row);
+      const x = this.inX(p, p.x + sx * (p.w / 2 + 40 * u), y);
       let cost = Math.abs(x - p.x) * 0.5 + Math.abs(y - p.y);
       const hits = (cx: number, cy: number, hw: number, hh: number): boolean => Math.abs(x - cx) < p.w / 2 + hw && Math.abs(y - cy) < 24 * u + hh;
       for (const o of this.list) if (o !== p && o.used && o.fly < 0 && hits(o.hx, o.hy, o.w / 2 + 8 * u, 22 * u)) cost += 900;
       if (hits(this.width / 2, this.height / 2, CLEAR.x * u, CLEAR.y * u)) cost += 5000;
-      if (hits(this.width, this.height, 230 * u, 230 * u)) cost += 320;
+      if (hits(this.flip ? 0 : this.width, this.height, 230 * u, 230 * u)) cost += 320;
       if (hits(0, 0, 370 * u, 140 * u)) cost += 200;
       if (cost < best) {
         best = cost;
@@ -190,8 +197,8 @@ export class Pops {
         this.locate(p);
         if (p.since > P.hold) p.fly = 0;
       } else p.fly += dt;
-      const hx = this.inX(p, p.x + p.ox);
       const y0 = this.inY(p.y + p.oy - p.since * 5 * this.unit);
+      const hx = this.inX(p, p.x + p.ox, y0);
       const hy = y0 + this.hold(p, hx, y0);
       p.hx = hx;
       p.hy = hy;

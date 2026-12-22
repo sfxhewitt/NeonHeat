@@ -88,7 +88,7 @@ void main() {
     for (int k = 0; k < 2; k++) {
       float a = turns + float(k) * PI, xh = sin(a) * reach, front = 0.62 + 0.38 * cos(a);
       float th = 0.0022 + 0.0035 * back + 0.004 * (1.0 - left);
-      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * smoothstep(0.30, 0.75, g.g) * 0.30;
+      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * smoothstep(0.30, 0.75, g.g) * 0.16;
     }
     extra += vCol.rgb * air * exp(-x * x / (reach * reach + 1e-5) * 1.6) * 0.055 * (0.4 + g.r);
   } else if (vK.x < 1.5) {

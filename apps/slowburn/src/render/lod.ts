@@ -107,6 +107,14 @@ export function simplify(g: BufferGeometry, index: BufferAttribute | null, cell:
     });
     out.setAttribute('normal', new BufferAttribute(N, 3));
     out.setAttribute('uv', new BufferAttribute(U, 2));
+    const tan = g.getAttribute('tangent');
+    if (tan) {
+      const T = new Float32Array(n * 4);
+      outOf.forEach((v, i) => {
+        for (let k = 0; k < 4; k++) T[i * 4 + k] = tan.getComponent(v, k);
+      });
+      out.setAttribute('tangent', new BufferAttribute(T, 4));
+    }
   }
   if (bone && weight) {
     const B = new Uint8Array(n * 4);

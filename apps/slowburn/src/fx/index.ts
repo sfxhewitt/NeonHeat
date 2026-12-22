@@ -249,12 +249,15 @@ export class Fx implements FxApi {
       this.env.neonOff(e.id);
       const peak = Math.max(...e.color, 1e-3);
       this.burst.light = [e.color[0] / peak, e.color[1] / peak, e.color[2] / peak];
-      // Out of the wall, towards the middle of the room.
       const s = this.level?.neon.find((n) => n.id === e.id);
       const h = s?.half ?? [1, 1, 1];
-      const ax = h[0] <= h[1] && h[0] <= h[2] ? 0 : h[2] <= h[1] ? 2 : 1;
-      _n.set(ax === 0 ? this.env.eye.x - e.pos.x : 0, ax === 1 ? -1 : 0, ax === 2 ? this.env.eye.z - e.pos.z : 0).normalize();
-      this.burst.at(e.pos, _n, null).play('neonGo');
+      // Towards whoever is watching, square to the length of the tube: that is always the open side.
+      const long = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[1] >= h[2] ? 1 : 2;
+      _n.subVectors(this.env.eye, e.pos).setComponent(long, 0);
+      _n.y *= 0.3;
+      if (_n.lengthSq() < 1e-4) _n.set(0, -1, 0);
+      _n.normalize();
+      this.burst.at(_p.copy(e.pos).addScaledVector(_n, 0.07), _n, null).play('neonGo');
     });
     on('explosion', (e) => this.explode(e));
     on('slowburn', (e) => {
@@ -364,14 +367,15 @@ export class Fx implements FxApi {
     this.solids.emit(spec, _p.x, _p.y, _p.z, _s.x * k - e.dir.x * 0.5, 1.5 + this.rng.next() * 1.2, _s.z * k - e.dir.z * 0.5, floor);
   }
 
-  /** Threads of smoke from the last place the barrel was, a moment after the shooting stops. */
+  /** A thread of smoke from the last place the barrel was, a moment after the shooting stops. Wind lays it over and tears it. */
   private smokeBarrel(dt: number): void {
     const since = this.env.now - this.lastShot;
-    if (since > 0.09 && since < 0.7 && this.barrelHeat > 0.32 && this.threads < 3) {
+    const wind = this.level?.weather.wind ?? [0, 0];
+    const gale = Math.hypot(wind[0], wind[1]);
+    if (since > 0.09 && since < 0.7 && this.barrelHeat > 0.32 && this.threads < (gale > 1 ? 1 : 2)) {
       this.threads++;
-      const s = cfg.puffs.thread!;
       const p = this.muzzle;
-      this.puffs.emit(s, p.x, p.y, p.z, (this.rng.next() - 0.5) * 0.05, 0.08, (this.rng.next() - 0.5) * 0.05, 0.7 + this.barrelHeat * 0.5, (this.threads - 1) * 0.09);
+      this.puffs.emit(cfg.puffs.thread!, p.x, p.y, p.z, (this.rng.next() - 0.5) * 0.05 + wind[0] * 0.07, 0.08, (this.rng.next() - 0.5) * 0.05 + wind[1] * 0.07, 0.6 + this.barrelHeat * 0.4, (this.threads - 1) * 0.12);
     }
     if (since > 0.12) this.barrelHeat = Math.max(0, this.barrelHeat - dt * 1.4);
   }

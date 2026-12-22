@@ -37,6 +37,10 @@ interface Piece {
   geos: InstancedBufferGeometry[];
   count: number;
   rows: InstancedBufferAttribute;
+  /** How many of the listed bodies wear the full mesh, and how many are near enough for the mirror, shadows and grounding. */
+  near: number;
+  within: [number, number, number];
+  far: { mesh: Mesh; geo: InstancedBufferGeometry; rows: InstancedBufferAttribute; count: number } | null;
 }
 interface Model {
   id: BodyId;
@@ -80,6 +84,8 @@ export class BodyView implements CharacterView {
   visible = true;
   variant = 0;
   gone = false;
+  /** Metres from the eye, this frame. */
+  away = 0;
   constructor(readonly model: Model, readonly row: number, private readonly data: Float32Array, private readonly owner: Bodies) {
     this.object.name = `body:${model.id}`;
     const o = this.at(0);
@@ -250,14 +256,16 @@ export class Bodies {
       for (const [kit, index] of splitKits(g)) {
         const rows = new InstancedBufferAttribute(new Float32Array(ROWS), 1);
         rows.setUsage(DynamicDrawUsage);
-        const instanced = (from: BufferGeometry, idx: BufferAttribute | null): InstancedBufferGeometry => {
+        const farRows = new InstancedBufferAttribute(new Float32Array(ROWS), 1);
+        farRows.setUsage(DynamicDrawUsage);
+        const instanced = (from: BufferGeometry, idx: BufferAttribute | null, list = rows): InstancedBufferGeometry => {
           const geo = new InstancedBufferGeometry();
           geo.setIndex(idx);
           for (const k of ['position', 'normal', 'tangent', 'uv', 'skinIndex', 'skinWeight']) {
             const at = from.getAttribute(k);
             if (at) geo.setAttribute(k, at);
           }
-          geo.setAttribute('iRow', rows);
+          geo.setAttribute('iRow', list);
           geo.instanceCount = 0;
           return geo;
         };
@@ -274,7 +282,20 @@ export class Bodies {
         // Pads and pouches are too small to matter in shadows and puddles: one draw each, not four.
         this.reg.add(mesh, kit ? { main: worn.main } : worn, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[3] } });
         this.scene.add(mesh);
-        pieces.push({ name: src.name, kit, mesh, geos, count: 0, rows });
+        // Those across the street wear a lighter copy: same skin, small folds gone.
+        let far: Piece['far'] = null;
+        if (!kit && id !== 'runner') {
+          const light = simplify(g, index, CFG.body.farCube, true);
+          const geo = instanced(light, light.getIndex(), farRows);
+          const twin = new Mesh<BufferGeometry>(geo);
+          twin.name = `${mesh.name}:far`;
+          twin.frustumCulled = false;
+          twin.matrixAutoUpdate = false;
+          this.reg.add(twin, { main: worn.main });
+          this.scene.add(twin);
+          far = { mesh: twin, geo, rows: farRows, count: 0 };
+        }
+        pieces.push({ name: src.name, kit, mesh, geos, count: 0, near: 0, within: [0, 0, 0], rows, far });
       }
     }
     const m: Model = {
@@ -302,10 +323,16 @@ export class Bodies {
   }
 
   /** Decide who is drawn and hand the poses to the GPU. `all`: draw one of everything, out of sight (see index.ts). */
+  private readonly seen: BodyView[] = [];
   update(eye: PerspectiveCamera, all = false): void {
     _f.setFromProjectionMatrix(_m.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
     for (const m of this.ready) {
-      for (const p of m.pieces) p.count = 0;
+      for (const p of m.pieces) {
+        p.count = p.near = p.within[0] = p.within[1] = p.within[2] = 0;
+        if (p.far) p.far.count = 0;
+      }
+      const seen = this.seen;
+      seen.length = 0;
       for (const v of m.views) {
         if (!v.visible || !v.object.visible || v.dissolved >= 0.995) continue;
         if (m.asleep) void this.wake(m);
@@ -314,16 +341,39 @@ export class Bodies {
         // Generous: a body just out of view may still throw a shadow or a reflection into it.
         _s.set(_c.copy(v.object.position), m.radius + 2.5);
         if (!_f.intersectsSphere(_s)) continue;
+        v.away = _c.distanceTo(eye.position);
+        let k = seen.length;
+        seen.push(v);
+        for (; k > 0 && seen[k - 1]!.away > v.away; k--) seen[k] = seen[k - 1]!;
+        seen[k] = v;
+      }
+      // Nearest first, so that each pass can stop after those close enough to matter to it.
+      for (let k = 0; k < seen.length; k++) {
+        const v = seen[k]!;
         const hide = m.asset.file.variants?.[v.variant]?.hide;
         for (const p of m.pieces) {
           if ((p.kit > 0 && p.kit !== v.variant + 1) || hide?.includes(p.name)) continue;
           (p.rows.array as Float32Array)[p.count++] = v.row;
+          for (let i = 0; i < 3; i++) if (v.away < CFG.body.reach[i]!) p.within[i] = p.count;
+          if (!p.far) p.near = p.count;
+          else if (v.away < CFG.body.farAt) p.near = p.count;
+          else (p.far.rows.array as Float32Array)[p.far.count++] = v.row;
         }
       }
       for (const p of m.pieces) {
         // A row nobody uses lies a hundred metres down: enough to make the driver build its pipelines.
-        if (all && p.count === 0 && this.freeRows.length) (p.rows.array as Float32Array)[p.count++] = this.freeRows[0]!;
-        for (let i = 0; i < p.geos.length; i++) p.geos[i]!.instanceCount = p.count;
+        if (all && this.freeRows.length) {
+          if (p.count === 0) (p.rows.array as Float32Array)[p.count++] = this.freeRows[0]!;
+          p.near = p.within[0] = p.within[1] = p.within[2] = p.count;
+          if (p.far && p.far.count === 0) (p.far.rows.array as Float32Array)[p.far.count++] = this.freeRows[0]!;
+        }
+        p.geos[0]!.instanceCount = p.near;
+        for (let i = 0; i < 3; i++) p.geos[i + 1]!.instanceCount = p.within[i]!;
+        if (p.far) {
+          p.far.geo.instanceCount = p.far.count;
+          p.far.mesh.visible = p.far.count > 0;
+          if (p.far.count) p.far.rows.needsUpdate = true;
+        }
         p.mesh.visible = p.count > 0;
         if (p.count > 0) p.rows.needsUpdate = true;
       }
