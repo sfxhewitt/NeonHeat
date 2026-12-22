@@ -745,6 +745,7 @@ export class Game {
     void dt;
   }
 
+  private heroSeen = true;
   private pushViews(worldDt: number, heroDt: number): void {
     const r = this.runner;
     const { render } = this.d;
@@ -758,7 +759,9 @@ export class Game {
       }
       this.heroView.setFlash(r.hurt * 0.5);
       this.heroView.setGlow(RUNNER_LIGHT, 4 + 5 * this.slow.time.burn);
-      this.heroGuns.update(this.guns.current, this.guns.def.dual, (s, p, q) => r.animator.weaponSocket(s, p, q), r.alive);
+      const seen = !this.rig.hides(r);
+      if (seen !== this.heroSeen) this.heroView.setVisible((this.heroSeen = seen));
+      this.heroGuns.update(this.guns.current, this.guns.def.dual, (s, p, q) => r.animator.weaponSocket(s, p, q), r.alive && seen);
     }
     this.views.update(this.ai);
     for (const [id, g] of this.gates) {

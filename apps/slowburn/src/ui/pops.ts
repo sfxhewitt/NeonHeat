@@ -204,7 +204,7 @@ export class Pops {
       p.hy = hy;
       if (p.fly >= 0) {
         const k = clamp01(p.fly / P.fly);
-        const e = k * k * (2.2 * k - 1.2); // a small wind-up, then away
+        const e = k * k * (1.35 * k - 0.35); // a small wind-up, then away
         this.place(p, hx + (this.target.x - hx) * e, hy + (this.target.y - hy) * e, 1 - 0.66 * k * k, 1 - k ** 4 * 0.8);
         p.streak.fade(0);
         if (k >= 1) this.pay(p);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import data from '../../../apps/slowburn/content/fx.json';
 import { cfg } from '../../../apps/slowburn/src/fx/config';
@@ -112,6 +113,23 @@ describe('fx.json', () => {
       expect(cfg.tracers[s], s).toBeDefined();
     }
     for (const s of ['concrete', 'asphalt', 'metal', 'glass', 'wood', 'marble', 'plastic', 'fabric', 'water', 'armour', 'tile', 'dirt']) expect(cfg.surfaces[s], s).toBeDefined();
+  });
+  it('gives every kind of break in the props data a recipe, with real pieces for everything but glass', () => {
+    const props = JSON.parse(readFileSync(new URL('../../../apps/slowburn/public/assets/props/props.json', import.meta.url), 'utf8')) as Record<string, { breaks: string }>;
+    for (const [n, p] of Object.entries(props)) {
+      const r = cfg.recipes[cfg.breaks[p.breaks]!];
+      expect(r, `${n}: ${p.breaks}`).toBeDefined();
+      if (p.breaks !== 'glass') expect(r!.pieces?.length, `${n}: pieces`).toBeGreaterThan(0);
+    }
+  });
+  it('says for every puff how much it hides, and lets pale smoke only add light', () => {
+    for (const [n, p] of Object.entries(cfg.puffs)) {
+      expect(p.body, n).toBeGreaterThanOrEqual(0);
+      expect(p.body, n).toBeLessThanOrEqual(1);
+    }
+    expect(cfg.puffs.thread!.body).toBe(0);
+    expect(cfg.puffs.thread!.far).toBeLessThanOrEqual(15);
+    expect(cfg.puffs.gunsmoke!.far).toBeLessThanOrEqual(15);
   });
   it('never puts two rings of light in one event, and caps every light', () => {
     for (const [name, r] of Object.entries(cfg.recipes)) {

@@ -23,6 +23,7 @@ export class CameraRig {
   private fov: number = C.fov;
   private roll = 0;
   private sink = 0;
+  private rise = 0;
   private side = 1;
   private shakeT = 0;
   private kick = 0;
@@ -49,7 +50,7 @@ export class CameraRig {
     this.pivot.copy(runner.pos).y += C.up;
     this.mode = 'play';
     this.back = 1;
-    this.shakeT = this.kick = this.roll = this.sink = 0;
+    this.shakeT = this.kick = this.roll = this.sink = this.rise = 0;
     this.dist = C.dist;
   }
 
@@ -59,6 +60,16 @@ export class CameraRig {
   recoil(amount: number): void {
     this.kick = Math.min(0.05, this.kick + amount * 0.0085);
   }
+
+  /** The lens is inside the Runner: draw the shot without them until there is room again. */
+  hides(runner: Runner): boolean {
+    if (this.mode !== 'play') return (this.hiding = false);
+    const { position: c } = this.camera;
+    const y = clamp(c.y, runner.pos.y + 0.3, runner.pos.y + (runner.state === 'dive' || runner.state === 'slide' ? 0.6 : 1.72));
+    const d = Math.hypot(c.x - runner.chest.x, c.y - y, c.z - runner.chest.z);
+    return (this.hiding = d < (this.hiding ? 0.52 : 0.44));
+  }
+  private hiding = false;
 
   /** Seconds into the current cinematic. */
   get watched(): number {
@@ -95,7 +106,7 @@ export class CameraRig {
       else if (i === 2) _p.addScaledVector(_r, -C.collideR);
       else if (i === 3) _p.y += C.collideR;
       else if (i === 4) _p.y -= C.collideR;
-      if (this.physics.raycast(_p, dir, max + C.collideR, Mask.Static, this.hit)) best = Math.min(best, Math.max(0.35, this.hit.dist - C.collideR));
+      if (this.physics.raycast(_p, dir, max + C.collideR, Mask.Static, this.hit)) best = Math.min(best, Math.max(0.04, this.hit.dist - C.collideR));
     }
     return best;
   }
@@ -128,7 +139,9 @@ export class CameraRig {
     _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
 
     // Shoulder: slide the pivot sideways as far as the wall allows, then pull back.
-    const wantSide = C.side * (1 + 0.15 * burn);
+    // With no room to pull back, step out further to the side instead: the shot stays clear of the Runner's hood.
+    const close = dive ? 0 : clamp((C.tightDist - this.dist) / (C.tightDist - 0.4), 0, 1);
+    const wantSide = C.side * (1 + 0.15 * burn) + close * C.tightSide;
     _w.copy(_r);
     const room = this.clear(this.pivot, _w, wantSide);
     this.side = damp(this.side, room, room < this.side ? 40 : 8, dt);
@@ -140,6 +153,13 @@ export class CameraRig {
     this.dist = free < this.dist ? damp(this.dist, free, 45, dt) : damp(this.dist, free, 6, dt);
     this.dist = Math.min(this.dist, free + 0.02);
     cam.position.copy(base).addScaledVector(_f, -this.dist);
+
+    // No room behind: rise over the shoulder, so the Runner's back does not fill the picture.
+    const tight = close * C.tightLift;
+    let lift = 0;
+    if (tight > 0.01) lift = Math.min(tight, this.physics.raycast(cam.position, Y, tight + C.collideR, Mask.Static, this.hit) ? Math.max(0, this.hit.dist - C.collideR) : tight);
+    this.rise = damp(this.rise, lift, 9, dt);
+    cam.position.y += this.rise;
 
     // Backed against a wall in a dive or a slide, sink with the Runner: they never drop out of the bottom of the picture.
     let sink = 0;

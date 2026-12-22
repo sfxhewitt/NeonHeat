@@ -29,6 +29,7 @@ export function fakeRender(): RenderApi {
 
 export interface Harness {
   game: Game;
+  physics: ReturnType<typeof createPhysics>;
   log: string[];
   screens: ScreenId[];
   act(a: UiAction): void;
@@ -87,7 +88,7 @@ export async function harness(level: LoadedLevel | null = null, seed = 1): Promi
   await game.load((level?.data.id ?? 'testroom') as LevelId, '');
   const log: string[] = [];
   return {
-    game, log, screens, counts, act: (a) => act(a),
+    game, physics, log, screens, counts, act: (a) => act(a),
     run(seconds, until) {
       const n = Math.round(seconds * 60);
       for (let i = 0; i < n; i++) {
