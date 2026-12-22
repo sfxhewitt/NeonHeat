@@ -99,8 +99,9 @@ export class Hinge {
   reset(): void {
     this.live = false;
   }
-  /** q[qi]: frame. d: unit reach (world). t: wanted direction of the middle joint (world, any length). Result (world) in o[0..2]. */
-  steer(o: F32, q: F32, qi: number, dx: number, dy: number, dz: number, tx: number, ty: number, tz: number, dt: number, top = 13): void {
+  /** q[qi]: frame. d: unit reach (world). t: wanted direction of the middle joint (world, any length). Result (world) in o[0..2]. Returns the turn still to go, radians. */
+  steer(o: F32, q: F32, qi: number, dx: number, dy: number, dz: number, tx: number, ty: number, tz: number, dt: number, top = 13): number {
+    let left = 0;
     const E = this.e, D = this.d;
     qRotInv(H, 0, q, qi, tx, ty, tz); tx = H[0]!; ty = H[1]!; tz = H[2]!;
     qRotInv(H, 0, q, qi, dx, dy, dz);
@@ -116,6 +117,7 @@ export class Hinge {
       if (sure) {
         const cx = E[1]! * tz - E[2]! * ty, cy = E[2]! * tx - E[0]! * tz, cz = E[0]! * ty - E[1]! * tx;
         const a = Math.atan2(cx * x + cy * y + cz * z, E[0]! * tx + E[1]! * ty + E[2]! * tz), t = clamp(a * (1 - Math.exp(-32 * dt)), -top * dt, top * dt);
+        left = Math.abs(a - t);
         qExp(H, 0, x * t, y * t, z * t);
         qRot(E, 0, H, 0, E[0]!, E[1]!, E[2]!);
       }
@@ -126,6 +128,7 @@ export class Hinge {
     }
     D[0] = x; D[1] = y; D[2] = z;
     qRot(o, 0, q, qi, E[0]!, E[1]!, E[2]!);
+    return left;
   }
   /** The direction was overruled (floor, pose): remember this one (world) instead. d: unit reach. */
   seed(q: F32, qi: number, dx: number, dy: number, dz: number, ex: number, ey: number, ez: number): void {

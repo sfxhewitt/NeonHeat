@@ -6,12 +6,13 @@ import {
 import rig from '../../content/rig.json';
 import { loadCharacter, type CharacterAsset } from '../assets/load';
 import { CFG } from './config';
-import type { CharacterView, ModelId, Vec3Tuple, WorldPose } from '../core/contracts';
+import type { CharacterView, LevelData, ModelId, Vec3Tuple, WorldPose } from '../core/contracts';
 import type { LightField } from './field';
 import { SKIN_HEAD } from './glsl/skin';
 import { simplify } from './lod';
-import type { Materials, PassMaterials, Registry } from './materials';
+import type { Materials, PassMaterials, Registry, SkinTextures } from './materials';
 import type { Shared } from './shared';
+import type { Squeezer } from './squeeze';
 
 /** Texels per row: a head of per-body values (state, then where its light comes from) and two per bone. */
 const WIDTH = 128;
@@ -47,6 +48,9 @@ interface Model {
   asset: CharacterAsset;
   tint: Vec3Tuple;
   radius: number;
+  /** Its textures were let go to save memory. */
+  asleep: boolean;
+  skin: SkinTextures;
 }
 
 /**
@@ -161,9 +165,18 @@ export class BodyView implements CharacterView {
   }
 }
 
+const mapsOf = (m: Model): (Texture | null)[] => [m.asset.albedo, m.asset.nrm, m.asset.mask];
 const STANDIN_TINT: Partial<Record<BodyId, Vec3Tuple>> = {
   runner: [0.78, 0.79, 0.83], scrapper: [0.16, 0.13, 0.09], chorister: [0.10, 0.05, 0.13], guard: [0.055, 0.058, 0.07], heavy: [0.09, 0.085, 0.085], boss: [0.12, 0.12, 0.14], drone: [0.1, 0.1, 0.12],
 };
+/** Which model stands for a foe of a level's encounters. */
+export function modelsOf(d: LevelData): Set<string> {
+  const out = new Set<string>(['runner']);
+  for (const e of d.encounters) for (const w of e.waves) for (const x of w.enemies) {
+    out.add(x.type === 'drone' ? 'drone' : x.type === 'boss' ? 'boss' : x.type === 'heavy' ? 'heavy' : x.faction === 'rustmouth' ? 'scrapper' : x.faction === 'choir' ? 'chorister' : 'guard');
+  }
+  return out;
+}
 const _s = new Sphere();
 const _m = new Matrix4();
 const _f = new Frustum();
@@ -183,11 +196,12 @@ export class Bodies {
   /** Where light comes from in the loaded level. */
   field: LightField | null = null;
   /** Compile hook set by the renderer, so a model that arrives mid-level does not hitch. */
-  onModel: ((meshes: Mesh[]) => Promise<void>) | null = null;
+  onModel: (() => Promise<void>) | null = null;
 
-  constructor(private readonly scene: Scene, private readonly reg: Registry, private readonly mats: Materials, s: Shared) {
+  constructor(private readonly scene: Scene, private readonly reg: Registry, private readonly mats: Materials, s: Shared, private readonly squeeze: Squeezer) {
     this.texture = new DataTexture(this.data, WIDTH, ROWS, RGBAFormat, FloatType);
     this.texture.minFilter = this.texture.magFilter = NearestFilter;
+    for (let r = 0; r < ROWS; r++) for (let i = 0; i < MAX_BONES; i++) this.data.set([0, -100, 0, 0, 0, 0, 0, 1], (r * WIDTH + SKIN_HEAD + i * 2) * 4);
     this.texture.needsUpdate = true;
     s.tBones.value = this.texture;
   }
@@ -221,8 +235,9 @@ export class Bodies {
     }
     if (names.length > MAX_BONES) console.warn(`SLOWBURN render: ${id} has ${names.length} bones, only ${MAX_BONES} fit`);
     const skinned = asset.meshes.some((m) => m.geometry.getAttribute('skinIndex'));
+    const skin = this.squeeze.adopt({ base: asset.albedo ?? this.white, nr: asset.nrm ?? this.flat, mask: asset.mask ?? this.plain });
     const mats: PassMaterials = this.mats.body(
-      { base: asset.albedo ?? this.white, nr: asset.nrm ?? this.flat, mask: asset.mask ?? this.plain },
+      skin,
       { standin: asset.standin && skinned, rigid: !skinned, tangents: asset.meshes.every((m) => m.geometry.getAttribute('tangent')) },
     );
     // Something that only glows (the eye of the plain drone) has its own flat maps.
@@ -262,9 +277,9 @@ export class Bodies {
     }
     const m: Model = {
       id, asset, pieces, rest: new Float32Array(heads.flat()), bones: Math.min(names.length, MAX_BONES), rigid: !skinned, views: [],
-      tint: asset.standin ? (STANDIN_TINT[id] ?? [0.1, 0.1, 0.1]) : [1, 1, 1], radius: id === 'boss' || id === 'heavy' ? 2.2 : 1.6,
+      tint: asset.standin ? (STANDIN_TINT[id] ?? [0.1, 0.1, 0.1]) : [1, 1, 1], radius: id === 'boss' || id === 'heavy' ? 2.2 : 1.6, asleep: false, skin,
     };
-    await this.onModel?.(pieces.map((p) => p.mesh));
+    await this.onModel?.();
     this.ready.push(m);
     return m;
   }
@@ -284,13 +299,14 @@ export class Bodies {
     for (const m of this.ready) for (const b of m.views) b.setWet(v);
   }
 
-  /** Decide who is drawn and hand the poses to the GPU. */
-  update(eye: PerspectiveCamera): void {
+  /** Decide who is drawn and hand the poses to the GPU. `all`: draw one of everything, out of sight (see index.ts). */
+  update(eye: PerspectiveCamera, all = false): void {
     _f.setFromProjectionMatrix(_m.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
     for (const m of this.ready) {
       for (const p of m.pieces) p.count = 0;
       for (const v of m.views) {
         if (!v.visible || !v.object.visible || v.dissolved >= 0.995) continue;
+        if (m.asleep) void this.wake(m);
         v.sync();
         this.field?.describe(v.object.position, this.data, (v.row * WIDTH + 3) * 4);
         // Generous: a body just out of view may still throw a shadow or a reflection into it.
@@ -303,6 +319,8 @@ export class Bodies {
         }
       }
       for (const p of m.pieces) {
+        // A row nobody uses lies a hundred metres down: enough to make the driver build its pipelines.
+        if (all && p.count === 0 && this.freeRows.length) (p.rows.array as Float32Array)[p.count++] = this.freeRows[0]!;
         for (let i = 0; i < p.geos.length; i++) p.geos[i]!.instanceCount = p.count;
         p.mesh.visible = p.count > 0;
         if (p.count > 0) p.rows.needsUpdate = true;
@@ -311,7 +329,29 @@ export class Bodies {
     this.texture.needsUpdate = true;
   }
 
+  textures(): (Texture | null)[] {
+    return this.ready.filter((m) => !m.asleep && !m.skin.from).flatMap(mapsOf);
+  }
+  /**
+   * Keep only the paint of the models a level uses: each costs 17 MB on the GPU and there are seven. The others drop
+   * theirs and fetch it again (from the browser's cache) when a later level, or a surprise guest, needs them.
+   */
+  async keep(ids: ReadonlySet<string>): Promise<void> {
+    for (const m of this.ready) {
+      if (ids.has(m.id)) await this.wake(m);
+      else if (!m.asleep && !m.asset.standin && !m.skin.from) {
+        m.asleep = true;
+        for (const t of mapsOf(m)) t?.dispose();
+      }
+    }
+  }
+  private async wake(m: Model): Promise<void> {
+    if (!m.asleep) return;
+    m.asleep = false;
+    await Promise.all(mapsOf(m).map((t) => (t?.userData.reload as (() => Promise<void>) | undefined)?.()));
+  }
   async restore(): Promise<void> {
-    for (const m of this.ready) for (const t of [m.asset.albedo, m.asset.nrm, m.asset.mask]) await (t?.userData.reload as (() => Promise<void>) | undefined)?.();
+    for (const m of this.ready) if (m.skin.from) await this.squeeze.renew(m.skin);
+    for (const m of this.ready) if (!m.asleep && !m.skin.from) for (const t of mapsOf(m)) await (t?.userData.reload as (() => Promise<void>) | undefined)?.();
   }
 }

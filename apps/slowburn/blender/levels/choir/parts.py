@@ -5,7 +5,7 @@ from nhkit import geo as G
 from nhkit.level import _quad
 
 # The three animated groups, in exactly these colours: the game bakes one brightness per group and tints it.
-MAG, VIO, GOLD = 'magenta', '#5a38ff', '#ffb347'
+MAG, VIO, GOLD = 'magenta', '#6c54ff', '#ffb347'
 # Steady light.
 WARM, AQUA, KEY, STEEL_BLUE = '#ffae6b', '#35dcff', '#cbb8ff', '#7ea2ff'
 # Tints. Big surfaces are pale on purpose: they are the canvas the light groups paint.
@@ -26,6 +26,44 @@ def tube(L, pts, col, light=0.0, group=None, intensity=10.0, r=0.014, fx='steady
 def halo(L, kind, pos, col, light, group=None, dir=None, cone=None, reach=None):
     """Haze round a source, and a glint on polished things. Lights nothing by itself."""
     L._level_light(kind, pos, col, light, group, dir=dir, cone=None if cone is None else math.radians(cone) / 2, reach=reach, volumetric=True, name='halo')
+
+
+def slot(L, loc, w, col, light, group=None, d=0.07, rot=None, intensity=3.0):
+    """Recessed light slot in a soffit, facing down: the honest way to light the space under a gallery."""
+    with L.at(loc, rot):
+        L.box((0, 0, -0.012), (w + 0.05, d + 0.05, 0.02), mat='brass', bevel=0, collide=None, lm=0.2, shadow=False)
+        L.glow_panel((0, 0, -0.016), w, d, col=col, intensity=intensity, light=light, group=group, tilt=90)
+
+
+def uplight(L, loc, target, col, light, group, angle=52):
+    """Lens flush with the floor, throwing light up a column."""
+    x, y, z = loc
+    L.lathe([(0.115, 0), (0.115, 0.006), (0.08, 0.008)], loc, seg=14, mat='brass', lm=0.1, shadow=False)
+    L._emit(G.lathe([(0.08, z + 0.007), (0, z + 0.007)], 14).moved((x, y, 0)), col, 9, group=group)
+    L.spot_light((x, y, z + 0.03), target, col, light, angle, group, 0.05, glow=False)
+
+
+def drape(L, loc, w, h, folds=6, depth=0.07, tint=WINE, rot=None):
+    """Hanging cloth with straight folds, one sheet, seen from the front."""
+    n = folds * 5
+    ph = [L.rng.uniform(-0.5, 0.5) for _ in range(folds + 1)]
+    p = [((i / n - 0.5) * w, -depth * math.sin(i / n * folds * 2 * math.pi + np.interp(i / n * folds, range(folds + 1), ph))) for i in range(n + 1)]
+    with L.at(loc, rot):
+        L.sweep(p[::-1], [(0, 0, h), (0, 0, 0)], closed_shape=False, caps=False, smooth=80, up=(0, -1, 0), mat='plaster', tint=tint, lm=0.8)
+        L.tube([(-w / 2 - 0.06, 0, h + 0.02), (w / 2 + 0.06, 0, h + 0.02)], 0.018, 6, mat='brass', lm=0.2)
+
+
+def column(L, loc, h, d=0.54):
+    """White fluted column with brass foot and head: every colour in the room lands on it."""
+    r, k = d / 2, 16
+    a = np.linspace(0, 2 * math.pi, k * 3, endpoint=False)
+    rr = np.where(np.arange(k * 3) % 3 == 0, r, r * 0.945)
+    with L.at(loc):
+        L.add(G.prism(np.c_[np.cos(a) * rr, np.sin(a) * rr], h, bevel=0, smooth=55, caps='top'), mat='marble_white', tint=BONE, lm=1.2)
+        L.collider((0, 0, 0), (d * 0.9, d * 0.9, h), surface='marble')
+        for up in (1, -1):
+            q = [(r + 0.09, 0), (r + 0.09, 0.12), (r + 0.045, 0.16), (r + 0.06, 0.2), (r + 0.005, 0.25)]
+            L.lathe(q if up > 0 else [(x, h - z) for x, z in q[::-1]], seg=20, bevel=0, mat='brass', lm=0.6)
 
 
 def floor_line(L, a, b, w, col, light=0.0, group=None, intensity=5.0, z=0.006, fx='steady'):
@@ -207,7 +245,7 @@ def ledge(L, loc, w, rot=None, h=1.08, col=MAG, group=0, light=0.5, mat='metal_p
         L.box((0, 0, 0.09), (w - 0.06, d - 0.08, h - 0.14), mat=mat, tint=tint, bevel=0.012, collide=None)
         L.box((0, 0, 0), (w - 0.1, d - 0.16, 0.09), mat='rubber', bevel=0, collide=None, lm=0.2)
         L.box((0, 0, h - 0.05), (w, d + 0.06, 0.05), mat='marble_black', bevel=0.014, collide=None)
-        n = max(2, round(w / 0.55))
+        n = max(2, round(w / 0.75))
         for s in (-1, 1):
             for i in range(n):  # upholstered panels
                 x = -w / 2 + 0.06 + (w - 0.12) * (i + 0.5) / n
@@ -322,8 +360,8 @@ def planter(L, loc, w=1.7, d=0.42, h=1.12, rot=None, tint=NIGHT, col=None, group
         L.box((0, 0, 0), (w - 0.08, d - 0.08, 0.05), mat='brass', bevel=0, collide=None, lm=0.3)
         L.box((0, 0, h - 0.33), (w + 0.03, d + 0.03, 0.03), mat='brass', bevel=0.006, collide=None, lm=0.4)
         u = L.rng.uniform
-        for i in range(int(w * 13)):
-            x, y = -w / 2 + 0.06 + (w - 0.12) * i / (w * 13), u(-d / 2 + 0.07, d / 2 - 0.07)
+        for i in range(int(w * 9)):
+            x, y = -w / 2 + 0.06 + (w - 0.12) * i / (w * 9), u(-d / 2 + 0.07, d / 2 - 0.07)
             hh, lx, ly = u(0.28, 0.62), u(-0.12, 0.12), u(-0.1, 0.1)
             L.add(G.sweep([(-0.016, 0), (0, 0.004), (0.016, 0), (0, -0.004)], [(x, y, h - 0.32), (x + lx * 0.4, y + ly * 0.4, h - 0.32 + hh * 0.55), (x + lx, y + ly, h - 0.32 + hh)], scale=[1, 0.9, 0.12], caps=False), mat='plaster', tint='#3d6f63', vary=0.3, shadow=False, lm=0.2)
         if col:

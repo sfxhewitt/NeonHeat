@@ -10,6 +10,17 @@ uniform vec4 uGrime;          /* macro variation, streaks, noise scale, height o
 
 export const SURFACE_FUNCTIONS = /* glsl */ `
 struct Mat { vec3 albedo; vec3 tn; float rough; };
+/* n: normal xy and roughness, wherever they are stored */
+void layerFetch(float slot, vec2 uv, vec2 dx, vec2 dy, out vec3 a, out vec3 n) {
+#ifdef PACKED
+  vec4 p = textureGrad(tAlbedo, vec3(uv, slot), dx, dy);
+  a = p.rgb;
+  n = vec3(textureGrad(tNrm, vec3(uv, slot), dx, dy).PACKED, p.a);
+#else
+  a = textureGrad(tAlbedo, vec3(uv, slot), dx, dy).rgb;
+  n = textureGrad(tNrm, vec3(uv, slot), dx, dy).rgb;
+#endif
+}
 
 /* One material layer. Loose materials are laid twice with random offsets, cross-faded by a slow noise, so no repeat
    shows; offsets only (never a rotation) keep the normal map true. Laid materials (bricks, slabs) keep their bond. */
@@ -22,17 +33,15 @@ Mat matFetch(float slot, vec2 uv, float loose) {
     float k = texture(tNoise, uv * 0.047).r * 9.0;
     float i = floor(k), f = k - i;
     vec2 o1 = hash21(i + 3.0), o2 = hash21(i + 4.0);
-    vec3 a1 = textureGrad(tAlbedo, vec3(uv + o1, slot), dx, dy).rgb;
-    vec3 a2 = textureGrad(tAlbedo, vec3(uv + o2, slot), dx, dy).rgb;
+    vec3 a1, a2, n1, n2;
+    layerFetch(slot, uv + o1, dx, dy, a1, n1);
+    layerFetch(slot, uv + o2, dx, dy, a2, n2);
     float w = smoothstep(0.25, 0.75, f - 0.35 * (lum(a1) - lum(a2)));
     a = mix(a1, a2, w);
-    n = mix(textureGrad(tNrm, vec3(uv + o1, slot), dx, dy).rgb, textureGrad(tNrm, vec3(uv + o2, slot), dx, dy).rgb, w);
+    n = mix(n1, n2, w);
   } else
 #endif
-  {
-    a = textureGrad(tAlbedo, vec3(uv, slot), dx, dy).rgb;
-    n = textureGrad(tNrm, vec3(uv, slot), dx, dy).rgb;
-  }
+  layerFetch(slot, uv, dx, dy, a, n);
   m.albedo = a;
   m.tn = vec3(n.xy * 2.0 - 1.0, 0.0);
   m.rough = n.z;
@@ -44,14 +53,21 @@ void weather(vec3 p, vec3 ng, float metal, inout Mat m) {
   bool flat_ = abs(ng.y) > 0.6;
   vec2 q = flat_ ? p.xz : vec2(p.x * abs(ng.z) + p.z * abs(ng.x), p.y);
   vec4 broad = texture(tNoise, q * uGrime.z);
+#ifdef LEAN
+  vec4 mid = broad.gbra;
+#else
   vec4 mid = texture(tNoise, q.yx * uGrime.z * 4.3 + 0.37);
+#endif
   float v = broad.r * 0.65 + mid.g * 0.35;
   float dark = uGrime.x * (v - 0.5) * 2.0;
   if (!flat_) {
     /* runs of dirty water: only here and there, fading downwards */
-    float s = texture(tNoise, vec2(q.x * 0.083, q.y * 0.013)).a * 0.6 + texture(tNoise, vec2(q.x * 0.21, q.y * 0.027 + 0.4)).a * 0.4;
     float foot = saturate(1.0 - p.y / uGrime.w) * 0.5;
-    dark -= uGrime.y * smoothstep(0.58, 0.95, s) * smoothstep(0.40, 0.80, broad.g) + foot * uGrime.x * (0.4 + mid.g);
+    dark -= foot * uGrime.x * (0.4 + mid.g);
+#ifndef LEAN
+    float s = texture(tNoise, vec2(q.x * 0.083, q.y * 0.013)).a * 0.6 + texture(tNoise, vec2(q.x * 0.21, q.y * 0.027 + 0.4)).a * 0.4;
+    dark -= uGrime.y * smoothstep(0.58, 0.95, s) * smoothstep(0.40, 0.80, broad.g);
+#endif
   }
   m.albedo *= clamp(1.0 + dark * (1.0 - 0.5 * metal), 0.35, 1.5);
   m.rough = clamp(m.rough + (mid.r - 0.5) * 0.22 - dark * 0.12, 0.03, 1.0);
@@ -67,6 +83,9 @@ Wet wetness(vec3 p, vec3 ng, float authored, float response, float cavity) {
   float a = saturate(authored * uWet.x) * response;
 #else
   float a = saturate(authored * uWet.x + uWet.w * (0.35 + 0.65 * up)) * response; /* loose things get rained on too */
+#endif
+#ifdef LEAN
+  if (a < 0.02) { w.damp = a; w.film = w.puddle = 0.0; return w; }
 #endif
   float n = texture(tNoise, p.xz * 0.061).r * 0.62 + texture(tNoise, p.zx * 0.21 + 0.13).g * 0.38;
   float d = n + cavity * 0.22 - (1.0 - a * uWet.y);

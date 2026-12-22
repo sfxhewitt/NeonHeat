@@ -183,7 +183,7 @@ export class PropViews {
         const p = this.bodies[i]!;
         if (!p.alive || !this.defs[p.type]?.glow) continue;
         const d = p.pos.distanceToSquared(eye);
-        if (d < near && !this.glows.some((x) => x.body === i)) {
+        if (d < near && !this.taken(i)) {
           near = d;
           next = i;
         }
@@ -206,6 +206,11 @@ export class PropViews {
       l.range = 4.2;
       l.intensity = g.level * CFG.body.propLight;
     }
+  }
+
+  private taken(body: number): boolean {
+    for (let i = 0; i < this.glows.length; i++) if (this.glows[i]!.body === body) return true;
+    return false;
   }
 
   private drop(b: Batch): void {

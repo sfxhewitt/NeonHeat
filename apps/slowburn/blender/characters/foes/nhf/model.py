@@ -51,6 +51,9 @@ class Model:
     # -------------------------------------------------------------- geometry
     def finish(s, pack=True, verbose=True):
         t = time.time(); idx = {id(p): i for i, p in enumerate(s.parts)}; P, N, UV, LU, W, K, F, FP, SK, Q = ([] for _ in range(10)); base = 0
+        for p in s.parts:  # no slivers: a face without area has no normal
+            a = np.linalg.norm(np.cross(p.V[p.F[:, 1]] - p.V[p.F[:, 0]], p.V[p.F[:, 2]] - p.V[p.F[:, 0]]), axis=1); k = a > 2e-9
+            if not k.all(): p.F, p.skip = p.F[k], p.skip[k]
         NC = {}
         for p in s.parts:  # a part and its mirror image are shaded as one surface, so centre seams vanish
             if p.src is not None and (abs(p.V[:, 0]) < 2e-4).any(): q = p.src; n = corner_normals(np.r_[q.V, p.V], np.r_[q.F, p.F + len(q.V)], p.angle); NC[id(q)], NC[id(p)] = n[:len(q.F)], n[len(q.F):]
@@ -58,7 +61,7 @@ class Model:
             cn = NC.get(id(p)); cn = (corner_normals(p.V, p.F, p.angle) if cn is None else cn).reshape(-1, 3); key = np.c_[p.F.ravel(), np.round(cn * 200).astype(int)]; u, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = u[:, 0]; W_ = p.W[v]
             if W_.shape[1] < 22 + len(s.extra): W_ = np.c_[W_, np.zeros((len(v), 22 + len(s.extra) - W_.shape[1]))]
             P.append(p.V[v]); N.append(cn[ix]); LU.append(p.UV[v]); W.append(W_); K.append(np.full(len(v), p.kit, float)); F.append(inv.reshape(-1, 3) + base); FP.append(np.full(len(p.F), i)); SK.append(p.skip | (p.src is not None)); q = p.q[v] if p.q is not None else np.zeros((len(v), 1)); Q.append(np.c_[q, np.zeros((len(v), 4 - q.shape[1]))]); base += len(v)
-        s.P, s.N, s.LU, s.W, s.K, s.F, s.FP, s.SK, s.Q = (np.concatenate(x) for x in (P, N, LU, W, K, F, FP, SK, Q)); s.vp = np.concatenate([np.full(len(x), i) for i, x in enumerate(P)])
+        s.P, s.N, s.LU, s.W, s.K, s.F, s.FP, s.SK, s.Q = (np.concatenate(x) for x in (P, N, LU, W, K, F, FP, SK, Q)); s.vp = np.concatenate([np.full(len(x), i) for i, x in enumerate(P)]); l = np.linalg.norm(s.N, axis=1); s.N[l < .5] = [0, 1.0, 0]; s.N /= np.linalg.norm(s.N, axis=1, keepdims=True)
         o = np.argsort(-s.W, 1)[:, :4]; w = np.take_along_axis(s.W, o, 1); w[w < .02] = 0; w /= w.sum(1, keepdims=True); o[w == 0] = 0; s.J4, s.W4 = o, w
         if pack: s._pack(idx, verbose)
         if verbose: print(f'{s.name}: {len(s.F)} tris {len(s.P)} verts, kits {s.kits()}, {time.time() - t:.1f}s', flush=True)
@@ -112,8 +115,7 @@ class Model:
         s.px = px; s.tf = f; s.tp = s.FP[f]; s.tP = lerp(s.P); n = lerp(s.N); s.tN = n / np.linalg.norm(n, axis=1, keepdims=True); s.tLU = lerp(s.LU); s.tQ = lerp(s.Q); s.tI = s.isl[I[:, 0]]
         e1, e2 = s.P[s.F[:, 1]] - s.P[s.F[:, 0]], s.P[s.F[:, 2]] - s.P[s.F[:, 0]]; d1, d2 = s.UV[s.F[:, 1]] - s.UV[s.F[:, 0]], s.UV[s.F[:, 2]] - s.UV[s.F[:, 0]]; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(abs(det) < 1e-14, 1e-14, det)
         Tf = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det[:, None]; Bf = -(e2 * d1[:, :1] - e1 * d2[:, :1]) / det[:, None]; A3 = np.linalg.norm(np.cross(e1, e2), axis=1); s.fmpt = np.sqrt(A3 / np.maximum(abs(det), 1e-14)) / T
-        VT = np.zeros_like(s.P); VB = np.zeros_like(s.P); nz = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
-        for k in range(3): np.add.at(VT, s.F[ok, k], nz(Tf[ok]) * A3[ok, None]); np.add.at(VB, s.F[ok, k], nz(Bf[ok]) * A3[ok, None])
+        nz = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12); VT, VB = s._tangents(ok)
         tT = lerp(VT); tT = nz(tT - s.tN * (tT * s.tN).sum(1, keepdims=True)); tB = lerp(VB); sg = np.sign((np.cross(s.tN, tT) * tB).sum(1)); tB = np.cross(s.tN, tT) * np.where(sg == 0, 1, sg)[:, None]; s.tT, s.tB = tT, tB
         # true normals and edge measures per part
         s.tG = s.tN.copy(); s.ctx = {}
@@ -131,6 +133,16 @@ class Model:
         if ao: s.tA = s._ao(ao_rays)
         for i, c in s.ctx.items(): c.ao = s.tA[c.m]
         print(f'  bake {T}: {len(px)} texels, {time.time() - t:.1f}s', flush=True); return s
+
+    def _tangents(s, faces=None):
+        """Per-vertex sums of the U and image-up directions of the given faces (area weighted)."""
+        F = s.F if faces is None else s.F[faces]; e1, e2 = s.P[F[:, 1]] - s.P[F[:, 0]], s.P[F[:, 2]] - s.P[F[:, 0]]; d1, d2 = s.UV[F[:, 1]] - s.UV[F[:, 0]], s.UV[F[:, 2]] - s.UV[F[:, 0]]; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(abs(det) < 1e-14, 1e-14, det); T = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det[:, None]; B = -(e2 * d1[:, :1] - e1 * d2[:, :1]) / det[:, None]; A = np.linalg.norm(np.cross(e1, e2), axis=1)[:, None]; n = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12); VT = np.zeros_like(s.P); VB = np.zeros_like(s.P)
+        for k in range(3): np.add.at(VT, F[:, k], n(T) * A); np.add.at(VB, F[:, k], n(B) * A)
+        return VT, VB
+
+    def tangents(s):
+        """glTF TANGENT: xyz along +U, w so that cross(N, T) * w points up the image (normal maps are +Y up)."""
+        VT, VB = s._tangents(); T = VT - s.N * (VT * s.N).sum(1, keepdims=True); l = np.linalg.norm(T, axis=1, keepdims=True); alt = np.cross(s.N, [.577, .577, .577]); T = np.where(l > 1e-12, T / np.maximum(l, 1e-12), alt / np.linalg.norm(alt, axis=1, keepdims=True)); w = np.sign((np.cross(s.N, T) * VB).sum(1)); return np.c_[T, np.where(w == 0, 1, w)]
 
     def _ao(s, rays, maxd=.28):
         T = s.T; x, y = s.px % T, s.px // T; st = max(1, round(T / 512)); pick = (x % st == 0) & (y % st == 0); a = np.ones(len(s.px)); kit = np.array([p.kit for p in s.parts]); tk = kit[s.tp]
@@ -179,10 +191,10 @@ class Model:
             if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
             if norm: d['normalized'] = True
             acc.append(d); bufs.append(b); off += len(b); return len(acc) - 1
-        kf = np.array([p.kit for p in s.parts])[s.FP]; meshes = []; w = np.floor(s.W4 * 255 + .5).astype(int); w[:, 0] += 255 - w.sum(1)
+        TG = s.tangents(); kf = np.array([p.kit for p in s.parts])[s.FP]; meshes = []; w = np.floor(s.W4 * 255 + .5).astype(int); w[:, 0] += 255 - w.sum(1)
         for k in sorted(set(kf.tolist())):
             F = s.F[kf == k]; v, inv = np.unique(F, return_inverse=True); F = order_faces(inv.reshape(-1, 3)); o = np.full(len(v), -1); first = np.unique(F.ravel(), return_index=True); o[first[0][np.argsort(first[1])]] = np.arange(len(v)); F = o[F]; v = v[np.argsort(o)]
-            A = {'POSITION': put(s.P[v].astype('<f4'), 5126, 'VEC3', 34962, True), 'NORMAL': put(np.c_[np.round(s.N[v] * 127), np.zeros(len(v))].astype('i1'), 5120, 'VEC3', 34962, norm=True), 'TEXCOORD_0': put(np.round(s.UV[v].clip(0, 1) * 65535).astype('<u2'), 5123, 'VEC2', 34962, norm=True)}
+            A = {'POSITION': put(s.P[v].astype('<f4'), 5126, 'VEC3', 34962, True), 'NORMAL': put(np.c_[np.round(s.N[v] * 127), np.zeros(len(v))].astype('i1'), 5120, 'VEC3', 34962, norm=True), 'TEXCOORD_0': put(np.round(s.UV[v].clip(0, 1) * 65535).astype('<u2'), 5123, 'VEC2', 34962, norm=True), 'TANGENT': put(np.round(TG[v] * 127).astype('i1'), 5120, 'VEC4', 34962, norm=True)}
             if skinned: A['JOINTS_0'] = put(s.J4[v].astype('u1'), 5121, 'VEC4', 34962); A['WEIGHTS_0'] = put(w[v].astype('u1'), 5121, 'VEC4', 34962, norm=True); 
             if skinned and kf.any(): A['_KIT'] = put(s.K[v].astype('<f4').reshape(-1, 1), 5126, 'SCALAR', 34962)
             ix = put(F.astype('<u2').reshape(-1, 1), 5123, 'SCALAR', 34963); meshes.append({'name': f'kit{k}' if k else node, 'primitives': [{'attributes': A, 'indices': ix, 'material': 0}]})
@@ -195,7 +207,7 @@ class Model:
             nodes += [{'name': x['name'], 'mesh': i, 'skin': 0} for i, x in enumerate(meshes)]; j['skins'] = [{'joints': list(range(n)), 'inverseBindMatrices': ibi, 'skeleton': 0}]; j['scenes'] = [{'nodes': [0, *range(n, n + len(meshes))]}]
         else: nodes = [{'name': node, 'mesh': 0, 'children': [k + 1 for k in range(len(s.anchor))]}] + [{'name': k, 'translation': [float(x) for x in v]} for k, v in s.anchor.items()]; j['scenes'] = [{'nodes': [0]}]
         j['nodes'] = nodes; j['buffers'] = [{'byteLength': off}]; j['bufferViews'] = views; j['accessors'] = acc; js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); bb = b''.join(bufs)
-        open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(bb)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bb), 0x004E4942) + bb)
+        open(path + '.tmp', 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(bb)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bb), 0x004E4942) + bb); os.replace(path + '.tmp', path)
 
     # -------------------------------------------------------------- preview
     def posed(s, clip='T', frame=0, kit=1):
@@ -217,9 +229,9 @@ SPEED = 4
 def encode(im, kind, f, q):
     """AVIF 4:4:4 for colour and normals. The mask is lossless WebP on coarse steps: the slightest noise in its glow channel would light up the whole body."""
     if kind == 'mask':
-        a = im.astype(int); o = a.copy(); o[..., 0] = np.round(a[..., 0] / 17) * 17; o[..., 1] = np.where(a[..., 1] < 10, 0, np.round(a[..., 1] / 17) * 17); o[..., 2] = np.round(a[..., 2] / 7.96875) * 7.96875; Image.fromarray(o.clip(0, 255).astype(np.uint8)).save(f, lossless=True, method=2 if SPEED > 6 else 5, quality=40 if SPEED > 6 else 90)
-    else: Image.fromarray(im).save(f, quality=q, subsampling='4:4:4', speed=SPEED)
-    return os.path.getsize(f)
+        a = im.astype(int); o = a.copy(); o[..., 0] = np.round(a[..., 0] / 17) * 17; o[..., 1] = np.where(a[..., 1] < 10, 0, np.round(a[..., 1] / 17) * 17); o[..., 2] = np.round(a[..., 2] / 7.96875) * 7.96875; Image.fromarray(o.clip(0, 255).astype(np.uint8)).save(f + '.tmp', format='WEBP', lossless=True, method=2 if SPEED > 6 else 5, quality=40 if SPEED > 6 else 90)
+    else: Image.fromarray(im).save(f + '.tmp', format='AVIF', quality=q, subsampling='4:4:4', speed=SPEED)
+    os.replace(f + '.tmp', f); return os.path.getsize(f)  # atomic: a page loading right now never sees half a file
 
 
 def order_faces(F, cache=24):

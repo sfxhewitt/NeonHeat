@@ -15,7 +15,7 @@ L = Level('testroom', 'Proving Ground', 'Pump Hall Nine', bounds=((-X, -Y, 0), (
 L.group(0, 'magenta', 'flicker', speed=1.0, min=0.35, max=1.0)
 L.group(1, 'cyan', 'steady', min=1.0, max=1.0)
 L.group(2, 'amber', 'pulse', speed=0.6, min=0.45, max=1.0)
-L.sky('#20304e', 0.5)
+L.sky('#2a3f66', 0.7)
 L.fog('#0e1428', density=0.022, falloff=0.16)
 L.key_light((6.4, -4.6, 13.5), (-0.6, 0.9, 0), 'moon', light=230, angle=34, reach=26, shafts=1.0)
 
@@ -97,13 +97,13 @@ with L.chunk('booth'):
         L.box((x, EDGE + 1.05, 0.95), (0.13, 0.13, 1.55), mat='metal_painted', tint=DARK, bevel=0.01)
     L.shelf((1.6, Y, 0.9), 2.6, 1.7, rows=4, light='warm', bottles=0.8)
     L.counter((1.6, Y - 1.0, 0), 2.6, 0.5, 0.95, panels=False, kick=False, cover=False)
-    L.lamp('pendant', (-1.9, 7.6, DECK - 0.16), light=3.4, drop=0.65)
-    L.lamp('pendant', (1.6, 7.6, DECK - 0.16), light=3.4, drop=0.65)
-    L.prop('table', (-1.9, 7.7, 0))
+    L.lamp('pendant', (-1.9, 7.6, DECK - 0.16), light=4.2, drop=0.65)
+    L.lamp('pendant', (1.6, 7.6, DECK - 0.16), light=4.2, drop=0.65)
+    L.prop('table_round', (-1.9, 7.7, 0))
     for r, p in ((20, (-2.7, 7.6, 0)), (200, (-1.1, 7.9, 0))):
         L.prop('chair', p, r + 90)
     for i, p in enumerate(((-2.05, 7.75), (-1.75, 7.55), (-1.7, 7.9))):
-        L.prop('bottle', (*p, 0.74), i * 40)
+        L.prop('bottle', (*p, 0.75), i * 40)
 
 # ------------------------------------------------------------ columns, cover, clutter
 with L.chunk('hall'):
@@ -134,15 +134,15 @@ with L.chunk('hall'):
     L.prop('crate', (4.6, -4.4, 0), 8)
     L.prop('crate', (5.4, -4.5, 0), -5)
     L.prop('crate', (5.0, -4.45, 0.7), 14)
-    L.prop('crate', (-9.6, 2.0, 0), 30)
+    L.prop('crate', (-8.8, 2.0, 0), 30)
     L.prop('barrel', (-3.9, 0.4, 0))
     L.prop('barrel', (10.8, -6.2, 0))
     L.prop('barrel', (10.1, -6.7, 0))
     L.prop('chair', (0.6, -5.2, 0), 160)
     L.prop('chair', (-7.2, -5.6, 0), 40)
-    L.prop('table', (8.9, -7.4, 0), 10)
+    L.prop('table_round', (8.9, -7.4, 0), 10)
     for i, p in enumerate(((8.8, -7.3), (9.05, -7.5), (8.75, -7.6))):
-        L.prop('bottle', (*p, 0.74), i * 70)
+        L.prop('bottle', (*p, 0.75), i * 70)
 
 # ------------------------------------------------------------ light and signs
 with L.chunk('signs'):
@@ -156,12 +156,12 @@ with L.chunk('signs'):
     for i, a in enumerate(walls['+x'].hole(k) for k in range(3)):
         with L.at(a):
             L.window((0, 0.1, 0), 2.16, 3.36, glass=None, cols=3, rows=5, sill=False, depth=0.08)
-            L.glow_panel((0, 0.02, 1.7), 2.1, 3.3, col='#7fa6ff', intensity=0.9, light=2.6)
+            L.glow_panel((0, 0.02, 1.7), 2.1, 3.3, col='#7fa6ff', intensity=1.4, light=6.0)
     for k in range(2):
         with L.at(walls['-x'].hole(k)):
             L.window((0, 0.0, 0), 1.6, 1.1, glass='lit', cols=2, rows=2, glow='lantern', intensity=1.6, light=1.4, rot=180)
     for x, y in ((-8.4, -7.0), (-0.4, -7.0), (9.6, -2.6)):
-        L.lamp('tube', (x, y, 4.6), 'cold', light=0.9, size=1.5)
+        L.lamp('tube', (x, y, 4.6), 'cold', light=1.7, size=1.5)
         for s in (-0.6, 0.6):
             L.cable((x + s, y, 4.62), (x + s, y, H - 0.05), 0)
     for x in (-10.2, -6.4, 6.4, 10.2):

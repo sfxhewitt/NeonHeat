@@ -28,9 +28,9 @@ L.group(0, 'magenta', 'flicker', speed=1.0, min=.3, max=1.0)
 L.group(1, 'cyan', 'steady', min=1.0, max=1.0)
 L.group(2, 'amber', 'pulse', speed=.7, min=.35, max=1.0)
 L.sky('#1b2350', .32, horizon='#3a2f5c')
-L.fog('#1a1c3c', density=.017, falloff=.16)
+L.fog('#151a3a', density=.013, falloff=.15)
 L.weather(rain=.8, wind=(.7, -.35))
-L.key_light(square.FLOOD, square.AIM, 'moon', light=330, angle=58, reach=24, shafts=1.0)
+L.key_light(square.LENS, square.AIM, '#b4ccff', light=320, angle=58, reach=26, shafts=.45)
 
 for m in (ground, alley, row, bar, over, square, gate, skyline, paper):
     m.build(L)

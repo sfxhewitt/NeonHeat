@@ -10,24 +10,25 @@ def build(L):
     forecourt(L)
     with L.chunk('city'):
         sky(L)
-        row(L, -31, 11, (13, 27), 1.6, (1.0, 1.5), 0.34, '#2b303a')
-        row(L, -48, 12, (24, 44), 1.25, (1.1, 1.7), 0.42, '#262b38')
-        row(L, -70, 12, (36, 66), 0.9, (1.4, 2.2), 0.5, '#222839')
+        row(L, -34, 11, (12, 25), 1.5, (0.62, 1.05), 0.30, '#20242e')
+        row(L, -52, 12, (24, 42), 1.3, (0.8, 1.3), 0.36, '#343c4e')
+        row(L, -72, 12, (34, 62), 1.1, (1.15, 1.9), 0.42, '#4a556e')
         beacons(L)
 
 
 def forecourt(L):
     with L.chunk('city'), L.style(mat='paving', tint='#8a909b', wet=1.0):
         for a, b in ((-W - 3, -VW - 0.3), (VW + 0.3, W + 3)):
-            L.slab((a, -16), (b, 0.0), -0.02, 0.2, bevel=0, lm=0.5)
-        L.slab((-VW - 0.3, -16), (VW + 0.3, -VD - 0.0), -0.02, 0.2, bevel=0, lm=0.5)
+            L.slab((a, -16), (b, 0.0), -0.02, 0.2, bevel=0, lm=0.3)
+        L.slab((-VW - 0.3, -16), (VW + 0.3, -VD - 0.0), -0.02, 0.2, bevel=0, lm=0.3)
         L.box((0, -16.3, -0.2), (2 * W + 8, 0.6, 0.95), mat='concrete_panel', tint='#6b707a', wet=0.6, lm=0.4)
         # canopy over the door
-        L.span((-5.4, -12.0, 3.25), (5.4, -VD - 0.05, 3.4), 0.012, mat='metal_painted', tint=GRAPH, collide=None, wet=0.5, lm=0.4)
+        L.span((-5.4, -12.0, 3.25), (5.4, -VD - 0.15, 3.4), 0.012, mat='metal_painted', tint=GRAPH, wet=0.5, lm=0.4)
         for x in (-4.9, 4.9):
             L.box((x, -11.7, 0), (0.14, 0.14, 3.25), mat='metal_brushed', wet=0.3, uvrot=90, lm=0.4)
         for x in (-11.4, -8.6, 8.6, 11.4):
             L.bollard((x, -13.2, -0.02), 0.85, light=COLD)
+            L.store.lights[-1].volumetric = False            # too far off to deserve one of the sixteen halos
     with glow(L):
         for x in (-2.6, 2.6):
             line(L, (x, -10.0, 3.245), 3.4, 90, light=0.55, intensity=4.0, w=0.08)
@@ -77,12 +78,12 @@ def row(L, y, n, tall, dim, pitch, lit, tint):
 def sky(L):
     """City glow in low cloud: bright at the horizon, gone by the zenith."""
     zs = np.array([-4, 6, 16, 28, 44, 70, 110.0])
-    cs = np.array([(0.10, 0.17, 0.33), (0.13, 0.21, 0.40), (0.085, 0.14, 0.29), (0.045, 0.075, 0.17), (0.02, 0.033, 0.08), (0.008, 0.013, 0.034), (0.003, 0.005, 0.014)])
+    cs = np.array([(0.34, 0.50, 0.86), (0.42, 0.62, 1.0), (0.33, 0.50, 0.88), (0.22, 0.34, 0.66), (0.11, 0.18, 0.40), (0.04, 0.07, 0.17), (0.012, 0.02, 0.06)])
     v = np.concatenate([np.c_[np.full(7, s * 130.0), np.full(7, -96.0), zs] for s in (1, -1)])
     i = np.arange(6)
     t = np.concatenate([np.c_[i, i + 7, i + 8], np.c_[i, i + 8, i + 1]])
     n = np.tile((0, 1.0, 0), (14, 1))
-    L._emit(Geo(v, n, None, t, n, np.c_[np.tile(cs, (2, 1)), np.ones(14)]), 'white', 1.0)
+    L._emit(Geo(v, n, None, t, n, np.c_[np.tile(cs, (2, 1)), np.ones(14)]), 'white', 1.15)
 
 
 def beacons(L):

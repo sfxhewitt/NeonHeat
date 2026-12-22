@@ -17,10 +17,11 @@ const A = cfg.air;
 
 const PLACE = /* glsl */ `
 in vec2 corner;
-in vec4 aI;             /* three seeds, kind: 0 rain, 1 splash, 2 mote, 3 ember */
+in vec4 aI;             /* three seeds, kind: 0 rain far and wide, 1 splash, 2 mote, 3 ember, 4 rain close by */
 uniform sampler2D tRoof;
 uniform vec4 uRoof;     /* min x, min z, 1 / size x, 1 / size z */
 uniform vec3 uEye;
+uniform vec3 uFront;    /* middle of the close box: a little ahead of the camera, where the Runner is */
 uniform vec4 uRain;     /* metres fallen so far, speed, streak seconds, half width */
 uniform vec3 uBox;
 float roofAt(vec2 p) {
@@ -30,16 +31,19 @@ float roofAt(vec2 p) {
 }
 /* a seed that lives in the world but is repeated so that one copy is always near the camera */
 vec3 around(vec3 seed, vec3 box, vec3 eye) { return eye + (fract(seed - eye / box) - 0.5) * box; }
-/* A drop of rain: where it is, which way it goes, how long it looks. */
-bool drop(out vec3 p, out vec3 dir, out float len, out float wide) {
-  float s = 0.86 + 0.28 * aI.x;
-  vec3 v = vec3(uWind.x * 1.6, -uRain.y, uWind.y * 1.6);
-  p = around(vec3(aI.xyz) + v / uRain.y * (uRain.x * s) / uBox, uBox, uEye);
+/* A drop of rain: where it is, which way it goes, how long it looks, and how it fades at the edge of its box. */
+bool drop(out vec3 p, out vec3 dir, out float len, out float wide, out float edge) {
+  bool close = aI.w > 3.5;
+  float s = 0.86 + 0.28 * fract(aI.x * 7.31 + aI.z);
+  vec3 v = vec3(uWind.x * 1.6, -uRain.y, uWind.y * 1.6), box = close ? vec3(${R.close.map((x) => x.toFixed(1)).join(', ')}) : uBox, mid = close ? uFront : uEye;
+  p = around(vec3(aI.xyz) + v / uRain.y * (uRain.x * s) / box, box, mid);
   if (roofAt(p.xz) > p.y) return false;
+  vec3 e = abs(p - mid) / (box * 0.5);
+  edge = 1.0 - smoothstep(0.68, 1.0, max(e.x, e.z));
   dir = normalize(v);
   len = uRain.y * s * uRain.z;
-  wide = uRain.w * (0.7 + 0.6 * aI.y);
-  return true;
+  wide = uRain.w * (0.62 + 0.75 * aI.y * aI.y);
+  return edge > 0.002;
 }
 `;
 
@@ -67,8 +71,9 @@ void main() {
   float len = 0.0, wide = 0.01, bright = 1.0, phase = 0.0;
   vC = vX = vY = vZ = vec3(0.0);
   vS = vec3(corner, 0.0);
-  if (kind == 0) {
-    if (!drop(p, dir, len, wide)) GONE
+  if (kind == 0 || kind == 4) {
+    float edge;
+    if (!drop(p, dir, len, wide, edge)) GONE
     vec3 to = cameraPosition - p;
     float dist = length(to);
     to /= dist;
@@ -81,12 +86,12 @@ void main() {
     w = p - dir * (len * (corner.y * 0.5 + 0.5)) + up * (corner.y * wide * -1.0) + side * (corner.x * wide);
     vS = vec3(corner.x, corner.y * (L * 0.5 + 1.0), L * 0.5);
     /* a streak spreads the same light over its length */
-    bright = pow(1.0 / fat, 1.2) * mix(1.0 / (1.0 + L * 0.10), 1.0, uBurn) * smoothstep(0.25, 0.8, dist) * smoothstep(uBox.x * 0.5, uBox.x * 0.32, dist) * ${R.bright.toFixed(2)};
+    bright = pow(1.0 / fat, 1.2) * mix(1.0 / (1.0 + L * 0.10), 1.0, uBurn) * smoothstep(0.25, 0.8, dist) * edge * ${R.bright.toFixed(2)};
     Light l = lightAt(p);
     vec3 kd, ke = keyAt(p, kd);
     addLamp(l, kd, ke * inBeam(p));
     addFlashes(l, p);
-    l = inFrame(l, side, up, to);
+    l = inFrame(l, side, -up, to); /* up runs the way it falls; the drop is drawn sky side up */
     vC = l.c; vX = l.x; vY = l.y; vZ = l.z;
     vCol = vec4(1.0, 1.0, 1.0, bright * fogAt(dist));
   } else if (kind == 1) {
@@ -157,12 +162,12 @@ void main() {
   float seen = smoothstep(-0.02, 0.04, behind(vClip) - vClip.z);
   int kind = int(vKind.x + 0.5);
   Light l = Light(vC, vX, vY, vZ);
-  if (kind == 0) {
+  if (kind == 0 || kind == 4) {
     vec2 q = vec2(vS.x, vS.y - clamp(vS.y, -vS.z, vS.z));
     float d2 = dot(q, q);
     if (d2 > 1.0) discard;
     vec4 drop = dropLook(q, l);
-    vec3 streak = (l.c * 1.2 + abs(l.x) * 0.7 + abs(l.y) * 0.4 + max(-l.z, vec3(0.0)) * 0.9) * (1.0 - d2) * (0.55 + 0.45 * vS.y / (vS.z + 1.0));
+    vec3 streak = (l.c * 1.2 + abs(l.x) * 0.7 + abs(l.y) * 0.4 + max(-l.z, vec3(0.0)) * 0.9) * (1.0 - d2) * (0.55 - 0.45 * vS.y / (vS.z + 1.0));
     float k = smoothstep(4.0, 1.2, vS.z);
     float o = vCol.a * seen;
     oColor = vec4(mix(streak, drop.rgb * drop.a * 1.15, k) * o, mix(0.0, drop.a * 0.35, k) * sat(o));
@@ -196,8 +201,8 @@ void main() {
 const LENS_VS = VERT + PLACE + /* glsl */ `
 out vec2 vQ; out vec3 vClip; flat out float vK; flat out vec4 vAx;
 void main() {
-  vec3 p, dir; float len, wide;
-  if (aI.w > 0.5 || !drop(p, dir, len, wide)) GONE
+  vec3 p, dir; float len, wide, edge;
+  if ((aI.w > 0.5 && aI.w < 3.5) || !drop(p, dir, len, wide, edge)) GONE
   vec3 to = cameraPosition - p;
   float dist = length(to);
   if (dist > 4.5) GONE
@@ -208,7 +213,7 @@ void main() {
   gl_Position = projectionMatrix * v;
   vClip = gl_Position.xyw;
   vQ = corner;
-  vK = uBurn * smoothstep(4.5, 2.5, dist) * smoothstep(0.25, 0.6, dist) * 0.045 / dist;
+  vK = uBurn * edge * smoothstep(4.5, 2.5, dist) * smoothstep(0.25, 0.6, dist) * 0.045 / dist;
 }
 `;
 const LENS_FS = FRAG + /* glsl */ `
@@ -227,6 +232,7 @@ export class Weather {
   private readonly geo = new InstancedBufferGeometry();
   private readonly uRain = { value: new Vector4() };
   private readonly uBox = { value: new Vector3(...R.box) };
+  private readonly uFront = { value: new Vector3() };
   private fallen = 0;
   private wet = 0;
   count = 0;
@@ -237,7 +243,7 @@ export class Weather {
     this.geo.setIndex(g.index);
     this.geo.setAttribute('corner', g.attributes.corner!);
     this.geo.instanceCount = 0;
-    const uniforms = { ...env.u, uRain: this.uRain, uBox: this.uBox, uUvPerM: { value: uvPerM }, ...(shadow ? { tShadow: shared.tShadow!, uKeyMatrix: shared.uKeyMatrix! } : {}) };
+    const uniforms = { ...env.u, uRain: this.uRain, uBox: this.uBox, uFront: this.uFront, uUvPerM: { value: uvPerM }, ...(shadow ? { tShadow: shared.tShadow!, uKeyMatrix: shared.uKeyMatrix! } : {}) };
     const mat = new ShaderMaterial({
       glslVersion: GLSL3, name: 'fx-weather', vertexShader: VS, fragmentShader: FS, uniforms, defines: shadow ? { KEY_MAP: 1 } : {},
       depthTest: false, depthWrite: false, transparent: true, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
@@ -264,16 +270,17 @@ export class Weather {
     this.wet = l.weather.rain;
     this.fallen = 0;
     const drops = Math.round(R.streaks * q.rain * Math.min(1, l.weather.rain));
+    const close = Math.round(R.closeDrops * q.rain * Math.min(1, l.weather.rain));
     const splashes = Math.round(R.splashes * q.rain * Math.min(1, l.weather.rain));
     const motes = Math.round(A.motes * q.particles * (l.weather.rain > 0 ? 0.35 : 1));
     const embers = l.id === 'helipad' ? Math.round(A.embers * q.particles) : 0;
-    const n = (this.count = drops + splashes + motes + embers);
+    const n = (this.count = drops + splashes + motes + embers + close);
     const a = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       a[i * 4] = rng.next();
       a[i * 4 + 1] = rng.next();
       a[i * 4 + 2] = rng.next();
-      a[i * 4 + 3] = i < drops ? 0 : i < drops + splashes ? 1 : i < drops + splashes + motes ? 2 : 3;
+      a[i * 4 + 3] = i < drops ? 0 : i < drops + splashes ? 1 : i < drops + splashes + motes ? 2 : i < drops + splashes + motes + embers ? 3 : 4;
     }
     this.geo.setAttribute('aI', new InstancedBufferAttribute(a, 4));
     (this.geo as unknown as { _maxInstanceCount?: number })._maxInstanceCount = undefined;
@@ -284,6 +291,7 @@ export class Weather {
   update(): void {
     const { env } = this;
     this.fallen += env.dt * R.speed;
+    this.uFront.value.copy(env.eye).addScaledVector(env.ahead, R.close[0] * 0.42);
     const b = env.burn;
     // The shutter follows the world: long streaks at full speed, round drops when it crawls.
     this.uRain.value.set(this.fallen, R.speed, (R.shutter * (1 - b) + 0.007 * b) * env.scale, R.width * (1 + 2.1 * b));

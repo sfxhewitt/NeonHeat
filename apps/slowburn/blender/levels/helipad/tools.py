@@ -45,6 +45,7 @@ def stats():
     for k, (a, n, m) in sorted(rows.items(), key=lambda x: -x[1][1]):
         print(f'{k:22s} {a:5d} parts {n:7d} tris  {m / max(area, 1e-9) * 100:5.1f}% of the lightmap')
     st = L.store
+    print(f'{sum(len(p.geo.v) for p in L.store.parts)} vertices')
     print(f'total {tot} tris, weighted area {area:.0f} m2 -> about {math.sqrt(2048 ** 2 * 0.72 / area):.0f} texels per metre at 2048')
     print(f'{len(rows)} nodes, {len(st.boxes) + len(st.hulls)} colliders, {len(st.panes)} panes, {len(st.props)} props, {L._neon} neons, {len(st.lights)} lights ({sum(x.volumetric for x in st.lights)} volumetric), {len(st.emitters)} emitters, {len(st.covers)} covers, {len(st.spawns)} spawns')
 
@@ -97,6 +98,21 @@ def check():
         print(f'  spawn {s.id:9s} seen from: {", ".join(see) or "nowhere"}')
 
 
+def layout():
+    """Would the lightmap hold it? Culling and packing only: no light, nothing written."""
+    from nhkit import build
+    m = build.Mesh(L)
+    bad = ~np.isfinite(m.g.v).all(1) | ~np.isfinite(m.g.n).all(1) | ~np.isfinite(m.g.uv).all(1)
+    print(f'{len(m.g.t)} static triangles, {int(m.hidden.sum())} never seen, {int(bad.sum())} bad vertices')
+    for n in (2048, 1024, 512):
+        y = build.Layout(m, n)
+        print(f'{n}: {y.count} charts, {y.micro} small ones, {y.density:.1f} texels per metre, {y.fill * 100:.0f}% full')
+    seen = ~m.hidden
+    a = 0.5 * np.linalg.norm(m.g.face_normals(), axis=1) * seen * np.array([p.lm for p in m.parts])[m.tpart] ** 2
+    c = np.array([p.chunk for p in m.parts])[m.tpart]
+    print(', '.join(f'{k} {a[c == k].sum() / a.sum() * 100:.0f}%' for k in sorted(set(c), key=lambda k: -a[c == k].sum())))
+
+
 def pad_plan():
     """The floor plan of the pad: same drawing with everything north of the ramp lowered to z = 0."""
     st = L.store
@@ -120,7 +136,7 @@ def main():
     if 'flash' in a:
         a.remove('flash')
         develop.FLASH = True
-    elif not any(x in a for x in ('none', 'draft', 'mid', 'final', 'check', 'nav', 'stats')):
+    elif not any(x in a for x in ('none', 'draft', 'mid', 'final', 'check', 'nav', 'stats', 'layout')):
         calm()
     if 'shut' in a:
         a.remove('shut')
@@ -140,11 +156,11 @@ def main():
         import time
         for n in names:
             t = time.process_time()
-            print(sketch.picture(L, n), f'{time.process_time() - t:.1f}s cpu', flush=True)
+            print(sketch.picture(L, n, w=640, h=294, ss=1.0), f'{time.process_time() - t:.1f}s cpu', flush=True)
         del a[i:]
         if not a:
             return
-    own = {'stats': stats, 'check': check, 'nav': nav, 'padplan': pad_plan}
+    own = {'stats': stats, 'check': check, 'nav': nav, 'padplan': pad_plan, 'layout': layout}
     while a and a[0] in own:
         own[a.pop(0)]()
     if a:

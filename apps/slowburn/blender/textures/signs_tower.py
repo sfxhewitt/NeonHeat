@@ -214,12 +214,15 @@ def floor_helipad(w, h):
     for x in (150, 262):
         c.rect(x, 130, 36, 188).fill(wh)
     c.rect(150, 207, 148, 34).fill(wh)
-    mark_kuro(c, 224, 86, 17, "#d8202f", "#17181c", "#d8202f")
-    c.fit("6.2 t", 196, 344, 56, "stencil", y, h=22)
-    c.text("KEEP HAT ON", 224, 388, 15, "stencil", wh, "c", track=0.05)
     img = c.arr()
-    img = scuff(img, 601, 0.15, (6, 260))
+    img = scuff(img, 601, 0.13, (6, 260))
     img = scuff(img, 607, 0.05, (3, 40))
+    # repainted last spring, so still sharp
+    n = C(w, h)
+    mark_kuro(n, 224, 86, 18, "#d8202f", "#17181c", "#d8202f")
+    n.fit("6.2 T MAX", 156, 336, 136, "stencil", y, h=24)
+    n.fit("KEEP HAT ON", 156, 370, 136, "stencil", wh, h=17)
+    img = over(img, scuff(n.arr(), 608, 0.05, (8, 300)))
     # skid marks and the shine of rubber
     H, W = img.shape[:2]
     g = np.random.default_rng(603)

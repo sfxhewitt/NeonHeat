@@ -118,8 +118,23 @@ def rooms(L):
             L.span((x - 0.045, RY + 0.05, MZ), (x + 0.045, 32.62, MZ + 0.05), 0.006, mat='metal_brushed', collide=None, lm=0.5)
             L.span((x - 0.045, 32.62, MZ), (x + 0.045, D, z1), 0.01, mat='metal_brushed', lm=0.7, uvrot=90)
         L.glass((x, (RY + 0.05 + 32.6) / 2, MZ + 0.05), 32.6 - RY - 0.1, RH - 0.06, '+x', id=id)
+    gallery_light(L)
     for x in (4.9, -4.9):
         L.cover((x, 28.0, MZ), (x, 0))
+
+
+def gallery_light(L):
+    """A cool line under the steel edge of the rooms: the gallery floor, the rail and whoever stands there."""
+    with glow(L):
+        for a, b in ((-W + 0.3, -HALL - 0.2), (HALL + 0.2, 6.9)):
+            n = 2 if b - a > 6 else 1
+            for i in range(n):
+                line(L, (a + (b - a) * (i + 0.5) / n, RY - 0.085, MZ + RH - 0.036), (b - a) / n - 0.06, light=0.42, intensity=3.5, w=0.035)
+        # up here, too, light rises along the white stone: the end wall at the top of the stair, the two jambs of the portal
+        line(L, (GX[1] + 0.13, (RY + D) / 2, MZ + 0.007), D - RY - 0.3, '+x', light=0.5, intensity=2.6, w=0.05, tilt=-90)
+        line(L, ((GX[0] + GX[1]) / 2, (CY[3] + CS / 2 + RY) / 2, MZ + 2.714), RY - CY[3] - CS / 2 - 0.2, '+x', light=0.55, intensity=3.5, w=0.05)
+        for s in (-1, 1):
+            line(L, (s * (PW / 2 + 0.33), D - 0.2, MZ + 0.007), 0.5, light=0.9, intensity=2.6, w=0.05, tilt=-90)
 
 
 def front(L, k, sheets, posts):
@@ -156,7 +171,7 @@ def room(L, k, a, b):
     y = (RY + D) / 2 - 0.1
     with glow(L):
         line(L, (xc, y, z1 - 0.012), min(3.4, w - 1.2), col=WARM, light=1.15, intensity=6.0, w=0.12, group=2, haze=True)
-        line(L, (xc, D - 0.2, z1 - 0.012), w - 0.5, col=WARM, light=0.45, intensity=3.5, w=0.04, group=2)
+        line(L, (xc, D - 0.2, z1 - 0.012), w - 0.5, col=WARM, light=0.95, intensity=4.5, w=0.05, group=2)
     n = 1 if w < 4 else 2
     for i in range(n):
         x = xc + (i - (n - 1) / 2) * 1.62

@@ -14,6 +14,8 @@ export interface Features {
   lmSmooth: boolean;
   wetCoat: boolean;
   ripples: boolean;
+  /** Fewer noise reads and no baked glint: for weak phones and software rendering. */
+  lean: boolean;
   lampGlints: number;
   textureSize: number;
   aniso: number;

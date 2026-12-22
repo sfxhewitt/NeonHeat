@@ -17,12 +17,11 @@ def build():
     L.spawn('shift_c', (8.4, -12.9, 0), face=(7.2, -9))
     L.spawn('cooler', (-5.6, -4.7, 0), face=(0, -6))
     L.spawn('mast_low', (-9.5, -1.5, 0), face=(-9, -9))
-    L.spawn('tanks', (10.35, -7.75, 0), face=(0, -8))
     L.spawn('perch', (-8.75, -2.6, 3.0), face=(1, -8))
     L.encounter('plant', 'Clear the plant deck', ((-11, -13.7), (11, -0.4)), [
         (0, 0, 'drone@d0 d1 d2 d3'),
         (16, 1, 'gunner@shift_a shift_b cooler, drone@d4 d5'),
-        (18, 2, 'sniper@perch, gunner@mast_low shift_c tanks'),
+        (18, 2, 'sniper@perch, gunner@mast_low shift_c shift_a'),
     ], gates=['pad'], checkpoint=(-7.0, -15.4, 0, 180))
 
     # ---- pad
@@ -54,15 +53,15 @@ def build():
 def props():
     P = L.prop
     # plant deck: things that burst, things that skid
-    for x, y, r in ((7.5, -7.75, 0), (10.3, -10.6, 40), (-3.6, -4.6, 10)):
+    for x, y, r in ((7.5, -7.75, 0), (10.3, -10.6, 40), (-4.4, -5.0, 10)):
         P('coolant', (x, y, 0), r)
     for x, y in ((5.6, -4.3), (6.0, -4.05), (-10.4, -9.4), (3.9, -12.9)):
         P('gas_bottle', (x, y, 0), x * 40)
-    for x, y, r in ((-1.6, -7.4, 20), (-1.2, -6.2, -35), (4.4, -11.6, 80), (0.9, -13.0, 15)):
+    # nothing to climb on within a dive (4.6 m) of an open edge: boxes stay in the middle
+    for x, y, r in ((-1.35, -5.4, 20), (1.9, -7.2, -35), (4.7, -8.0, 80), (-1.5, -8.7, 15)):
         P('ac_unit', (x, y, 0), r)
-    for x, y, r in ((-9.7, -13.1, 5), (-9.75, -13.05, 12), (2.2, -11.6, 30)):
-        P('crate_metal', (x, y, 0.6 if r == 12 else 0), r)
-    P('crate_metal', (-8.95, -12.95, 0), -14)
+    for x, y, z, r in ((3.9, -6.0, 0, 5), (3.95, -6.05, 0.6, 12), (3.0, -5.7, 0, 30)):
+        P('crate_metal', (x, y, z), r)
     P('toolbox', (-5.0, -8.8, 0), 25)
     P('toolbox', (3.2, -8.8, 0), -60)
     P('trash_can', (-4.0, -13.3, 0))
@@ -89,6 +88,8 @@ def props():
         P('light_stand', (x, y, PAD), 180 + x * 4)
     P('toolbox', (5.6, 29.4, PAD), 30)
     P('toolbox', (-4.9, 31.8, PAD), 110)
-    P('crate_metal', (8.3, 30.2, PAD), 12)
-    P('crate_metal', (9.2, 31.2, PAD), 48)
+    P('barrel', (8.3, 30.1, PAD), 12)
+    P('barrel', (8.9, 30.75, PAD), 48)
+    P('barrel', (-9.4, -12.9, 0), 5)
+    P('barrel', (-9.9, -13.3, 0), 80)
 

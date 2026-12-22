@@ -142,7 +142,7 @@ export class LightField {
       if (win <= 0 || l.intensity <= 0) continue;
       let w = (l.intensity * (0.2126 * l.color[0] + 0.7152 * l.color[1] + 0.0722 * l.color[2] + 0.1) * win) / (d2 + 0.6);
       if (l.type === 'spot' && l.dir) {
-        const c = -(dx * l.dir[0] + dy * l.dir[1] + dz * l.dir[2]) / Math.max(Math.sqrt(d2) * Math.hypot(...l.dir), 1e-4);
+        const c = -(dx * l.dir[0] + dy * l.dir[1] + dz * l.dir[2]) / Math.max(Math.sqrt(d2) * Math.hypot(l.dir[0], l.dir[1], l.dir[2]), 1e-4);
         w *= clamp((c - Math.cos(l.cone ?? 0.8)) * 8, 0, 1);
       }
       sum += w;

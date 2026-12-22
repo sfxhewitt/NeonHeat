@@ -1,4 +1,5 @@
-"""Who waits where. Hidden ways in: the crew passages behind the stairs, the loos' corner, the cellar end of the bar, the VIP."""
+"""Who waits where. Arrivals come out of the crew passages behind the stairs and the back of the VIP,
+which nobody on the floor can see into; the other points are spares for the endless mode."""
 from dims import *
 
 
@@ -34,8 +35,8 @@ def build(L):
     L.spawn('v2', (5.9, -5.7, GZ), face=(0, 6))
     L.encounter('floor', 'Clear the dance floor', ((-LX, 0.7), (LX, 17.0)), [
         (0, 0, 'gunner@f1 f2 f3 f4'),
-        (16, 1, 'rusher@w1 e1 c1, gunner@w2 e2'),
-        (18, 2, 'shotgunner@w3 e3, gunner@c2 w1 g1 g2'),
+        (16, 1, 'rusher@w1 e1 w3, gunner@w2 e2'),
+        (18, 2, 'shotgunner@w3 e3, gunner@e2 w1 v1 v2'),   # the last two run out of the lounge to the rails
     ], gates=['throat'], checkpoint=(0, -2.6, 0, 180))
 
     # ---------------- 3 gallery: the tower's people now
@@ -43,11 +44,9 @@ def build(L):
     L.spawn('s2', (6.9, 1.9, GZ), face=(3, 20))
     L.spawn('k1', (-11.0, 10.2, GZ), face=(-9, 22))
     L.spawn('k2', (11.0, 10.2, GZ), face=(9, 22))
-    L.spawn('k3', (-3.4, -4.6, GZ), face=(0, 6))
-    L.spawn('k4', (3.4, -4.6, GZ), face=(0, 6))
     L.encounter('gallery', 'Silence the gallery', ((-GX, 0.1, GZ - 0.4), (GX, GY - 0.05, GZ + 2.9)), [
         (0, 0, 'sniper@s1 s2, gunner@k1 k2'),
-        (12, 2, 'gunner@k3, shotgunner@k4'),
+        (12, 2, 'gunner@v1, shotgunner@v2'),
     ], gates=['crew_w', 'crew_e', 'loft'], checkpoint=(-8.0, 14.6, 0, 180), faction='kurogane')
 
     # ---------------- 4 stage: the drum room
@@ -61,7 +60,7 @@ def build(L):
     L.spawn('b6', (12.2, 18.6, 0), face=(E, 26))
     L.encounter('stage', 'Escort them off the premises', ((-12.0, KY0 + 0.05), (3.1, KY1 - 0.1)), [
         (0, 0, 'heavy@h1 h2'),
-        (20, 1, 'gunner@b1 b2 b3 b4, rusher@b5 b6'),
+        (20, 1, 'gunner@b3 b4 w2 e2, rusher@b5 b6'),       # through both passages at once
     ], gates=['dock'], checkpoint=(10.4, KY0 + 0.95, GZ, -90), faction='kurogane')
 
     # ---------------- things to pick up

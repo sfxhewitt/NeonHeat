@@ -35,7 +35,8 @@ STN, STR, STG = 20, 0.185, 0.28
 ST0, ST1 = 7.1, 8.9                             # between these x
 STY0 = 16.4
 STY1 = STY0 + STN * STG                         # 22.0, then a landing to the north wall
-COLS = (3.05, 8.4, 13.4, 18.4)                  # column lines
+COLS = (3.05, 8.4, 13.4, 18.4)                  # ribs overhead
+COLS_W, COLS_E = (3.05, 9.35, 14.75), (3.05, 10.7)  # columns: between the booths, and one wide bay for the bar
 CX = 9.22                                       # their distance from the axis
 # VIP
 VX, VY, VH = 7.0, -6.6, 3.25

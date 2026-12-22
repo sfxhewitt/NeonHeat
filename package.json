@@ -22,7 +22,10 @@
     "size": "node tools/size-check.mjs",
     "overnight:check": "node tools/overnight/check.mjs",
     "overnight:backlog": "node tools/overnight/backlog.mjs",
-    "overnight:guard": "node tools/overnight/guard.mjs"
+    "overnight:guard": "node tools/overnight/guard.mjs",
+    "slowburn": "pnpm --filter @neonheat/slowburn dev",
+    "slowburn:build": "pnpm --filter @neonheat/slowburn build",
+    "slowburn:e2e": "playwright test -c playwright.slowburn.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

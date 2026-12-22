@@ -27,6 +27,7 @@ out vec3 vS;          /* along, across, length: in half widths */
 out vec3 vClip;
 flat out vec4 vCol;   /* hue, brightness */
 flat out vec2 vKind;  /* kind, heat */
+flat out vec4 vTurn;  /* screen direction of across and along */
 flat out vec3 vC; flat out vec3 vX; flat out vec3 vY; flat out vec3 vZ;
 vec3 place(float t, out float rest) {
   vec3 v; float hops;
@@ -79,13 +80,14 @@ void main() {
   vCol = vec4(aC.rgb, bright * fogAt(dist) * smoothstep(0.12, 0.45, dist));
   vKind = vec2(kind, heat);
   vC = vX = vY = vZ = vec3(0.0);
+  vTurn = vec4(dot(side, camX()), dot(side, camY()), dot(up, camX()), dot(up, camY()));
   if (kind > 0.5 && kind < 2.5) {
     Light l = lightAt(p);
     vec3 kd, ke = keyAt(p, kd);
     addLamp(l, kd, ke * 0.5);
     addFlashes(l, p);
     if (kind < 1.5) {
-      l = inFrame(l, side, up, w);
+      l = inFrame(l, camX(), camY(), w);
       vC = l.c; vX = l.x; vY = l.y; vZ = l.z;
     } else vCol.rgb *= 0.35 + 1.6 * (l.c + 0.5 * abs(l.y));
   }
@@ -97,6 +99,7 @@ in vec3 vS;
 in vec3 vClip;
 flat in vec4 vCol;
 flat in vec2 vKind;
+flat in vec4 vTurn;
 flat in vec3 vC; flat in vec3 vX; flat in vec3 vY; flat in vec3 vZ;
 void main() {
   float over = vS.x - clamp(vS.x, 0.0, vS.z);
@@ -105,7 +108,7 @@ void main() {
   float seen = smoothstep(-0.02, 0.03, behind(vClip) - vClip.z);
   float along = vS.z > 0.01 ? sat(vS.x / vS.z) : 1.0;
   if (vKind.x > 0.5 && vKind.x < 1.5) {
-    vec4 c = dropLook(vec2(vS.y, over), Light(vC, vX, vY, vZ));
+    vec4 c = dropLook(vTurn.xy * vS.y + vTurn.zw * over, Light(vC, vX, vY, vZ));
     float o = c.a * vCol.a * vKind.y * seen;
     oColor = vec4(c.rgb * vCol.rgb * o, o * 0.42);
     return;
@@ -113,7 +116,7 @@ void main() {
   float core = exp(-d2 * 7.0), halo = exp(-d2 * 2.2) * 0.16;
   float tail = vKind.x < 0.5 ? mix(0.06, 1.0, along * along) : 1.0;
   float i = (core + halo) * smoothstep(1.0, 0.6, d2) * tail;
-  vec3 c = hot(vCol.rgb, sat(0.35 + 0.75 * vKind.y * core * tail)) * (i * vCol.a * seen);
+  vec3 c = hot(vCol.rgb, sat(0.42 + 0.80 * vKind.y * core * tail)) * (i * vCol.a * seen);
   if (vKind.x > 1.5 && vKind.x < 2.5) c = vCol.rgb * (i * vCol.a * seen * vKind.y);
   oColor = vec4(c, 0.0);
 }

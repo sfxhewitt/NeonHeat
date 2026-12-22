@@ -47,53 +47,54 @@ def cladding(L, x0, x1, rows, t=0.06, gap=0.016, **kw):
 
 
 def east_wall(L):
-    """White stone below, a dark band under every slot: the slots read as cuts that run from floor to ceiling."""
+    """White stone below, a steel band from the floor up under every slot, and in it three square windows, one above the other."""
+    h, q = SLOT_W / 2, SLOT_W
     with L.chunk('shell'):
-        ops = [(y, SLOT_W, SLOT_H, SLOT_Z) for y in SLOTS] + [(31.0, 1.8, 2.5, MZ)]
+        ops = [(y, q, q, z) for y in SLOTS for z in SQUARES] + [(31.0, 1.8, 2.5, MZ)]
         L.wall((W, 0), (W, D), H, 0.4, openings=ops, align='right', mat='metal_painted', tint=INK, lm=0.5)
         with L.at((W, 0, 0), '-x'):                          # local x runs south: x = -y
-            h = SLOT_W / 2
             edges = [0.0] + [e for y in SLOTS for e in (y - h, y + h)] + [21.6, 24.6, 27.4, 30.0]
             low = (0.32, 2.5, 4.68, 6.86)
             for k, (a, b) in enumerate(zip(edges[:-1], edges[1:])):
-                band = k % 2 == 1 and k < 10
-                if band:
-                    cladding(L, -b, -a, (0.32, 7.1), t=0.02, mat='metal_brushed', tint='#9aa0aa', uvrot=90, lm=0.6)
+                if k % 2 == 1 and k < 10:                    # under and between the windows
+                    cladding(L, -b, -a, (0.32, 6.86), t=0.02, mat='metal_brushed', tint='#9aa0aa', uvrot=90, lm=0.6)
+                    for z0, z1 in ((7.1, SQUARES[0] - 0.05), (SQUARES[0] + q + 0.05, SQUARES[1] - 0.05), (SQUARES[1] + q + 0.05, SQUARES[2] - 0.05), (SQUARES[2] + q + 0.05, 12.9)):
+                        cladding(L, -b, -a, (z0, z1), t=0.03, mat='marble_black', lm=0.5)
                 else:
                     r = low if b < 27 else (MZ + 0.32, 6.86)
                     cladding(L, -b, -a, r, mat='marble_white', vary=0.05, lm=0.9)
                     cladding(L, -b, -a, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.5)
             L.box((-9.25, -0.035, 0), (18.5, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
             L.box((-15.0, -0.05, 6.88), (30.0, 0.1, 0.2), mat='metal_painted', tint=INK, collide=None, lm=0.5)
-            cladding(L, -34, -32, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', lm=0.4)
+            for z in ((7.1, 10.0, 12.9), (MZ + 0.32, 6.86)):
+                cladding(L, -34, -32, z, t=0.05, mat='marble_black' if len(z) > 2 else 'marble_white', lm=0.5)
             cladding(L, -32, -30, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', lm=0.4)
-            cladding(L, -34, -32, (MZ + 0.32, 6.86), mat='marble_white', lm=0.8)
-        # reveals, fins and glazing bars of the slots
+        with L.kit() as win:                                 # steel lining and a cross of glazing bars
+            for s in (-1, 1):
+                L.box((s * (h + 0.018), -0.02, -0.048), (0.06, 0.52, q + 0.096), mat='metal_brushed', collide=None, uvrot=90, lm=0.5)
+                L.box((0, -0.02, q / 2 + s * (h + 0.018) - 0.03), (q - 0.024, 0.51, 0.06), mat='metal_brushed', collide=None, lm=0.4)
         for y in SLOTS:
-            with L.at((W, y, SLOT_Z), '-x'):
-                for s in (-1, 1):
-                    L.box((s * (SLOT_W / 2 + 0.018), -0.02, -0.06), (0.06, 0.52, SLOT_H + 0.12), mat='metal_brushed', collide=None, uvrot=90, lm=0.5)
-                for z in (-0.048, SLOT_H - 0.012):
-                    L.box((0, -0.02, z), (SLOT_W, 0.51, 0.06), mat='metal_brushed', collide=None, lm=0.4)
-                for k in (1, 2, 3):
-                    L.box((0, 0.16, SLOT_H * k / 4 - 0.03), (SLOT_W, 0.09, 0.06), mat='metal_painted', tint=GRAPH, collide=None, lm=0.3)
+            for z in SQUARES:
+                L.place(win, (W, y, z), '-x', chunk='shell')
         niche(L, (W + 0.4, 31.0, MZ), '-x')
     with panes(L):
         for y in SLOTS:
-            L.glass_fixed((W + 0.3, y, SLOT_Z), SLOT_W, SLOT_H, '-x', collide=False)
+            L.glass_fixed((W + 0.3, y, SQUARES[0]), q, SQUARES[2] + q - SQUARES[0], '-x', collide=False)
     with glow(L):                                            # light rising along the foot of the wall
         line(L, (W - 0.17, 9.3, 0.007), 17.6, '-x', light=0.30, intensity=2.6, w=0.05, tilt=-90)
 
 
-def niche(L, loc, rot, w=1.8, d=1.7, h=2.5):
-    """A service lobby behind the wall: where people come from. Origin at the middle of its mouth, outer face of the wall."""
+def niche(L, loc, rot, a=-0.9, b=0.9, d=1.7, h=2.5):
+    """A service lobby behind the wall: where people come from. Origin at the middle of its mouth on the wall's outer face;
+    it reaches from a to b behind the wall, so whoever waits round the corner cannot be seen from outside."""
+    c, w = (a + b) / 2, b - a
     with L.at(loc, rot):
         o = dict(mat='metal_brushed', tint='#7d838e', lm=0.4)
-        for s in (-1, 1):
-            L.box((s * (w / 2 + 0.06), d / 2, -0.1), (0.12, d, h + 0.2), **o)
-        L.box((0, d + 0.06, -0.1), (w + 0.24, 0.12, h + 0.2), **o)
-        L.box((0, d / 2, h), (w + 0.24, d, 0.12), **o)
-        L.box((0, d / 2, -0.2), (w + 0.24, d, 0.2), mat='rubber', lm=0.4)
+        for x in (a - 0.06, b + 0.06):
+            L.box((x, d / 2, -0.1), (0.12, d, h + 0.2), **o)
+        L.box((c, d + 0.06, -0.1), (w + 0.24, 0.12, h + 0.2), **o)
+        L.box((c, d / 2, h), (w + 0.22, d, 0.11), **o)
+        L.box((c, d / 2, -0.2), (w + 0.22, d, 0.2), mat='rubber', lm=0.4)
 
 
 def west_wall(L):
@@ -110,7 +111,7 @@ def west_wall(L):
                 cladding(L, a, b, (7.4, 10.0, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.4)
             L.box((2.6, -0.035, 0), (5.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
             L.box((24.4, -0.035, 0), (3.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
-        niche(L, (-W - 0.4, 28.0, MZ), '+x')
+        niche(L, (-W - 0.4, 28.0, MZ), '+x', b=3.4)
     with L.chunk('shell'):                                   # who is where, for people who were invited
         with L.at((-W + 0.06, 24.4, 1.62), '+x'):
             L.box((0, -0.03, -0.92), (1.14, 0.06, 1.7), mat='metal_painted', tint=INK, collide=None, bevel=0.012, lm=0.5)
@@ -137,8 +138,8 @@ def north_wall(L):
             L.box((0, -0.1, -1.2), (2.4, 0.2, 2.4), mat='metal_painted', tint=INK, collide=None, lm=0.2)
     with glow(L, 'glow_far'):
         with L.at((0, D, 9.9)):
-            L.glow_panel((0, -0.305, 0), 2.94, 2.94, col=RED, intensity=4.2, light=20, group=0, glow=True)
-            L.area_light((0, -0.17, 0), (3.6, 3.6), '+y', col=RED, light=5.0, group=0)
+            L.glow_panel((0, -0.305, 0), 2.94, 2.94, col=RED, intensity=4.2, light=12, group=0, glow=True)
+            L.area_light((0, -0.17, 0), (3.6, 3.6), '+y', col=RED, light=4.0, group=0)
     with glow(L):
         line(L, (-9.4, D - 0.17, 0.007), 6.8, light=0.32, intensity=2.6, w=0.05, tilt=-90)
         line(L, (0.0, D - 0.17, 0.007), 11.0, light=0.32, intensity=2.6, w=0.05, tilt=-90)
@@ -172,6 +173,8 @@ def facade(L):
             L.span((a, 0.0, z), (b, 0.24, z + 0.09), **o)
         for a, b in ((-W, -VW - 0.3), (VW + 0.3, W)):
             L.span((a, 0.0, 0), (b, 0.2, 0.12), mat='metal_brushed', collide=None, lm=0.5)
+        for s in (-1, 1):                                    # the side walls run on into the street: they frame the city, and the eastern one
+            L.box((s * (W + 0.2), -2.75, 0), (0.4, 5.5, H + 0.4), mat='marble_black', bevel=0.02, lm=0.35)     # keeps the searchlight out of the facade
         # the mouth of the vestibule: a black stone frame
         for s in (-1, 1):
             L.box((s * (VW + 0.15), -0.02, 0), (0.33, 0.64, top), mat='marble_black', bevel=0.02)
@@ -181,9 +184,9 @@ def facade(L):
             L.glass_fixed(((a + b) / 2, 0.02, 0.0), b - a, top, '+y')
         L.glass_fixed((0, 0.02, top), 2 * W, H - top, '+y')
     # the city, coming in cold through all that glass
-    L.area_light((0, -0.5, (top + H) / 2), (2 * W, H - top), '+y', col=CITY, light=62, group=1)
+    L.area_light((0, -0.5, (top + H) / 2), (2 * W, H - top), '+y', col=CITY, light=150, group=1)
     for s in (-1, 1):
-        L.area_light((s * 10.15, -0.5, 2.3), (5.6, 4.4), '+y', col=CITY, light=11, group=1)
+        L.area_light((s * 10.15, -0.5, 2.3), (5.6, 4.4), '+y', col=CITY, light=26, group=1)
 
 
 # ------------------------------------------------------------ columns

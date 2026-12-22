@@ -23,8 +23,8 @@ export class KeyShadow {
 
   init(): void {
     const g = this.gfx;
-    this.kept = g.tex2D(this.size, this.size, 'depth24', { filter: 'nearest' });
-    this.live = g.tex2D(this.size, this.size, 'depth24', { filter: 'nearest' });
+    this.kept = g.tex2D(this.size, this.size, 'depth16', { filter: 'nearest' });
+    this.live = g.tex2D(this.size, this.size, 'depth16', { filter: 'nearest' });
     this.keptT = g.target(this.size, this.size, { depth: this.kept });
     this.liveT = g.target(this.size, this.size, { depth: this.live });
     this.s.tShadow.value = this.live.handle;
@@ -58,7 +58,8 @@ export class KeyShadow {
     s.uKeyDir.value.set(dir.x, dir.y, dir.z, Math.cos(k.angle));
     if (k.type === 'spot') {
       const half = Math.min(k.angle * CFG.shadow.margin, 1.45);
-      const c = new PerspectiveCamera((half * 360) / Math.PI, 1, 0.3, k.range);
+      // The nearest thing worth a shadow is a good way below the lamp; the later the near plane, the finer 16 bits get.
+      const c = new PerspectiveCamera((half * 360) / Math.PI, 1, Math.max(0.3, k.range * 0.05), k.range);
       c.up.copy(_up);
       c.position.set(k.pos[0], k.pos[1], k.pos[2]);
       c.lookAt(k.target[0], k.target[1], k.target[2]);

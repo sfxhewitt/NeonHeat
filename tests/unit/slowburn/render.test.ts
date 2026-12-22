@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, SphereGeometry, Vector3, Vector4, type Mesh } from '../../../apps/slowburn/node_modules/three';
+import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, SphereGeometry, Vector3, Vector4, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { greybox } from '../../../apps/slowburn/src/assets/greybox';
 import type { LevelData, LightGroup, LoadedLevel, Tier } from '../../../apps/slowburn/src/core/contracts';
@@ -168,6 +168,16 @@ describe('level parsing', () => {
     dress(g);
     expect(g.getAttribute('uv').itemSize).toBe(2);
     expect(g.getAttribute('color').itemSize).toBe(4);
+  });
+});
+
+describe('models of a level', () => {
+  it('are the Runner and whoever the encounters send', async () => {
+    const { modelsOf } = await import('../../../apps/slowburn/src/render/characters');
+    const l = greybox();
+    expect([...modelsOf(l.data)].sort()).toEqual(['guard', 'runner']);
+    l.data.encounters[0]!.waves[0]!.enemies.push({ type: 'gunner', faction: 'choir', spawn: 's0' }, { type: 'boss', faction: 'kurogane', spawn: 's0' }, { type: 'drone', faction: 'kurogane', spawn: 's0' });
+    expect([...modelsOf(l.data)].sort()).toEqual(['boss', 'chorister', 'drone', 'guard', 'runner']);
   });
 });
 

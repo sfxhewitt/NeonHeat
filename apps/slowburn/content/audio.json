@@ -1,5 +1,5 @@
 {
-  "master": { "trim": 0.86, "highpass": 27, "limiter": { "threshold": -5, "knee": 4, "ratio": 20, "attack": 0.002, "release": 0.11 }, "knee": 0.8, "ceiling": 0.875 },
+  "master": { "trim": 0.86, "highpass": 27, "limiter": { "threshold": -5, "knee": 4, "ratio": 20, "attack": 0.002, "release": 0.11 }, "knee": 0.72, "ceiling": 0.83 },
   "buses": { "music": 0.60, "world": 0.92, "hero": 0.92, "over": 0.95, "ui": 0.9, "ambience": 0.9 },
   "voices": 32,
   "listener": { "near": 4, "rolloff": 0.62, "far": 55, "pan": 0.82, "panNear": 1.2, "air": 0.052, "behind": 0.8, "behindHz": 0.5 },
@@ -11,7 +11,7 @@
     "roof": { "seconds": 1.9, "t60": [1.3, 1.2, 0.8, 0.4], "tone": [-6, 0, -2, -9], "pre": 0.03, "build": 0.05, "early": [[0.024, 0.5, 0.6]], "slap": [0.31, 0.42, 4] },
     "burn": { "seconds": 4.2, "t60": [3.4, 4.2, 3.6, 2.4], "tone": [-8, 0, -1, -4], "pre": 0.04, "build": 0.09 }
   },
-  "wet": { "street": 0.30, "club": 0.26, "hall": 0.42, "roof": 0.24, "burn": 0.75, "music": 0.03, "musicBurn": 0.42, "sfxBurn": 0.62 },
+  "wet": { "street": 0.30, "club": 0.26, "hall": 0.42, "roof": 0.24, "burn": 0.6, "music": 0.03, "musicBurn": 0.34, "sfxBurn": 0.40 },
   "levels": {
     "title": { "room": "street", "music": "title", "beds": [], "wet": false, "key": [0, 3, 5, 7, 10, 12] },
     "lantern": { "room": "street", "music": "lantern", "beds": [["amb.street", 0]], "wet": true, "key": [0, 3, 5, 7, 10, 12], "spots": [["drip", 0.5, 2.6, -3, 9]] },
@@ -31,7 +31,7 @@
   "burn": {
     "rate": 0.5, "sink": 0.36, "hz": 640, "level": 0.86,
     "world": 0.42, "worldFloor": 0.40, "snap": 0.30, "hero": 0.60, "worldHz": 2300, "heroHz": 4200,
-    "heart": 1.04, "breath": 3.1, "hold": 1.0, "vacuum": 0.10
+    "heart": 1.04, "breath": 3.1, "hold": 2.1, "vacuum": 0.05, "worldLevel": 0.46, "heroLevel": 0.52
   },
   "surfaces": {
     "concrete": { "hit": "hit.concrete", "step": "step.hard", "slam": "slam.concrete", "shell": "shell.hard", "ricochet": 0.16 },
@@ -48,11 +48,11 @@
     "armour": { "hit": "hit.metal", "step": "step.metal", "slam": "slam.metal", "shell": "shell.metal", "ricochet": 0.3 }
   },
   "guns": {
-    "twins": { "slow": -4, "slowRate": 1.12, "duck": 0.12, "shell": 0.34 },
-    "hornet": { "slow": -7, "slowRate": 1.3, "duck": 0.10, "shell": 0.30 },
-    "loudhailer": { "slow": 1, "slowRate": 0.86, "duck": 0.42, "shell": 0.52 },
-    "longshot": { "slow": 1, "slowRate": 0.92, "duck": 0.42, "shell": 0.86 },
-    "shunt": { "slow": 0, "slowRate": 0.8, "duck": 0.30, "shell": 0 }
+    "twins": { "slow": -4, "slowMain": 0, "slowRate": 1.12, "duck": 0.12, "shell": 0.34 },
+    "hornet": { "slow": -7, "slowMain": -3.5, "slowRate": 1.3, "duck": 0.10, "shell": 0.30 },
+    "loudhailer": { "slow": 2, "slowMain": 2, "slowRate": 0.86, "duck": 0.42, "shell": 0.52 },
+    "longshot": { "slow": 2, "slowMain": 2, "slowRate": 0.92, "duck": 0.42, "shell": 0.86 },
+    "shunt": { "slow": 1, "slowMain": 2, "slowRate": 0.8, "duck": 0.30, "shell": 0 }
   },
   "foes": { "gunner": "foe.smg", "rusher": "swing", "shotgunner": "foe.shotgun", "heavy": "foe.cannon", "sniper": "foe.rifle", "drone": "foe.drone", "boss": "foe.minigun" },
   "sounds": {
@@ -61,7 +61,7 @@
     "gun.loudhailer": { "db": 1, "prio": 95, "bus": "hero", "send": 0.75, "vary": 0.012 },
     "gun.longshot": { "db": 0.5, "prio": 95, "bus": "hero", "send": 0.85, "vary": 0.012 },
     "gun.shunt": { "db": 1, "prio": 94, "bus": "hero", "send": 0.6, "vary": 0.02 },
-    "gun.slow": { "db": 1, "prio": 86, "bus": "hero", "send": 0.5, "vary": 0.03 },
+    "gun.slow": { "db": 1, "prio": 86, "bus": "hero", "send": 0.5, "vary": 0.03, "gap": 0.27 },
     "foe.smg": { "db": 1, "prio": 60, "send": 0.5, "vary": 0.04, "near": 5, "gap": 0.02 },
     "foe.shotgun": { "db": 1, "prio": 66, "send": 0.6, "vary": 0.04, "near": 5 },
     "foe.rifle": { "db": 2, "prio": 74, "send": 0.9, "vary": 0.03, "near": 8, "duck": 0.12 },
@@ -142,8 +142,8 @@
     "slow.enter": { "db": 0, "prio": 100, "bus": "over", "send": 0 },
     "slow.gasp": { "db": 0, "prio": 100, "bus": "over", "send": 0 },
     "slow.crack": { "db": 0, "prio": 100, "bus": "over", "send": 0.1, "duck": 0 },
-    "slow.heart": { "db": 0, "prio": 70, "bus": "over", "send": 0.1 },
-    "slow.breath": { "db": 0, "prio": 50, "bus": "over", "send": 0.25, "vary": 0.03 },
+    "slow.heart": { "db": 4, "prio": 70, "bus": "over", "send": 0.1 },
+    "slow.breath": { "db": 7, "prio": 50, "bus": "over", "send": 0.25, "vary": 0.03 },
     "mech.out": { "db": 0, "prio": 46, "bus": "hero", "send": 0.12, "vary": 0.03 },
     "mech.in": { "db": 0, "prio": 47, "bus": "hero", "send": 0.12, "vary": 0.03 },
     "mech.rack": { "db": 0, "prio": 48, "bus": "hero", "send": 0.12, "vary": 0.03 },

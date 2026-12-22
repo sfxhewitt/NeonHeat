@@ -8,17 +8,18 @@ import { Spring, qArc, qCopy, qEuler, qExp, qFrame, qLog, qLook, qMul, qMulInvA,
 import { ARM, B, Hinge, OFF, REST, SIDES, ik, type Side } from './rig';
 
 const RAD = Math.PI / 180;
-export type HoldId = keyof typeof tune.holds;
+export type HoldId = Exclude<keyof typeof tune.holds, 'about'>;
 interface Key { t: number; w?: number; pos: number[]; rot: number[] }
 /** One entry of content/anim.json "holds", with everything optional filled in. */
 export interface Hold {
   id: HoldId;
   kind: 'dual' | 'shoulder' | 'hip';
-  raw: { chestYaw: number; chestPitch: number; stanceYaw: number; elbow: number; sway: number; cant: number; grip: number[]; support: number[]; pivot?: number; reach?: number; inset?: number; raise?: number; stagger?: number; fingers?: number[]; palm?: number[]; headTilt?: number; low: { l?: number[]; r: number[]; pitch: number; yaw: number; roll: number } };
+  raw: { chestYaw: number; chestPitch: number; stanceYaw: number; elbow: number; sway: number; cant: number; grip: number[]; support: number[]; foe?: number[]; pivot?: number; reach?: number; inset?: number; raise?: number; stagger?: number; fingers?: number[]; palm?: number[]; headTilt?: number; low: { l?: number[]; r: number[]; pitch: number; yaw: number; roll: number } };
 }
-export function holdOf(id: HoldId): Hold {
+/** `foe`: the enemy version of the weapon, whose fore-end is somewhere else. */
+export function holdOf(id: HoldId, foe = false): Hold {
   const raw = tune.holds[id] as Hold['raw'] & { kind: string };
-  return { id, kind: raw.kind as Hold['kind'], raw };
+  return { id, kind: raw.kind as Hold['kind'], raw: foe && raw.foe ? { ...raw, support: raw.foe } : raw };
 }
 
 export interface ArmsIn {
@@ -41,6 +42,8 @@ export interface ArmsIn {
   /** Style: shift and cant of an aimed long gun, and its own way of carrying one. */
   gun: number[];
   low: { r: number[]; pitch: number; yaw: number; roll: number; hand: number } | null;
+  /** The body is between two plans: nothing may whip across. */
+  blending: boolean;
   /** Lowest height for hands and elbows. */
   floor: number;
 }
@@ -168,7 +171,8 @@ export class Arms {
       if (h && h.kind !== 'dual') for (let k = 0; k < 3; k++) S[14 + k]! += this.kx[3 + k]!; // both hands are on the same thing
       if (most < 1e-4) this.knocked = false;
     }
-    this.settle(p, q, dt, g);
+    this.quick = i.blending ? 1 : g;
+    this.settle(p, q, dt, this.quick);
     if (g > 0.002 || this.busy || i.floor > -1e8) { for (const s of SIDES) this.bend(s, i, g, p, q, l); this.idle = false; } else if (!this.idle) { this.idle = true; this.hinge[0].reset(); this.hinge[1].reset(); }
     this.sockets(p, q);
   }
@@ -393,7 +397,8 @@ export class Arms {
     let dx = tx - ax, dy = ty - ay, dz = tz - az;
     const d = Math.min(Math.sqrt(dx * dx + dy * dy + dz * dz), m.l1 + m.l2 - 1e-3), dn = 1 / Math.max(1e-4, Math.sqrt(dx * dx + dy * dy + dz * dz));
     dx *= dn; dy *= dn; dz *= dn;
-    this.hinge[s].steer(S, q, c, dx, dy, dz, lerp(S[48]!, S[52]!, nat), lerp(S[49]!, S[53]!, nat), lerp(S[50]!, S[54]!, nat), i.dt, lerp(34, 13, g));
+    // Until elbow and rolls have met the clip's own arm it is not handed back.
+    if (this.hinge[s].steer(S, q, c, dx, dy, dz, lerp(S[48]!, S[52]!, nat), lerp(S[49]!, S[53]!, nat), lerp(S[50]!, S[54]!, nat), i.dt, lerp(34, 13, this.quick)) > 0.06) this.held = 3;
     let px = S[0]!, py = S[1]!, pz = S[2]!;
     // Keep the elbow off the floor: swing it up round the line of the arm.
     const ca = clamp((m.l1 * m.l1 + d * d - m.l2 * m.l2) / (2 * m.l1 * Math.max(d, 0.05)), -1, 1), rr = m.l1 * Math.sqrt(1 - ca * ca), cyy = ay + dy * m.l1 * ca;
@@ -419,11 +424,20 @@ export class Arms {
     qMulInvA(l, m.c * 4, q, m.b * 4, q, m.c * 4);
   }
   private readonly hinge = [new Hinge(), new Hinge()] as const;
+  /** 0 = the clip may swing the arms as fast as it likes (a punch), 1 = hands move at the pace of somebody aiming. */
+  private quick = 1;
   /** Rolls of the forearms and of the upper arms about their own length, eased. */
   private readonly fr = new Float32Array(4);
   private roll2(s: number, to: number, dt: number): void {
     const now = this.fr[s]!;
-    this.fr[s] = this.idle || dt <= 0 ? to : now + clamp((to - now) * (1 - Math.exp(-45 * dt)), -11 * dt, 11 * dt);
+    this.fr[s] = this.idle ? to : now + clamp((to - now) * (1 - Math.exp(-45 * dt)), -11 * dt, 11 * dt);
+    if (Math.abs(to - this.fr[s]!) > 0.06) this.held = 3;
+  }
+  /** The arm was bent again after solve(): give its bones their roll back, `k` of it. */
+  reroll(s: Side, q: F32, k: number): void {
+    const m = ARM[s];
+    qExp(S, 0, this.fr[s + 2]! * k, 0, 0); qMul(q, m.a * 4, q, m.a * 4, S, 0);
+    qExp(S, 0, this.fr[s]! * k, 0, 0); qMul(q, m.b * 4, q, m.b * 4, S, 0);
   }
   /** The hands were moved after solve(): read the weapon transforms again. */
   resocket(p: F32, q: F32): void {

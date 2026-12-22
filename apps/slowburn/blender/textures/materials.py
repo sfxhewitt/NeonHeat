@@ -55,6 +55,19 @@ def recipe(fn):
     return fn
 
 
+def scan(asset, disp=False):
+    """A scan with its borders healed: some carry a pale one-pixel line there, which draws a grid once it repeats."""
+    k, s = 2, T.scan(asset, disp)
+    for m in s.values():
+        for ax in (0, 1):
+            b = np.moveaxis(m, ax, 0)
+            p, q = b[-k - 1].copy(), b[k].copy()
+            for i in range(2 * k):
+                t = (i + 1) / (2 * k + 1)
+                b[i - k] = p * (1 - t) + q * t
+    return s
+
+
 COOL = (0.93, 0.985, 1.10)
 NEUTRAL = (0.985, 0.995, 1.03)
 
@@ -314,13 +327,13 @@ def plaster():
     warmth = (c[..., 0] - c[..., 2]) / np.maximum(luma(c), 1e-3)
     flake = blur(smooth(0.22, 0.34, blur(warmth, 1.0)), 0.8)  # the scan's bare patches are the warm ones
     big = blur(flake, 26)  # the widest ones would be recognised every 2.6 m: let them half heal
-    flake = flake * smooth(0.80, 0.42, big)
+    flake = flake * smooth(0.55, 0.20, big) * 0.62
     a = grey(s["a"], 0.30, 0.10, NEUTRAL, k=1.0, sigma=260)
     m = luma(grey(b["a"], 1.0, 0.0, k=1.2, sigma=120))
     a = a * (0.8 + 0.2 * m)[..., None]
     y = luma(a)
     paint = a * (float(np.median(y[flake < 0.1])) / np.maximum(blur(y, 80), 1e-3))[..., None]
-    under = np.array([0.150, 0.146, 0.142], f32) * (np.power(np.clip(y / max(1e-3, float(y[flake > 0.8].mean())), 0.4, 1.8), 1.3))[..., None]
+    under = np.array([0.150, 0.146, 0.142], f32) * (np.power(np.clip(y / max(1e-3, float(y[flake > 0.5].mean())), 0.4, 1.8), 1.3))[..., None]
     a = mix(paint * (0.30 / 0.30), under, flake)
     lip = sat(blur(flake, 3) * 2 - 1) * (1 - flake)
     a = a * (1 + 0.12 * lip)[..., None]
@@ -413,7 +426,7 @@ def metal_brushed():
     film = smooth(-1.8, 2.2, spectral(124, 3.0, 3, 60, ax=0.55, ay=1.0))  # breath and grease: slow and faint, metal shows everything
     band = norm01(spectral(128, 1.8, 3, 200, ax=0.05, ay=1.0))
     scr = scratches(125, 110, length=(0.02, 0.18), width=(0.7, 1.4), angle=0.0, spread=0.5)
-    r = 0.255 + 0.045 * line + 0.055 * film + 0.045 * wipe + 0.05 * band + 0.12 * scr
+    r = 0.275 + 0.032 * line + 0.05 * film + 0.04 * wipe + 0.02 * band + 0.12 * scr
     a = a * (1 - 0.05 * film)[..., None] * (1 + 0.12 * scr)[..., None]
     s = flat_surface()
     s["a"], s["r"] = np.clip(a, 0, 0.75), r
@@ -641,22 +654,22 @@ def tiles():
 # ------------------------------------------------------------------ soft
 @recipe
 def velvet():
-    """Velvet, nap running down, stroked here and there. Where the pile leans in it catches light, where it leans away it goes dark.
+    """Velvet, nap running down. Even from a distance; close to, a few hand strokes where the pile was pushed the other way.
     Quiet on purpose: curtains and seats bring their own folds."""
     M = 1.4
-    big = spectral(221, 4.0, 5, 24, ax=1.25, ay=0.6)
-    z = unit(big + 0.35 * spectral(222, 2.4, 10, 160, ax=1.5, ay=0.5))
-    lean = np.tanh(0.8 * z)
+    up = blur(scratches(227, 9, length=(0.10, 0.34), width=(26, 70), curve=0.9, angle=1.3, spread=0.5), 16)
+    down = blur(scratches(228, 9, length=(0.10, 0.34), width=(26, 70), curve=0.9, angle=1.8, spread=0.5), 16)
+    crush = spectral(222, 2.1, 3, 320, ax=1.4, ay=0.55)  # no favourite size, so no net shows
+    lean = np.tanh(0.55 * crush + 1.1 * (up - down))
     pile = spectral(225, 0.4, 160, 1000, ax=1.6, ay=0.5)
     nap = spectral(226, 1.2, 30, 500, ax=1.8, ay=0.30)
     a = np.ones((S, S, 3), f32) * np.array([0.080, 0.080, 0.087], f32)
-    a = a * np.exp(0.26 * lean + 0.12 * pile + 0.09 * nap)[..., None]
-    r = 0.62 - 0.08 * lean + 0.04 * pile + 0.02 * nap
+    a = a * np.exp(0.17 * lean + 0.12 * pile + 0.07 * nap)[..., None]
+    r = 0.62 - 0.06 * lean + 0.04 * pile + 0.02 * nap
     s = flat_surface()
     s["a"], s["r"] = np.clip(a, 0.015, 0.4), r
-    p, q = slopes(0.0024 * big, M)
-    s["p"] = np.clip(p, -0.2, 0.2) + 0.06 * pile + 0.022 * nap
-    s["q"] = np.clip(q, -0.2, 0.2) + 0.07 * lean + 0.05 * np.roll(pile, 5, 0)
+    s["p"] = 0.06 * pile + 0.022 * nap
+    s["q"] = 0.055 * lean + 0.05 * np.roll(pile, 5, 0)
     return s
 
 
@@ -766,6 +779,7 @@ def build(name, raw=None, fast=False):
     t = time.time()
     s = RECIPES[name]()
     a, n = finish(s)
+    assert np.isfinite(a).all() and np.isfinite(n).all(), f"{name}: not a number"
     qa, qn = QUALITY.get(f"{name}_a", 50), QUALITY.get(f"{name}_n", 56)
     a8, n8 = to8(srgb(np.clip(a, 0, 0.75)), 3), to8(n, 4)
     if raw:
@@ -787,8 +801,7 @@ def write_json():
     layers = []
     for k, (metal, metres, normal, wet, surf) in META.items():
         layers.append({"name": k, "albedo": f"{k}_a.avif", "nrm": f"{k}_n.avif", "metal": metal, "metres": metres, "normal": normal, "wetness": wet, "surface": surf})
-    with open(f"{OUT}/materials.json", "w") as f:
-        f.write('{\n  "layers": [\n' + ",\n".join("    " + json.dumps(x) for x in layers) + "\n  ]\n}\n")
+    put(f"{OUT}/materials.json", ('{\n  "layers": [\n' + ",\n".join("    " + json.dumps(x) for x in layers) + "\n  ]\n}\n").encode())
 
 
 if __name__ == "__main__":

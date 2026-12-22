@@ -192,8 +192,8 @@ def yoke_part(rig, c, surf, W2):
         out = -out
     r1 = P[run] - N[run] * .0018 + out * .0018
     r2 = P[run] - N[run] * .0036
-    Qi = sdf.project(ct.FIELD, Q[run] - out * .020, 3)          # the underside follows the coat, not a tangent
-    r3, _ = surf.lift(Qi, .0012)
+    Qi = sdf.project(ct.FIELD, Q[run] - out * .012, 3)          # the underside follows the coat, not a tangent
+    r3, _ = surf.lift(Qi, .0002)
     VV = np.concatenate([P, r1, r2, r3])
     E = []
     n1 = len(run)

@@ -1,5 +1,13 @@
 # Status
 
+## NEON HEAT: SLOWBURN, the 3D game (22 Dec 2026)
+
+The owner asked for a 3D, third-person take on NEON HEAT for his phone, with slow motion, over-the-top ragdolls, Blender models and standout lighting. It is a separate app, `apps/slowburn` ([README](../apps/slowburn/README.md), [SPEC](../apps/slowburn/SPEC.md)), so the top-down game is untouched. It deploys to `/slowburn/` beside the original.
+
+- **Its own stack where it needs one.** Jolt instead of Rapier (proper joint limits and motors for ragdolls), Recast for navigation, a custom HDR renderer on three.js with light baked in Blender. The rules in CLAUDE.md about `packages/sim`, Rapier, the low-poly look and draw calls describe the top-down game; SLOWBURN follows its SPEC.
+- **Checks.** Unit tests in `tests/unit/slowburn` include the whole game played headless from start to finish on every exported level; `pnpm slowburn:e2e` runs it on an emulated phone.
+
+
 ## Overnight build loop (26 Nov 2026)
 
 - **Harness.** A nightly unattended session follows `docs/overnight/PROMPT.md`: next item from `docs/overnight/backlog.json`, branch `overnight/<id>-<slug>`, build, gate, independent reviewer, squash-merge only on green, entry in `docs/overnight/LOG.md`. Three items a night at most; three failed attempts block an item.

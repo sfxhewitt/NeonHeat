@@ -40,8 +40,8 @@ def lip(L):
         for y in (Y0 - 0.12, Y1 + 0.12):
             L.box((-W + 0.24, y, 0), (0.48, 0.24, TOP), mat='metal_brushed', bevel=0.02, uvrot=90, lm=0.6)
     with glow(L):
-        line(L, (-W + 0.52, MIDY, TOP - 0.006), ln - 0.3, '+x', light=0.42, intensity=3.5, w=0.05)
+        line(L, (-W + 0.52, MIDY, TOP - 0.006), ln - 0.3, '+x', light=1.3, intensity=4.5, w=0.05)
     n = 6
     for i in range(n):                                       # and pools of light with gaps between them
         y = Y0 + ln * (i + 0.5) / n
-        L.spot_light((-W + 0.58, y, TOP - 0.04), (-W + 0.2, y, 3.2), COLD, 30, 36, glow=i == 2, reach=11)
+        L.spot_light((-W + 0.58, y, TOP - 0.04), (-W + 0.2, y, 3.2), COLD, 170, 38, glow=False, reach=11)

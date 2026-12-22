@@ -15,6 +15,11 @@ def P(name, shape, mass, surface, friction, restitution, hp, breaks, glow=None, 
     m.defn = d; m.type = name; return m
 
 
+def thin(p):
+    """Thin-walled thing (bowl, glass): the far wall is not an edge, so no edge wear."""
+    p.flat = True; return p
+
+
 def band_patch(r, y0, y1, a0, a1, n, mat='steel', tag='patch', bow=None):
     """Curved label standing just off a cylinder round Y; angles in degrees from +Z towards +X."""
     V_, F, U = [], [], []

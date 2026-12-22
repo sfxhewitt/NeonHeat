@@ -7,6 +7,7 @@ Everything wraps on both axes. All randomness is seeded, so a rebuild gives the 
 """
 from __future__ import annotations
 
+import io
 import os
 
 import cv2
@@ -388,6 +389,20 @@ def to8(x, seed=1):
     return np.clip(x * 255 + 0.5 + (g.random(x.shape[:2], dtype=f32)[..., None] - 0.5) * 0.5, 0, 255).astype(np.uint8)
 
 
+def put(path, data):
+    """Write beside the file, then swap: others read these while we work, and must never see half a file."""
+    tmp = f"{os.path.dirname(path)}/.{os.path.basename(path)}.{os.getpid()}"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+    return len(data)
+
+
+def avif(img, quality, speed=4):
+    b = io.BytesIO()
+    (img if isinstance(img, Image.Image) else Image.fromarray(img)).save(b, "AVIF", quality=int(quality), subsampling="4:4:4", speed=speed, range="full", max_threads=2)
+    return b.getvalue()
+
+
 def save_avif(path, img8, quality, speed=4):
-    Image.fromarray(img8).save(path, "AVIF", quality=quality, subsampling="4:4:4", speed=speed, range="full", max_threads=2)
-    return os.path.getsize(path)
+    return put(path, avif(img8, quality, speed))

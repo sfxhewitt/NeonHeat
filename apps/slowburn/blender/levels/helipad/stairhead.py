@@ -9,7 +9,7 @@ DOOR = 3.4
 def build():
     with L.chunk('stairhead'), L.style(mat='metal_painted', wet=0.0):
         L.floor((X0, Y0), (X1, Y1 + 0.25), mat='tiles', tint=paint('#8b8f98', 'tiles', 0.55), wet=lambda x, y, z: max(0.0, min(1.0, (y + 17.4) / 2.6)), divide=0.9, mirror=False)
-        o = dict(mat='concrete_panel', tint=paint('#8f959f', 'concrete_panel'), bevel=0.01)
+        o = dict(mat='concrete_panel', tint=paint('#8f959f', 'concrete_panel'), bevel=0.01, lm=0.8)
         L.wall((X0, Y0), (X0, Y1 + 0.25), H + 0.3, 0.25, align='left', **o)
         L.wall((X1, Y0), (X1, Y1 + 0.25), H + 0.3, 0.25, align='right', **o)
         L.wall((X0 - 0.25, Y0), (X1 + 0.25, Y0), H + 0.3, 0.25, align='right', **o)

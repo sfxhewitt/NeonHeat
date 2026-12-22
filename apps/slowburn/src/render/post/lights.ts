@@ -44,9 +44,9 @@ export class LightPicker {
         continue;
       }
       const g = l.group >= 0 ? groups[l.group] : undefined;
-      const lum = l.intensity * (g ? Math.max(g.x, g.y, g.z) : Math.max(l.color[0], l.color[1], l.color[2]));
+      const lum = this.power(l) * (g ? Math.max(g.x, g.y, g.z) : Math.max(l.color[0], l.color[1], l.color[2]));
       if (lum < 0.002) continue;
-      const reach = l.range * this.c.haloRange;
+      const reach = this.reach(l);
       const half = l.type === 'tube' && l.dir ? Math.hypot(l.dir[0], l.dir[1], l.dir[2]) : 0;
       sphere.center.set(l.pos[0], l.pos[1], l.pos[2]);
       sphere.radius = reach + half;
@@ -86,8 +86,8 @@ export class LightPicker {
       gain[m] = f;
       if (f <= 0) continue;
       const g = l.group >= 0 ? groups[l.group] : undefined;
-      const s = l.intensity * f * this.c[l.type];
-      this.pos[m]!.set(l.pos[0], l.pos[1], l.pos[2], l.range * this.c.haloRange);
+      const s = this.power(l) * f * this.c[l.type];
+      this.pos[m]!.set(l.pos[0], l.pos[1], l.pos[2], this.reach(l));
       const d = l.dir;
       if (l.type === 'spot' && d) {
         const q = 1 / Math.max(1e-6, Math.hypot(d[0], d[1], d[2]));
@@ -101,6 +101,16 @@ export class LightPicker {
     this.count = m;
     for (let i = 0; i < lights.length; i++) fade[i] = 0;
     for (let k = 0; k < m; k++) fade[kept[k]!] = gain[k]!;
+  }
+
+  /** How far the haze of a light goes. Capped: a halo hangs around its lamp, it does not fill the hall. */
+  reach(l: LevelLight): number {
+    return Math.min(l.range * this.c.haloRange, l.type === 'spot' ? this.c.beamMost : this.c.haloMost);
+  }
+  /** Strength of its haze: for tubes power per metre, or a 20 m strip would glow like a furnace. */
+  power(l: LevelLight): number {
+    if (l.type !== 'tube' || !l.dir) return l.intensity;
+    return (l.intensity * this.c.tubeMetres) / Math.max(1.5, 2 * Math.hypot(l.dir[0], l.dir[1], l.dir[2]));
   }
 
   /** New level: forget who was on screen. */

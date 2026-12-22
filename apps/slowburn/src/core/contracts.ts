@@ -6,7 +6,7 @@
  * left is +X; forward(yaw) = (sin yaw, 0, cos yaw). Pitch > 0 looks up. Colours are linear RGB.
  * No allocation in per-frame code: pool, reuse, write into `out` parameters.
  */
-import type { Object3D, PerspectiveCamera, Quaternion, Scene, Texture, Vector3, WebGLRenderer } from 'three';
+import type { Object3D, PerspectiveCamera, Quaternion, Scene, Texture, Vector3, WebGLRenderer, WebGLRenderTarget } from 'three';
 
 /* ------------------------------------------------------------------ ids */
 export type LevelId = 'lantern' | 'choir' | 'tower' | 'helipad' | 'testroom';
@@ -667,7 +667,7 @@ export interface PostApi {
   /** w,h: HDR target size. outW,outH: canvas pixels. */
   resize(w: number, h: number, outW: number, outH: number): void;
   /** Adds fog, light halos and shafts onto the resolved scene (called before fxScene is drawn). */
-  volumetrics(i: PostInputs, target: import('three').WebGLRenderTarget): void;
+  volumetrics(i: PostInputs, target: WebGLRenderTarget): void;
   /** Distortion, depth of field, motion blur, bloom, grade, tone map, grain -> canvas. */
   finish(i: PostInputs): void;
   dispose(): void;

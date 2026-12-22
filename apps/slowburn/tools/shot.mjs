@@ -32,11 +32,11 @@ try {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(opt.dpr), hasTouch: opt.touch, isMobile: opt.touch });
   const page = await ctx.newPage();
   page.setDefaultTimeout(Number(opt.timeout) * 1000);
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { bad++; if (bad < 25) console.log(`[${m.type()}]`, m.text().slice(0, 900)); } });
-  page.on('pageerror', (e) => { bad++; console.log('[pageerror]', String(e.stack ?? e).slice(0, 1200)); });
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { bad++; if (bad < 25) console.info(`[${m.type()}]`, m.text().slice(0, 900)); } });
+  page.on('pageerror', (e) => { bad++; console.info('[pageerror]', String(e.stack ?? e).slice(0, 1200)); });
   await page.goto(opt.base + url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__lab && window.__lab.ready === true);
-  console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.info(`ready after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   const grab = async (code, out) => {
     mkdirSync(dirname(out), { recursive: true });
     const s = Date.now();
@@ -47,19 +47,19 @@ try {
       const data = await page.evaluate(`(async()=>{${code ?? ''}; await window.__lab.render(); return document.querySelector('canvas').toDataURL('image/png');})()`);
       writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
     }
-    console.log(`${out} (${((Date.now() - s) / 1000).toFixed(1)}s)`);
+    console.info(`${out} (${((Date.now() - s) / 1000).toFixed(1)}s)`);
   };
   for (const j of jobs) {
-    if (j.eval) console.log(JSON.stringify(await page.evaluate(`(async()=>(${j.eval}))()`)));
+    if (j.eval) console.info(JSON.stringify(await page.evaluate(`(async()=>(${j.eval}))()`)));
     else if (j.film) {
       if (j.do) await page.evaluate(`(async()=>{${j.do}})()`);
       for (let i = 0; i < j.film; i++) await grab(i ? `await __lab.step(${j.dt ?? 0.1})` : '', `${j.out}/${String(i).padStart(3, '0')}.png`);
     } else await grab(j.do, j.out);
   }
 } catch (e) {
-  console.log('[fail]', String(e).slice(0, 1500));
+  console.info('[fail]', String(e).slice(0, 1500));
   process.exitCode = 1;
 } finally {
   await browser.close();
 }
-if (bad) console.log(`${bad} console problem(s)`);
+if (bad) console.info(`${bad} console problem(s)`);

@@ -27,14 +27,12 @@ def spawns(L):
     # the staff corridor behind the desk wall
     for i, (x, y) in enumerate(((-2.6, 30.4), (2.6, 30.4), (-1.0, 32.2), (1.0, 32.2), (9.8, 29.6), (9.8, 31.8), (-3.4, 28.4), (3.4, 28.4))):
         S(f'a{i + 1}', (x, y, 0), face=(0 if abs(x) < 5 else 4, 20))
-    S('a9', (-11.2, 31.2, 0), face=(-10, 15))
+    S('a9', (-4.9, 32.4, 0), face=(-8, 20))
     # service doors on the mezzanine
-    S('w1', (-W - 1.25, 27.65, UP), face=(0, 28))
-    S('w2', (-W - 1.25, 28.4, UP), face=(0, 28))
+    S('w1', (-W - 1.2, 30.0, UP), face=(-13, 28))
+    S('w2', (-W - 1.2, 30.85, UP), face=(-13, 28))
     S('e1', (W + 1.25, 30.6, UP), face=(5, 28))
     S('e2', (W + 1.25, 31.4, UP), face=(5, 28))
-    # the sniper's window: the hall in front of the lifts
-    S('nest', (-1.4, 32.6, UP), face=(0, 0))
     # in the meeting rooms
     S('ra', (3.3, 33.1, UP), face=(6, 28))
     S('rb', (-6.4, 33.1, UP), face=(-3, 28))
@@ -54,7 +52,7 @@ def fights(L):
     ], checkpoint=(0, -4.7, 0, 180))
     L.encounter('atrium', 'Take the lobby', ((-x, 3.4), (x, 27)), [
         (0, 0, 'gunner@a1 a2 a5 a9'),
-        (16, 1, 'shotgunner@a3 a4, gunner@a6 a7 e1, sniper@nest'),
+        (16, 1, 'shotgunner@a3 a4, gunner@a6 a7 e1, sniper@w1'),
         (24, 2, 'heavy@a1, gunner@a5 a9 a8 a2'),
     ], gates=('g_in', 'g_gallery'), checkpoint=(0, 1.4, 0, 180))
     L.encounter('mezz', 'Clear the meeting rooms', ((-x, ME + 0.1, 3.7), (6.6, D, 7.2)), [
@@ -73,7 +71,7 @@ def loose(L):
     for q in (-1, 1):
         for y in (18.7, 19.8):
             P('stanchion', (q * 1.5, y, 0))
-        P('planter', (q * 4.72, 26.95, 0))
+        P('planter', (q * 3.8, 26.12, 0))
         P('extinguisher', (q * (CX + 0.0), CY[1] + 1.0, 0), 180)
     P('extinguisher', (-LX + 0.35, 35.45, UP), 90)
     P('extinguisher', (7.75, 33.4, UP), 90)

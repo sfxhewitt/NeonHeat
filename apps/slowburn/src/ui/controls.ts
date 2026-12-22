@@ -42,6 +42,7 @@ export class Controls {
   private readonly knob: Pen;
   private readonly rim: Pen;
   private readonly gun: HTMLElement;
+  private readonly gunPen: Pen;
   private readonly guns = new Map<WeaponId, SVGElement>();
   private readonly ammo: HTMLElement;
   private readonly reserve: HTMLElement;
@@ -67,6 +68,7 @@ export class Controls {
   private waveT = 9;
   private pressed = 0;
   private denyT = 0;
+  private dryT = 0;
   private lean = 0;
   private rippleT = 9;
   private taps = 0;
@@ -113,6 +115,7 @@ export class Controls {
     this.knob = new Pen(q(el, '.sb-stick__knob'));
     this.rim = new Pen(q(el, '.sb-stick__rim'));
     this.gun = q(el, '.sb-gun');
+    this.gunPen = new Pen(this.gun);
     el.querySelectorAll<SVGElement>('.sb-gun__pic svg').forEach((s, i) => this.guns.set(WEAPON_ORDER[i]!, s));
     this.ammo = q(el, '.sb-gun__ammo b');
     this.reserve = q(el, '.sb-gun__ammo small');
@@ -186,6 +189,10 @@ export class Controls {
   /** Slowburn was pressed with nothing in the meter. */
   deny(): void {
     this.denyT = 0.3;
+  }
+  /** The gun is empty and there is nothing to load. */
+  dry(): void {
+    this.dryT = 0.26;
   }
   showName(): void {
     this.nameT = H.nameSeconds;
@@ -291,6 +298,8 @@ export class Controls {
       this.reserveShown = r;
       this.reserve.textContent = r;
     }
+    this.dryT = Math.max(0, this.dryT - dt);
+    this.gunPen.move(`translateX(${n(this.dryT > 0 ? Math.sin(this.dryT * 66) * 5 * (this.dryT / 0.26) : 0)}px)`);
     this.mag.move(`scaleX(${n(s.reloading > 0 ? s.reloading : s.ammo / max)})`);
     if (this.nameT > 0) {
       this.nameT -= dt;

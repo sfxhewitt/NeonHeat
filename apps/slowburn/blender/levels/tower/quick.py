@@ -13,31 +13,83 @@ LOOK = {'marble_black': 0.02, 'metal_brushed': 0.22, 'brass': 0.2, 'metal_plate'
 
 
 def shafts(level, cam, d, dist, dens):
-    """The toolkit's preview._shafts, but lamps further than 31 m away cast shadows too (it skips the test below 1e-3 = 1 / 31.6^2)
-    and the march reaches the far end of the nave. Put in its place by tower.py; only previews use it."""
+    """The key light in the air, by the game's own formula (src/render/post/glsl/volumetric.ts, numbers from content/post.json), so
+    that what is tuned here holds there. It takes the place of the toolkit's preview._shafts, which is about 2.7 times as strong
+    and gives lamps more than 31 m away no shadows. Only previews use it."""
     import cv2
-    k = level.key
+    import json
+    with open(os.path.join(mats.APP, 'content', 'post.json')) as f:
+        v = json.load(f)['volumetrics']
+    k, fog = level.key, level.fog_spec
     cast = preview.occluders(level).ray_cast
     sh, sw = dist.shape
-    hh, hw = sh // 2, sw // 2
-    dd, ds = d[::2, ::2][:hh, :hw].reshape(-1, 3), dist[::2, ::2][:hh, :hw].ravel()
-    n = 22
+    dd, ds = d.reshape(-1, 3), dist.ravel()
+    n, spot = 26, k['type'] == 'spot'
     kd, ca = G.unit(k['target'] - k['pos']), math.cos(k['angle'])
-    far = np.minimum(ds, 36.0)
+    far = np.minimum(ds, 48.0)
+    dt = far / n
     jit = np.random.default_rng(3).random(len(ds))
-    out = np.zeros(len(ds))
+    lit, every, inside, tau = (np.zeros(len(ds)) for _ in range(4))
+    air = lambda z: fog['density'] * np.exp(-np.clip(z - fog['base'], 0, 50) * fog['falloff'])
     for i in range(n):
-        p = cam + dd * (far * (i + jit) / n)[:, None]
+        p = cam + dd * (dt * (i + jit))[:, None]
         to = p - k['pos']
         ln = np.linalg.norm(to, axis=1)
         to /= ln[:, None]
-        w = np.clip((to @ kd - ca) / (1 - ca) * 3, 0, 1) / np.maximum(ln, 0.5) ** 2
-        for j in np.flatnonzero(w > 1e-6):
-            if cast(k['pos'], to[j], ln[j] - 0.02)[0] is not None:
-                w[j] = 0
-        out += w * far / n
-    out = cv2.GaussianBlur(cv2.resize(out.reshape(hh, hw).astype(np.float32), (sw, sh), interpolation=cv2.INTER_LINEAR), (0, 0), 1.2)
-    return out[..., None] * k['color'] * k['intensity'] * dens * 0.5 * k['volumetric']
+        q = np.clip((to @ kd - ca) / (1 - ca) / 0.35, 0, 1)
+        w = q * q * (3 - 2 * q) * (1 - (ln / k['range']) ** 2) ** 2 / ln ** 2 if spot else np.ones(len(ds))
+        w = w * air(p[:, 2])
+        every += w
+        inside += w > 0
+        o = w.copy()
+        for j in np.flatnonzero(w > 1e-9):
+            if cast(k['pos'] if spot else p[j], to[j] if spot else -kd, (ln[j] if spot else 90.0) - 0.02)[0] is not None:
+                o[j] = 0
+        lit += o
+        tau += air(p[:, 2]) * dt * 0.5
+    lit = cv2.medianBlur(lit.reshape(sh, sw).astype(np.float32), 3).ravel()
+    lit *= np.clip(lit / np.maximum(every, 1e-12), 0, 1) ** v['cut']
+    lit /= 1 + inside * dt / v['saturate']
+    g = v['forward']
+    c = 1 + g * g + 2 * g * (dd @ kd)
+    out = (lit * dt * 0.0795775 * (1 - g * g) / (c * np.sqrt(c)) * np.exp(-tau)).reshape(sh, sw)
+    out = cv2.GaussianBlur(out.astype(np.float32), (0, 0), 0.8)
+    return out[..., None] * k['color'] * k['intensity'] * k['volumetric'] * v['key'] * (1.0 if spot else v['sun']) + beams(level, cam, d, dist, v, air)
+
+
+def beams(level, cam, d, dist, v, air):
+    """Haze of the lamps called 'shaft' (tubes along the free shafts, see light.py), again by the game's formula."""
+    tot = np.zeros((*dist.shape, 3))
+    for q in level.store.lights:
+        if q.id != 'shaft':
+            continue
+        h = np.linalg.norm(q.dir)
+        U, oc = q.dir / h, q.pos - cam
+        R = min(q.range * v['haloRange'], v['haloMost'])
+        ud, ou, od = d @ U, float(oc @ U), d @ oc
+        s2 = np.maximum(1 - ud * ud, 0.004)
+        sn, t0 = np.sqrt(s2), (od - ou * ud) / s2
+        w = d * t0[..., None] - oc
+        w = w - U * (w @ U)[..., None]
+        d2 = (w * w).sum(-1) + v['soft'] ** 2
+        hit = d2 < R * R
+        half = np.sqrt(np.maximum(R * R - d2, 0)) / sn
+        seg = h * np.abs(ud) + R
+        ta, tb = np.maximum(np.maximum(0, t0 - half), od - seg), np.minimum(np.minimum(dist, t0 + half), od + seg)
+        hit &= tb > ta
+        at = np.clip(t0, ta, np.maximum(tb, ta))
+        y, qq = at * ud - ou, np.sqrt(d2 + (at - t0) ** 2 * s2)
+        ends = (np.arctan((h - y) / qq) + np.arctan((h + y) / qq)) / math.pi
+        i2 = 1 / (R * R)
+
+        def lobe(u):
+            k = np.sqrt(d2 + u * u)
+            a = np.arcsinh(u / np.sqrt(d2))
+            return a - i2 * (u * k + d2 * a) + i2 * i2 * (0.25 * u * k ** 3 + 0.375 * d2 * (u * k + d2 * a))
+        g = 0.25 * ends * (lobe((tb - t0) * sn) - lobe((ta - t0) * sn)) / sn
+        z = cam[2] + d[..., 2] * at
+        tot += (np.where(hit, g, 0) * air(z) * np.exp(-air(0.5 * (cam[2] + z)) * at))[..., None] * q.color * q.intensity * v['tubeMetres'] / max(1.5, 2 * h) * v['tube']
+    return tot
 
 
 def smooth(E, n, z):

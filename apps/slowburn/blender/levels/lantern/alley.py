@@ -77,7 +77,7 @@ def build(L):
             L.box((0, -.025, 0), (14.98, .05, .22), mat='concrete', tint='#5b5e67', wet=.7, collide=None, lm=.8)
             L.shutter((at(-10.2), 0, 0), 2.5, 2.55, tint='#5a6670', wet=.5)
             L.lamp('strip', (at(-10.2), 0, 3.2), 'cyan', light=1.9, size=1.5, group=1, glow=False)
-            P.win(L, (at(-13.0), 0, 1.75), .9, .8, None, cols=4, rows=1)
+            L.vent((at(-13.4), 0, .75), .7, .45)
             for x in (at(-7.9), at(-2.0)):  # shuttering ribs break the length
                 L.box((x, -.07, 0), (.4, .14, H), mat='concrete', tint='#777a84', bevel=.025, grime=.5, wet=.55)
             P.downpipe(L, at(-7.45), 7.6, tint='#4b5661')

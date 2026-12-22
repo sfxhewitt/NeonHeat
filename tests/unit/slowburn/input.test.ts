@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { InputFrame } from '../../../apps/slowburn/src/core/contracts';
 import { Desk } from '../../../apps/slowburn/src/input/desk';
 import { Gestures, lookGain } from '../../../apps/slowburn/src/input/gestures';
 import { toApp, toClient } from '../../../apps/slowburn/src/input/screen';
+import { Pops } from '../../../apps/slowburn/src/ui/pops';
 import { DEFAULTS, parseSettings } from '../../../apps/slowburn/src/ui/settings';
 
 const W = 956;
@@ -551,5 +552,83 @@ describe('saved settings', () => {
     expect(parseSettings('[1,2]')).toEqual(DEFAULTS);
     const s = parseSettings(JSON.stringify({ sensitivity: 99, autoFire: 'yes', quality: 'ultra', leftHanded: true, volumes: { music: -3 } }));
     expect(s).toMatchObject({ sensitivity: 2.5, autoFire: DEFAULTS.autoFire, quality: 'auto', leftHanded: true, volumes: { ...DEFAULTS.volumes, music: 0 } });
+  });
+});
+
+describe('call-outs', () => {
+  /** Just enough page for the call-outs to write to. */
+  class El {
+    style: Record<string, string> = {};
+    className = '';
+    textContent = '';
+    kids = new Map<string, El>();
+    content = { firstElementChild: null as El | null };
+    set innerHTML(_: string) {
+      this.content.firstElementChild = new El();
+    }
+    querySelector(k: string): El {
+      if (!this.kids.has(k)) this.kids.set(k, new El());
+      return this.kids.get(k)!;
+    }
+    appendChild(): void {}
+  }
+  const g = globalThis as unknown as { document?: unknown };
+  const before = g.document;
+  beforeAll(() => void (g.document = { createElement: () => new El() }));
+  afterAll(() => void (g.document = before));
+
+  interface Seen { used: boolean; fly: number; w: number; hx: number; hy: number; kind: string; points: number }
+  const make = (): { pops: Pops; up: () => Seen[]; paid: () => number } => {
+    const pops = new Pops(new El() as unknown as HTMLElement);
+    let paid = 0;
+    pops.onPaid = (n) => void (paid += n);
+    const list = (pops as unknown as { list: Seen[] }).list;
+    return { pops, up: () => list.filter((q) => q.used && q.fly < 0), paid: () => paid };
+  };
+  const v = (x: number, y: number): never => ({ x, y, z: 0 }) as never;
+  const KINDS = ['juggle', 'multi', 'bowled', 'throughglass', 'headshot', 'wallsplat', 'airborne'] as const;
+
+  it('shows two at most, never on the reticle or its ring, however the camera swings, and pays every point', () => {
+    const { pops, up, paid } = make();
+    let t = 0;
+    // The world slides and bobs, so things that happened at the side keep crossing the middle.
+    pops.project = (p, o) => {
+      o.x = p.x + 0.9 * Math.sin(t * 2.1);
+      o.y = p.y + 0.5 * Math.sin(t * 1.3);
+      return true;
+    };
+    let given = 0;
+    let closest = Infinity;
+    for (let i = 0; i < 3000; i++) {
+      t += 1 / 60;
+      if (i % 17 === 0 && i < 2800) {
+        const k = KINDS[(i / 17) % KINDS.length]!;
+        pops.add(k, k === 'throughglass' ? 'THROUGH THE GLASS' : 'WALLPAPERED', 50, v(((i * 37) % 100) / 60 - 0.8, ((i * 13) % 60) / 60 - 0.4));
+        given += 50;
+      }
+      pops.update(1 / 60);
+      expect(up().length).toBeLessThanOrEqual(2);
+      for (const q of up()) {
+        // Nearest corner or edge of the words to the middle; the ring's radius is 62.
+        const near = Math.hypot(Math.max(0, Math.abs(q.hx - 478) - q.w / 2), Math.max(0, Math.abs(q.hy - 220) - 24));
+        closest = Math.min(closest, near);
+        const over = near < 60;
+        expect(over, `${q.kind} at ${q.hx.toFixed()}, ${q.hy.toFixed()}`).toBe(false);
+      }
+    }
+    expect(closest).toBeLessThan(90); // the camera really did carry some of them past the middle
+    expect(up()).toHaveLength(0);
+    expect(paid()).toBe(given);
+    expect(pops.owed).toBe(0);
+  });
+
+  it('a run of the same thing is one call-out that adds up', () => {
+    const { pops, up } = make();
+    for (let k = 2; k <= 5; k++) {
+      pops.add('juggle', `JUGGLE x${k}`, 20 * k, v(0.3, 0.3));
+      for (let i = 0; i < 12; i++) pops.update(1 / 60);
+    }
+    expect(up()).toHaveLength(1);
+    expect(up()[0]!.points).toBe(280);
   });
 });

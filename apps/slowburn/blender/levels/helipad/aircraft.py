@@ -16,6 +16,7 @@ def box(*a, **k):
 
 
 AT, TURN, SIZE = (0.4, 32.5, PAD), -13.0, 1.2
+LACQUER = paint('#14171d')
 # station, half width, half height, height of the middle
 FORM = np.array([(-3.42, 0.50, 0.26, 1.06), (-3.22, 0.86, 0.50, 1.13), (-2.75, 1.16, 0.80, 1.33), (-2.0, 1.33, 1.02, 1.52), (-0.8, 1.40, 1.10, 1.60),
                  (0.8, 1.38, 1.09, 1.61), (1.9, 1.25, 0.96, 1.67), (2.8, 0.96, 0.70, 1.80), (3.5, 0.60, 0.42, 1.93), (3.75, 0.40, 0.26, 1.97)])
@@ -39,7 +40,7 @@ def grid(grow=0.0):
     p = np.array([[hull_point(y, a, grow) for a in t] for y in YS])
     du = np.gradient(p, axis=0)
     dv = np.concatenate([p[:, 1:2] - p[:, -2:-1], p[:, 2:] - p[:, :-2], p[:, 1:2] - p[:, -2:-1]], 1)
-    n = G.unit(np.cross(dv, du))
+    n = G.unit(np.cross(du, dv))
     s = np.cumsum(np.r_[0, np.linalg.norm(np.diff(p[8], axis=0), axis=1)])
     return p, n, s
 
@@ -87,7 +88,7 @@ def glass_part(g):
 
 
 def body():
-    gloss = dict(mat='marble_black', surface='metal', uv='own', collide=None, wet=0.6, lm=0.7)
+    gloss = dict(mat='metal_painted', tint=LACQUER, uv='own', collide=None, wet=1.0, lm=0.7)
     cells = [(i, j) for i in range(len(YS) - 1) for j in range(NA)]
     skin = [c for c in cells if not is_glass(*c) and not is_door(*c)]
     L.add(patch(skin), **gloss)
@@ -167,8 +168,8 @@ def cabin():
         # light
         for x in (-0.5, 0.5):
             L.glow_panel((x, -0.1, 2.56), 0.12, 2.5, col='#ffd2a0', intensity=7, light=0, tilt=90)
-        L.point_light((0, 0.75, 2.36), '#ffc083', light=2.4, size=0.12, glow=False)
-        L.point_light((0, -0.9, 2.36), '#ffc083', light=2.8, size=0.12, glow=True, reach=6)
+        L.point_light((0, 0.75, 2.3), '#ffb870', light=6.5, size=0.12, glow=False)
+        L.point_light((0, -0.9, 2.3), '#ffb870', light=8.0, size=0.12, glow=True, reach=8)
         with L.at((-0.62, 0.95, z), 0, 0.88):
             passenger((0, 0, 0.06))
 
@@ -200,9 +201,9 @@ def passenger(loc):
 def fan(s):
     """Ducted fan: bell mouth, seven blades, a red ring. Low enough to hide behind, solid enough to land on."""
     with L.at((s * 3.12, 1.05, 0)):
-        o = dict(uv='own', wet=0.6)
+        o = dict(uv='own', wet=1.0)
         r0, r1, z0, z1 = 1.44, 1.72, 0.32, 1.0
-        L.lathe([(r0 + 0.02, z0), (r1 - 0.06, z0), (r1, z0 + 0.10), (r1 + 0.02, z0 + 0.38), (r1 - 0.02, z1 - 0.12), (r1 - 0.10, z1 - 0.02), (r1 - 0.18, z1), (r0 + 0.03, z1 - 0.05), (r0, z1 - 0.2), (r0, z0 + 0.1), (r0 + 0.02, z0)], seg=44, mat='marble_black', surface='metal', lm=0.7, **o)
+        L.lathe([(r0 + 0.02, z0), (r1 - 0.06, z0), (r1, z0 + 0.10), (r1 + 0.02, z0 + 0.38), (r1 - 0.02, z1 - 0.12), (r1 - 0.10, z1 - 0.02), (r1 - 0.18, z1), (r0 + 0.03, z1 - 0.05), (r0, z1 - 0.2), (r0, z0 + 0.1), (r0 + 0.02, z0)], seg=44, mat='metal_painted', tint=LACQUER, lm=0.7, **o)
         L.lathe([(r0 - 0.004, z0 + 0.24), (r0 - 0.004, z0 + 0.40)][::-1], seg=36, mat='plaster', tint=paint('#a31b26', 'plaster'), lm=0.3)
         L.lathe([(0.34, 0.36), (0.36, 0.48), (0.34, 0.70), (0.24, 0.84), (0.10, 0.92), (0, 0.93)], seg=18, mat='metal_painted', tint=COAL, bevel=0.01, lm=0.5)
         L.cylinder((0, 0, 0.32), 0.3, 0.1, seg=16, mat='metal_painted', tint=STEEL, lm=0.3)
@@ -225,7 +226,7 @@ def fan(s):
                         a = math.radians(a0 + i * 4.6)
                         lettering(ch, (math.cos(a) * (r1 + 0.018), math.sin(a) * (r1 + 0.018), z0 + 0.16), 0.16, math.degrees(a) + 90)
     # shoulder: thick little wing between body and fan
-    o = dict(mat='marble_black', surface='metal', uv='own', collide=None, wet=0.6, lm=0.6, up=(0, 0, 1))
+    o = dict(mat='metal_painted', tint=LACQUER, uv='own', collide=None, wet=1.0, lm=0.6, up=(0, 0, 1))
     for y, w in ((0.35, 0.5), (1.75, 0.5)):
         L.sweep([(-w / 2, -0.12), (w / 2, -0.12), (w / 2 + 0.03, 0.0), (w / 2 - 0.06, 0.13), (-w / 2 + 0.06, 0.13), (-w / 2 - 0.03, 0.0)], [(s * 1.2, y, 1.05), (s * 1.9, y + (0.1 if y < 1 else -0.1), 0.74)], 0.02, **o)
     L.collider((s * 1.55, 1.05, 0.0), (0.7, 1.9, 1.2), surface='metal')
@@ -259,7 +260,7 @@ def details():
         for s in (-1, 1):
             root = np.array([s * 0.42, 3.0, 2.2])
             tip = np.array([s * 1.35, 3.75, 3.05])
-            L.sweep([(-0.42, -0.03), (0.34, -0.018), (0.42, 0.0), (0.34, 0.018), (-0.42, 0.03), (-0.5, 0.0)], [root, tip], 0.008, mat='marble_black', surface='metal', uv='own', up=(0, 0.2, 1), scale=[1.0, 0.55], lm=0.6)
+            L.sweep([(-0.42, -0.03), (0.34, -0.018), (0.42, 0.0), (0.34, 0.018), (-0.42, 0.03), (-0.5, 0.0)], [root, tip], 0.008, mat='metal_painted', tint=LACQUER, wet=1.0, uv='own', up=(0, 0.2, 1), scale=[1.0, 0.55], lm=0.6)
             L.lamp('beacon', tuple(tip + (0, 0, -0.03)), 'red', light=3.2, group=1)
         # roof: air intakes and a hatch
         for s in (-1, 1):

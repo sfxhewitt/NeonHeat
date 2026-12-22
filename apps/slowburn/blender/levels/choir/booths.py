@@ -14,8 +14,8 @@ def build(L):
                 L.box((0, -0.05, 0), (PITCH - 0.16, 0.1, UNDER), mat='plaster', tint=WINE, bevel=0.012, collide=None)
                 for k in range(9):
                     L.box((-1.08 + k * 0.27, -0.12, 1.1), (0.05, 0.05, UNDER - 1.22), mat='plaster', tint=WINE, bevel=0.018, collide=None, lm=0.5)
-                L.lathe([(0.74, 0), (0.74, 0.03), (0.7, 0.045), (0.36, 0.045), (0.34, 0.02), (0, 0.02)], (0, -0.13, 2.16), (90, 0, 0), seg=28, bevel=0.006, mat='brass', lm=0.6)
-                tube(L, [(a, -0.24, 2.16 + b) for a, b, _ in ring(0.52, 28)], MAG, 0.55, 0, 11, 0.018, closed=True, bend=0)
+                L.lathe([(0.74, 0), (0.74, 0.03), (0.7, 0.045), (0.36, 0.045), (0.34, 0.02), (0, 0.02)], (0, -0.13, 2.16), (90, 0, 0), seg=26, bevel=0, mat='brass', lm=0.6)
+                tube(L, [(a, -0.24, 2.16 + b) for a, b, _ in ring(0.52, 28)], MAG, 0.9, 0, 11, 0.018, closed=True, bend=0)
             with L.at((-LX + 0.12, y, 0), '+x'):
                 banquette(L, PITCH - 0.06, 2.45)
             L.prop('table_round', (-LX + 1.62, y, 0), i * 40)

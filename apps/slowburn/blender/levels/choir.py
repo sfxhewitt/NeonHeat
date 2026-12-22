@@ -19,7 +19,7 @@ for area in (lobby, throat, loft, bar, booths, stage, gallery, backstage, light,
 light.finish(L)
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] in ('mix', 'clay', 'glow', 'count', 'nav'):
+    if len(sys.argv) > 1 and sys.argv[1] in ('mix', 'clay', 'glow', 'count', 'nav', 'planes', 'meter', 'seen'):
         import mixer
         getattr(mixer, sys.argv[1])(L, sys.argv[2:])
     else:

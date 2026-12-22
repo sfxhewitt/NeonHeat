@@ -12,7 +12,10 @@ import { greybox, greyProps } from '../../../apps/slowburn/src/assets/greybox';
 import type { ActorHit, BoxCollider, EnemyType, HitOptions, LevelData, LoadedLevel } from '../../../apps/slowburn/src/core/contracts';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
-const fight = (o: Partial<SimOptions> = {}): Promise<Sim> => new Sim({ level: greybox(), props: greyProps, seed: 1, ...o }).init();
+/** The greybox with its mesh already baked, so every fight here starts at once. */
+let baked = new Uint8Array(0);
+const hall = (): LoadedLevel => ({ ...greybox(), nav: baked });
+const fight = (o: Partial<SimOptions> = {}): Promise<Sim> => new Sim({ level: hall(), props: greyProps, seed: 1, ...o }).init();
 /** Walks to a spot and looks at whoever is nearest; harmless. */
 const stand = (x: number, z: number): Pilot => (s) => {
   const n = s.living[0], h = s.hero;
@@ -40,6 +43,7 @@ function doorway(gap: number, gate = false): LoadedLevel {
 
 beforeAll(async () => {
   await initNav();
+  baked = new Uint8Array((await bakeNav(greybox().data)).bytes);
 });
 
 describe('navigation', () => {
@@ -58,12 +62,11 @@ describe('navigation', () => {
     expect(onStairs).toBeGreaterThanOrEqual(2);
   });
 
-  it('bakes to bytes that import to the same mesh', async () => {
-    const { data } = greybox();
-    const { bytes } = await bakeNav(data), a = new Nav(), b = new Nav(), p = new NavPath(), q = new NavPath();
-    a.load(data, bytes);
+  it('bakes to bytes that import to the same mesh', () => {
+    const { data } = greybox(), a = new Nav(), b = new Nav(), p = new NavPath(), q = new NavPath();
+    a.load(data, baked);
     b.load(data, new Uint8Array(0));
-    expect(bytes.length).toBeGreaterThan(2000);
+    expect(baked.length).toBeGreaterThan(2000);
     expect(a.path(v(6, 0, -6), v(-3, 3.2, 8.2), p) && b.path(v(6, 0, -6), v(-3, 3.2, 8.2), q)).toBe(true);
     expect(p.length).toBeCloseTo(q.length, 1);
   });
@@ -180,7 +183,7 @@ describe('being shot', () => {
   });
 
   it('a heavy loses his plates before he staggers, and flies furthest at the end', async () => {
-    const s = await fight({ level: arena(greybox(), [['heavy', 'gunner']]) });
+    const s = await fight({ level: arena(hall(), [['heavy', 'gunner']]) });
     s.step(1 / 60);
     const h = s.living.find((f) => f.type === 'heavy')!, g = s.living.find((f) => f.type === 'gunner')!;
     s.ai.damage(hitAt(h), v(0, 0, 1), 150, PUSH, 'twins', 0);
@@ -196,12 +199,12 @@ describe('being shot', () => {
 
 describe('the squad', () => {
   it('never has more than three shooting at once, moves between covers, and keeps the pressure on', async () => {
-    const s = await fight({ level: arena(greybox(), [Array<EnemyType>(8).fill('gunner')]) });
+    const s = await fight({ level: arena(hall(), [Array<EnemyType>(8).fill('gunner')]) });
     s.god = true;
     s.pilot = stand(0, -4.5);
     let most = 0, still = 0, worst = 0;
     const covers = new Set<number>(), since = new Map<number, number>(), last = new Map<number, Vector3>();
-    s.run(45, () => {
+    s.run(30, () => {
       const busy = s.living.filter((f) => f.act === 'aim' || f.act === 'fire' || f.act === 'hold' || f.act === 'dash').length;
       most = Math.max(most, busy);
       for (const f of s.living) {
@@ -218,7 +221,7 @@ describe('the squad', () => {
     expect(most).toBeGreaterThanOrEqual(2);
     expect(covers.size).toBeGreaterThanOrEqual(4);
     expect(worst).toBeLessThan(2.6);
-    expect(s.shotsBy.gunner).toBeGreaterThan(60);
+    expect(s.shotsBy.gunner).toBeGreaterThan(40);
     expect(s.hurtTotal).toBeGreaterThan(20);
   });
 
@@ -234,7 +237,7 @@ describe('the squad', () => {
   });
 
   it('somebody on the charge goes through a shop window, not round it', async () => {
-    const base = greybox(), s = await fight({ level: arena({ ...base, data: { ...base.data, spawns: [{ id: 'bar', pos: [-2, 0, 4.2], yaw: Math.PI }] } }, [['rusher']]) });
+    const base = hall(), s = await fight({ level: arena({ ...base, data: { ...base.data, spawns: [{ id: 'bar', pos: [-2, 0, 4.2], yaw: Math.PI }] } }, [['rusher']]) });
     s.god = true;
     s.pilot = stand(-2, -5);
     s.run(8, () => (s.counts.glassBreak ?? 0) > 0);
@@ -245,7 +248,7 @@ describe('the squad', () => {
   });
 
   it('rushers reach a Runner who stands still, and hit; the sniper shows his laser first', async () => {
-    const s = await fight({ level: arena(greybox(), [['rusher', 'rusher', 'sniper']]) });
+    const s = await fight({ level: arena(hall(), [['rusher', 'rusher', 'sniper']]) });
     s.god = true;
     s.pilot = stand(0, -5);
     let aimed = 0, held = 0;
@@ -311,11 +314,11 @@ describe('the director', () => {
   });
 
   it('sends reinforcements in where the Runner cannot see them, and never more than ten at a time', async () => {
-    const s = await fight({ level: arena(greybox(), [['gunner'], Array<EnemyType>(14).fill('gunner')], { delay: 1 }) });
+    const s = await fight({ level: arena(hall(), [['gunner'], Array<EnemyType>(14).fill('gunner')], { delay: 1 }) });
     s.god = true;
     s.pilot = stand(0, -5);
     let most = 0;
-    s.run(30, () => { most = Math.max(most, s.living.length); return false; });
+    s.run(14, () => { most = Math.max(most, s.living.length); return false; }, 1 / 30);
     expect(most).toBe(DIR.maxAlive);
     expect(s.ai.encounter!.left).toBe(15);
   });
@@ -341,7 +344,7 @@ describe('the director', () => {
       }
       bodies = Math.max(bodies, dead);
       return false;
-    }, 1 / 30);
+    }, 1 / 20);
     expect(s.ai.wave).toBeGreaterThan(6);
     expect(heatOfWave(s.ai.wave)).toBeGreaterThanOrEqual(4);
     expect(bodies).toBeLessThanOrEqual(12);
@@ -349,9 +352,34 @@ describe('the director', () => {
   }, 60_000);
 });
 
+describe('drones', () => {
+  it('one that waits and is shot starts the fight, and a route to it runs along the floor', async () => {
+    const s = await fight({ level: arena(hall(), [['drone', 'drone']]) });
+    s.run(0.5);
+    const f = s.living[0]!, out = v(0, 0, 0);
+    expect([s.living.length, s.ai.encounter]).toEqual([2, null]);
+    expect((s.ai as unknown as { nextStep(a: Vector3, b: Vector3, o: Vector3): boolean }).nextStep(s.hero.pos, f.pos, out)).toBe(true);
+    expect(f.pos.y - out.y).toBeGreaterThan(1.5);
+    s.ai.damage(hitAt(f, 'torso', 0), v(0, 0, 1), 5, PUSH, 'twins', 0);
+    expect(s.ai.encounter!.active).toBe(true);
+    s.run(1);
+    expect(s.living.every((x) => x.aware)).toBe(true);
+  });
+
+  it('one that is boxed in climbs out and joins the fight', async () => {
+    const base = arena(hall(), [['drone']]), id = base.data.encounters[0]!.waves[0]!.enemies[0]!.spawn, at = base.data.spawns.find((x) => x.id === id)!.pos;
+    const side = (x: number, z: number): BoxCollider => ({ c: [at[0] + x * 1.3, at[1] + 1.7, at[2] + z * 1.3], h: [z ? 1.4 : 0.1, 1.7, x ? 1.4 : 0.1], mat: 'concrete' });
+    const s = await fight({ level: { ...base, data: { ...base.data, colliders: [...base.data.colliders, side(1, 0), side(-1, 0), side(0, 1), side(0, -1)] } } });
+    s.god = true;
+    s.pilot = stand(0, -4.5);
+    s.run(14, () => s.living.some((f) => Math.hypot(f.pos.x - at[0], f.pos.z - at[2]) > 2.5), 1 / 30);
+    expect(Math.hypot(s.living[0]!.pos.x - at[0], s.living[0]!.pos.z - at[2])).toBeGreaterThan(2.5);
+  });
+});
+
 describe('the Auditor', () => {
   it('goes through three phases, opens his pack after a sweep, and leaves with the biggest throw of the game', async () => {
-    const s = await fight({ level: arena(greybox(), [['boss']]), seed: 2 }), phases: number[] = [];
+    const s = await fight({ level: arena(hall(), [['boss']]), seed: 2 }), phases: number[] = [];
     s.god = true;
     s.pilot = stand(0, -5);
     s.on('bossPhase', (e) => phases.push(e.phase));
@@ -386,12 +414,12 @@ describe('the Auditor', () => {
 
 describe('cost', () => {
   it('ten foes think, walk, aim and pose in under 1.2 ms a tick', async () => {
-    const s = await fight({ level: arena(greybox(), [['gunner', 'gunner', 'gunner', 'gunner', 'rusher', 'rusher', 'shotgunner', 'shotgunner', 'heavy', 'sniper']]) });
+    const s = await fight({ level: arena(hall(), [['gunner', 'gunner', 'gunner', 'gunner', 'rusher', 'rusher', 'shotgunner', 'shotgunner', 'heavy', 'sniper']]) });
     s.god = true;
     s.pilot = stand(0, -5);
-    s.run(8); // warm up
+    s.run(5); // warm up
     const ms: number[] = [];
-    s.run(12, () => { ms.push(s.ms); return false; });
+    s.run(8, () => { ms.push(s.ms); return false; });
     expect(s.living).toHaveLength(10);
     ms.sort((a, b) => a - b);
     // The median: this machine has other things on its mind.

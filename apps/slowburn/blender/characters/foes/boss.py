@@ -36,7 +36,7 @@ def piston(m, name, a, b, r, bone, both=True, split=.55):
 
 
 def build():
-    m = Model('boss', 2048); bend = lambda l0, w, b=.25: (lambda a, l: b + (1 - b) * np.exp(-((l - l0) / w) ** 2)); lw = lambda st: (lambda V: cloth.limb_w(V[:, 1], st))
+    m = Model('boss', 1024); bend = lambda l0, w, b=.25: (lambda a, l: b + (1 - b) * np.exp(-((l - l0) / w) ** 2)); lw = lambda st: (lambda V: cloth.limb_w(V[:, 1], st))
     # ---------------------------------------------------------- the man: suit, shirt, tie
     tb = cloth.table(body.torso, 1.510, .800, lambda a, l: .018 + .008 * np.exp(-((l - 1.33) / .09) ** 2) + .022 * M.sm(1.0, .82, l), [cloth.creases(.008, 4, 12, 2, lambda a, l: .3 + .7 * np.exp(-((l - 1.08) / .07) ** 2)), cloth.flutes(.006, 5, 1, 1, .4, 2)])
     def jk(c):

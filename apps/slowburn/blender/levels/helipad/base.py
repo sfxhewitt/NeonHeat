@@ -101,25 +101,6 @@ def quads(v, rgb, intensity, fx=0, group=None, uv=None, chunk=None, normals=None
     return p
 
 
-def wall_quad(o, u, w, h, up=(0, 0, 1)):
-    """Corners of a rectangle standing on o (its lower left corner seen from the front), running along unit u."""
-    o, u, up = np.asarray(o, float), np.asarray(u, float), np.asarray(up, float)
-    return np.array([o, o + u * w, o + u * w + up * h, o + up * h])
-
-
-def glow_strip(a, b, w, up, col, intensity, **kw):
-    """Thin flat light line from a to b, w wide along `up`."""
-    a, b, up = np.asarray(a, float), np.asarray(b, float), np.asarray(up, float) * w / 2
-    return quads([[a - up, b - up, b + up, a + up]], color(col)[None], [intensity], **kw)
-
-
-def tube_light(a, b, col, per_metre, group=None, glow=False, r=0.02, reach=None):
-    """Baked light of a line lamp whose visible part is drawn some other way."""
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    ln = float(np.linalg.norm(b - a))
-    L._shine(G.tube([a, b], r, 4, caps=False), col, per_metre * ln, group, 2 * r * ln)
-    L._level_light('tube', (a + b) / 2, col, per_metre * ln, group, dir=(b - a) / 2, reach=reach, volumetric=glow, name='line')
-
 
 # ---------------------------------------------------------------- small builders, all facing -y like nhkit's
 TO_WALL = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)  # an outline drawn as (x, z), pushed out towards -y

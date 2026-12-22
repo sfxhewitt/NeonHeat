@@ -33,6 +33,8 @@ export interface Env {
   burn: number;
   /** Height of the first solid thing below a point (loose props too, if asked). */
   floorBelow(x: number, y: number, z: number, props?: boolean): number;
+  /** Metres to the first wall or column along a level unit direction, or Infinity. */
+  wallAhead(x: number, y: number, z: number, dx: number, dz: number, far: number): number;
 }
 
 // Scratch, never held across calls.

@@ -9,6 +9,7 @@
   },
   "holdOf": { "twins": "twins", "hornet": "smg", "loudhailer": "shotgun", "longshot": "rifle", "shunt": "cannon" },
   "holds": {
+    "about": "grip = weapon origin seen from the resting right shoulder, aim axes. support (the Runner's gun) and foe (the enemy one) = where the off hand holds, weapon axes: copied from public/assets/weapons/weapons.json; Animator.setSupport overrides them. pivot = distance from the grip back to the point the weapon rocks about.",
     "twins": {
       "kind": "dual", "reach": 0.636, "inset": 0.05, "raise": -0.01, "cant": 9, "stagger": 0.022,
       "chestYaw": -9, "chestPitch": 5, "stanceYaw": -16, "elbow": 27, "sway": 1,
@@ -17,27 +18,27 @@
     },
     "pistol": {
       "kind": "shoulder", "chestYaw": -14, "chestPitch": 5, "stanceYaw": -22, "elbow": 42, "sway": 0.8, "cant": 0,
-      "grip": [0.13, 0.015, 0.53], "support": [0.012, -0.035, 0.0], "pivot": 0.1,
+      "grip": [0.13, 0.015, 0.53], "support": [0.004, -0.012, 0.026], "pivot": 0.1,
       "low": { "r": [0.13, -0.3, 0.3], "pitch": -52, "yaw": 12, "roll": 0 }
     },
     "smg": {
       "kind": "shoulder", "chestYaw": -30, "chestPitch": 7, "stanceYaw": -36, "elbow": 40, "sway": 0.8, "cant": 3, "headTilt": 6,
-      "grip": [0.055, -0.02, 0.3], "support": [0, -0.005, 0.24], "pivot": 0.3,
+      "grip": [0.055, -0.02, 0.3], "support": [0.006, 0.018, 0.146], "foe": [0.002, -0.006, 0.092], "pivot": 0.3,
       "low": { "r": [0.11, -0.3, 0.21], "pitch": -40, "yaw": 34, "roll": 6 }
     },
     "shotgun": {
       "kind": "shoulder", "chestYaw": -34, "chestPitch": 9, "stanceYaw": -40, "elbow": 48, "sway": 0.7, "cant": 0, "headTilt": 8,
-      "grip": [0.05, -0.03, 0.29], "support": [0, 0.01, 0.36], "pivot": 0.32,
+      "grip": [0.05, -0.03, 0.29], "support": [0, 0.026, 0.178], "foe": [0, 0.028, 0.262], "pivot": 0.32,
       "low": { "r": [0.12, -0.3, 0.2], "pitch": -38, "yaw": 38, "roll": 8 }
     },
     "rifle": {
       "kind": "shoulder", "chestYaw": -38, "chestPitch": 9, "stanceYaw": -46, "elbow": 58, "sway": 0.5, "cant": 0, "headTilt": 13,
-      "grip": [0.055, 0.022, 0.28], "support": [0, 0.0, 0.38], "pivot": 0.33,
+      "grip": [0.055, 0.022, 0.28], "support": [0, 0.036, 0.172], "foe": [0, 0.046, 0.24], "pivot": 0.33,
       "low": { "r": [0.12, -0.28, 0.2], "pitch": -34, "yaw": 42, "roll": 6 }
     },
     "cannon": {
       "kind": "hip", "chestYaw": -30, "chestPitch": 3, "stanceYaw": -38, "elbow": 30, "sway": 0.6, "cant": 0,
-      "grip": [-0.02, -0.36, 0.1], "support": [0.03, 0.05, 0.36], "pivot": 0.2,
+      "grip": [-0.02, -0.36, 0.1], "support": [0, -0.014, 0.098], "foe": [0, 0.184, 0.046], "pivot": 0.2,
       "low": { "r": [0.04, -0.4, 0.14], "pitch": -24, "yaw": 26, "roll": 4 }
     }
   },
@@ -162,7 +163,7 @@
   "air": { "after": 0.09, "blend": 0.12 },
   "coat": {
     "about": "shape = how fast each joint returns to the cut of the coat (1/s, waist to hem) at rest; blown = what is left of that in a gale. drag and lift per m/s of air. flutter = size of the travelling wave, waves per second = beat + rate x air speed; spread = how much the air balloons the coat outwards; edge = extra for the open front; open = how far the front edges fall outwards and back (degrees).",
-    "gravity": 9.8, "drag": 0.62, "airDamp": 0.8, "shape": [70, 26, 9], "blown": 0.22, "gale": 5.5, "lateral": 1.32, "gather": 0.5,
+    "gravity": 9.8, "drag": 0.62, "airDamp": 0.8, "restDamp": 6, "shape": [70, 26, 9], "blown": 0.22, "gale": 5.5, "lateral": 1.32, "gather": 0.5,
     "flutter": 2.1, "beat": 0.8, "flutterRate": 0.42, "spread": 0.45, "edge": 1.4, "open": [17, 5], "gust": 0.55, "wind": [0.35, 0, 0.2], "skin": 0.034, "friction": 0.5, "floor": 0.012, "maxSpeed": 16, "iterations": 3
   },
   "styles": {
@@ -171,7 +172,7 @@
     "scrapper": { "walk": "walk", "hunch": 21, "head": 14, "shoulder": 7, "width": 1.2, "drop": 0.06, "elbow": 20, "gun": [0.02, -0.085, 0.02, 24], "stance": 10, "sway": 2.4, "lean": 1.4, "bounce": 1.35, "step": 0.95, "cadence": 0.94, "turn": 0.9, "recoil": 1.4, "flinch": 1.15, "aimRate": 0.75, "servo": 0, "reach": 0.93, "low": { "r": [0.02, -0.4, 0.12], "pitch": -66, "yaw": 16, "roll": 10, "hand": 0 } },
     "chorister": { "walk": "formal", "hunch": -6, "head": -7, "shoulder": -3, "width": 0.84, "drop": -0.006, "elbow": -14, "gun": [0, 0.03, 0.05, -6], "stance": -16, "sway": 1.3, "lean": 1.15, "bounce": 1.1, "step": 1.05, "cadence": 1.03, "turn": 1.1, "recoil": 1, "flinch": 1.05, "aimRate": 0.95, "servo": 0, "reach": 1.02, "low": { "r": [-0.03, -0.17, 0.2], "pitch": 74, "yaw": -16, "roll": -8, "hand": 0 } },
     "guard": { "walk": "formal", "hunch": 1, "head": 0, "shoulder": -2, "width": 1.02, "drop": 0.012, "elbow": -10, "gun": [0, 0.012, 0, 0], "stance": 0, "sway": 0.4, "lean": 0.65, "bounce": 0.75, "step": 0.9, "cadence": 0.97, "turn": 1.25, "recoil": 0.7, "flinch": 0.9, "aimRate": 1.1, "servo": 0, "reach": 0.98, "low": { "r": [0.13, -0.24, 0.2], "pitch": 36, "yaw": 52, "roll": 0, "hand": 1 } },
-    "heavy": { "walk": "walk", "hunch": 12, "head": 9, "shoulder": 5, "width": 1.42, "drop": 0.06, "elbow": 22, "gun": [0.02, -0.02, 0, 0], "stance": 8, "sway": 0.8, "lean": 0.5, "bounce": 1.5, "step": 1.35, "cadence": 1.18, "turn": 0.55, "recoil": 0.45, "flinch": 0.35, "aimRate": 0.5, "servo": 0, "reach": 0.92, "low": { "r": [0.05, -0.34, 0.2], "pitch": -16, "yaw": 40, "roll": 0, "hand": 1 } },
-    "boss": { "walk": "formal", "hunch": 6, "head": 10, "shoulder": -4, "width": 1.34, "drop": 0.03, "elbow": 14, "gun": [0, 0, 0, 0], "stance": 12, "sway": 0.08, "lean": 0.2, "bounce": 0.45, "step": 1.2, "cadence": 1.12, "turn": 0.7, "recoil": 0.3, "flinch": 0.2, "aimRate": 0.7, "servo": 1, "reach": 0.95, "low": { "r": [0.02, -0.36, 0.16], "pitch": 0, "yaw": 14, "roll": 0, "hand": 1 } }
+    "heavy": { "walk": "walk", "hunch": 12, "head": 9, "shoulder": 5, "width": 1.42, "drop": 0.06, "elbow": 22, "gun": [-0.13, 0.05, 0.28, 0], "stance": -8, "sway": 0.8, "lean": 0.5, "bounce": 1.5, "step": 1.35, "cadence": 1.18, "turn": 0.55, "recoil": 0.45, "flinch": 0.35, "aimRate": 0.5, "servo": 0, "reach": 0.92, "low": { "r": [-0.1, -0.33, 0.33], "pitch": -14, "yaw": 20, "roll": 0, "hand": 1 } },
+    "boss": { "walk": "formal", "hunch": 6, "head": 10, "shoulder": -4, "width": 1.34, "drop": 0.03, "elbow": 14, "gun": [-0.12, 0.03, 0.22, 0], "stance": 0, "sway": 0.08, "lean": 0.2, "bounce": 0.45, "step": 1.2, "cadence": 1.12, "turn": 0.7, "recoil": 0.3, "flinch": 0.2, "aimRate": 0.7, "servo": 1, "reach": 0.95, "low": { "r": [-0.1, -0.35, 0.3], "pitch": 0, "yaw": 10, "roll": 0, "hand": 1 } }
   }
 }

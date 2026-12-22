@@ -3,6 +3,7 @@
   python3 build.py             all of it
   python3 build.py sfx         effects and ambiences only
   python3 build.py choir ...   only these tracks (and the shared music kit)
+  python3 build.py core ui     only these effect packs
 
 Each sprite starts with a sync click. AAC decoders pad the start of a file differently (0, 1024, 2112... samples); the
 game finds the click and shifts every clip by what it measures, so cuts are sample-exact on any phone.
@@ -59,7 +60,7 @@ def encode(name, clips, kbps):
     os.makedirs(DEST, exist_ok=True)
     tmp = f'{OUT}/pack-{name}.wav'
     wav(tmp, y if ch == 2 else y[0])
-    out = f'{DEST}/{name}.m4a'
+    out = f'{OUT}/{name}.m4a'  # built aside, then moved into place whole: the dev server is reading these
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-c:a', 'aac', '-b:a', f'{kbps}k', '-ac', str(ch), '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-movflags', '+faststart', out])
     z = decode(out, ch)
     m = click(z[0])
@@ -72,6 +73,7 @@ def encode(name, clips, kbps):
         err += np.sum((a[:, :k] - b[:, :k]) ** 2)
         sig += np.sum(a[:, :k] ** 2)
     size = os.path.getsize(out)
+    os.replace(out, f'{DEST}/{name}.m4a')
     print(f'   {name:12s} {ch}ch {kbps:3d}k  {len(clips):3d} clips {y.shape[1] / SR:6.1f} s  {size / 1024:6.0f} kB  click at {m} (wrote {MARK})  SNR {10 * np.log10(sig / err):4.1f} dB  peak {todb(np.abs(z).max()):5.1f}')
     return dict(file=f'{name}.m4a', bytes=size, channels=ch, marker=MARK, clips=table)
 
@@ -87,11 +89,17 @@ def decode(path, ch):
     return np.frombuffer(raw, np.float32).reshape(-1, ch).T.astype(float)
 
 
-def build_sfx(index):
+def build_sfx(index, only=None):
+    """only: names from RATE without the stereo suffix (core and more are one render, so they go together)."""
     groups = {}
+    index.setdefault('loud', {})
     for name, d in REG.items():
+        if only and d['pack'] not in only:
+            continue
         for v in range(d['n']):
             x = render(name, v)
+            if v == 0:
+                index['loud'][name] = round(lmax(x), 1)
             p = d['pack'] + ('.s' if x.ndim == 2 and d['pack'] not in ('street', 'club', 'hall', 'hold') else '')
             if p == 'core' and v >= FIRST.get(name, 3 if d['n'] >= 4 else 2):
                 p = 'more'
@@ -100,10 +108,6 @@ def build_sfx(index):
         index['packs'][p] = encode(p, clips, RATE[p])
     index['loops'] = [k for k, d in REG.items() if d['loop']]
     index['later'] = LATER
-    # Loudness of each clip, for the mix notes and the tests.
-    index.setdefault('loud', {})
-    for name, d in REG.items():
-        index['loud'][name] = round(lmax(render(name, 0)), 1)
 
 
 def kind(c):
@@ -139,6 +143,12 @@ def score(tr, packs, scale):
                 pulses=[q for p in sorted(pul) for q in (int(p), int(round(pul[p] * 100)))], sections=[list(x) for x in tr.sections], ceiling=round(db(tr.meta.get('ceil', -2.3)), 5))
 
 
+def put(name, data):
+    with open(f'{OUT}/{name}', 'w') as h:
+        json.dump(data, h, separators=(',', ':'))
+    os.replace(f'{OUT}/{name}', f'{DEST}/{name}')
+
+
 def build_music(index, which):
     kit_done = False
     for name in which:
@@ -168,8 +178,7 @@ def build_music(index, which):
                 index['packs'][p] = encode(p, clips, (MRATE if name in ('title', 'lantern') else MRATE_LATER)[p[-1]])
         kit_done = True
         f = f'{name}.score.json'
-        with open(f'{DEST}/{f}', 'w') as h:
-            json.dump(score(tr, packs, scale), h, separators=(',', ':'))
+        put(f, score(tr, packs, scale))
         index['scores'][name] = f
 
 
@@ -178,8 +187,9 @@ def main(argv):
     path = f'{DEST}/index.json'
     index = json.load(open(path)) if os.path.exists(path) else dict(v=1, rate=SR, packs={}, levels={}, scores={}, loops=[])
     what = argv or ['sfx', *TRACKS]
-    if 'sfx' in what:
-        build_sfx(index)
+    only = [w for w in what if w in {d['pack'] for d in REG.values()}]
+    if 'sfx' in what or only:
+        build_sfx(index, only)
     tracks = [t for t in TRACKS if t in what]
     if tracks:
         build_music(index, tracks)
@@ -188,8 +198,7 @@ def main(argv):
         for p in ps:
             out += [q for q in index['packs'] if q == p or (p in TRACKS and q.startswith(p + '.')) or (p == 'kit' and q == 'kit.m')]
         index['levels'][lv] = out
-    with open(path, 'w') as h:
-        json.dump(index, h, separators=(',', ':'))
+    put('index.json', index)
     size = lambda ps: sum(index['packs'][p]['bytes'] for p in ps)  # noqa: E731
     tot = sum(os.path.getsize(f'{DEST}/{f}') for f in os.listdir(DEST))
     first = size(set(index['levels'].get('title', [])) | set(index['levels'].get('lantern', []))) + sum(os.path.getsize(f'{DEST}/{f}') for f in ('index.json', 'title.score.json', 'lantern.score.json') if os.path.exists(f'{DEST}/{f}'))

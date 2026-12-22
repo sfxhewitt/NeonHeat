@@ -7,20 +7,20 @@ from kit import *
 
 def bottle_tall():
     m = P('bottle_tall', 'cylinder', .9, 'glass', .35, .25, 1, 'glass', dens=1.6)
-    m.add(lathe([(0, 0), (0, 3.6), (.6, 4), (19, 4), (22, 3.2), (24, 1.6), (29.6, 1.4), (29.8, 1.8), (32.6, 1.7), (33, 1.3), (33, 0)], 10, axis='y', rep=2, mir=False, smooth=50, mats=['gl_violet'] * 7 + ['gold'] * 3, tag='glass'))
+    m.add(lathe([(0, 0), (0, 3.6), (.6, 4), (19, 4), (22, 3.2), (24, 1.6), (29.6, 1.4), (29.8, 1.8), (32.6, 1.7), (33, 1.3), (33, 0)], 12, axis='y', rep=2, mir=False, smooth=50, mats=['gl_violet'] * 7 + ['gold'] * 3, tag='glass'))
     m.stamp('poly', on='glass', dir=cyl_frame(4, 90), pts=[(0, 17), (3.3, 11.5), (0, 6), (-3.3, 11.5)], col='#e8d3a0', metal=1, rough=.3); m.stamp('poly', on='glass', dir=cyl_frame(4, 90), pts=[(0, 14.6), (1.9, 11.5), (0, 8.4), (-1.9, 11.5)], col='#170a24', rough=.3, metal=0)
     m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(1.6, 2.1, '#e8d3a0', .3)); m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(19.4, 19.9, '#e8d3a0', .3)); return m
 
 
 def glass_tumbler():
     m = P('glass_tumbler', 'cylinder', .28, 'glass', .35, .3, 1, 'glass', dens=1.8)
-    m.add(lathe([(0, 0), (0, 3.6), (.4, 3.8), (9.2, 4.2), (9.5, 4.1), (9.3, 3.8), (5.6, 3.5), (5.6, 0)], 10, axis='y', rep=2, smooth=50, mats=['gl_clear'] * 6 + ['drink'], tag='glass'))
+    m.add(thin(lathe([(0, 0), (0, 3.6), (.4, 3.8), (9.2, 4.2), (9.5, 4.1), (9.3, 3.8), (5.6, 3.5), (5.6, 0)], 12, axis='y', rep=2, smooth=50, mats=['gl_clear'] * 6 + ['drink'], tag='glass')))
     m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(1.0, 5.4, '#c8641c', .1)); m.stamp('rect', on='glass', dir='T', at=(1, .6), w=2.4, h=2.4, r=.3, rot=20, col='#f4e2c8', d=-3, tol=.8, y=(5, 6)); m.stamp('knurl', on='glass', dir='Y', tol=.2, pts=[(1.2, -200), (4.6, -200), (4.6, 200), (1.2, 200)], pitch=36, rot=90, style='ribs', d=1.4, shade=.6, fade=.3); return m
 
 
 def stool():
     m = P('stool', 'cylinder', 7, 'metal', .5, .25, 0, 'none')
-    m.add(lathe([(69, 0), (69, 15), (70, 18.4), (72.5, 19), (75, 17.8), (76, 15), (76.2, 0)], 14, axis='y', rep=2, smooth=62, mats=['chrome', 'chrome', 'velvet', 'velvet', 'velvet', 'velvet'], tag='seat'))
+    m.add(lathe([(69, 0), (69, 15), (70, 18.4), (72.5, 19), (75, 17.8), (76, 15), (76.2, 0)], 16, axis='y', rep=2, smooth=62, mats=['chrome', 'chrome', 'velvet', 'velvet', 'velvet', 'velvet'], tag='seat'))
     m.add(lathe([(0, 0), (0, 18.4), (1.2, 18.4), (2.6, 15), (4, 4), (6, 3)], 14, axis='y', rep=2, smooth=50, mat='chrome', tag='base'))
     m.add(lathe([(5, 2.6), (44, 2.6), (44, 2), (69.5, 2)], 8, axis='y', rep=2, mat='chrome', tag='post')); ring = [(13 * math.cos(a), 28, 13 * math.sin(a)) for a in np.arange(10) * 2 * math.pi / 10]
     m.add(sweep(ring, (1.1, 5), closed=True, mat='gold', tag='ring', smooth=70)); m.add(tube((-13, 28, 0), (13, 28, 0), .8, 5, mat='gold', tag='spoke')); m.stamp('fn', on='seat', dir='T', fn=buttons(((0, 0), (9, 0), (-9, 0), (0, 9), (0, -9)), 9)); return m
@@ -48,7 +48,7 @@ def chair_lounge():
 
 def table_round():
     m = P('table_round', 'cylinder', 19, 'wood', .5, .15, 90, 'planks')
-    m.add(lathe([(70.5, 0), (70.5, 34), (71.6, 37), (73.4, 38), (74.6, 37.4), (75, 36.2), (75, 0)], 20, axis='y', rep=2, smooth=50, mats=['black_l', 'gold', 'gold', 'gold', 'gold', 'top_b'], tag='top'))
+    m.add(lathe([(70.5, 0), (70.5, 34), (71.6, 37), (73.4, 38), (74.6, 37.4), (75, 36.2), (75, 0)], 24, axis='y', rep=2, smooth=50, mats=['black_l', 'gold', 'gold', 'gold', 'gold', 'top_b'], tag='top'))
     m.add(lathe([(0, 0), (0, 23), (1.2, 23), (2.6, 19), (4.4, 5), (8, 3.4), (66, 3.4), (70.5, 10)], 14, axis='y', rep=2, smooth=50, mats=['black_l'] * 5 + ['gold'] * 2, tag='foot')); m.stamp('circle', on='top', dir='T', at=(0, 0), r=31, ring=.7, col='#c99a45', metal=1, rough=.3, d=1)
     for a in range(0, 360, 45):
         c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); m.stamp('poly', on='top', dir='T', pts=[(c * 29, s_ * 29), (c * 20 - s_ * 4, s_ * 20 + c * 4), (c * 13, s_ * 13), (c * 20 + s_ * 4, s_ * 20 - c * 4)], ring=.5, col='#c99a45', metal=1, rough=.3, d=1, quiet=True)
@@ -84,11 +84,11 @@ def drinks_trolley():
     post = lathe([(6, 1.1), (84, 1.1), (85.4, 1.7), (87, 1.4), (87.6, 0)], 6, axis='y', rep=2, smooth=50, mat='gold', tag='post'); m.add(post, T(36, 0, 19)); m.inst(post, T(-36, 0, 19), T(36, 0, -19), T(-36, 0, -19))
     wheel = lathe([(-1, 0), (-1, 4.6), (-.6, 5.2), (.6, 5.2), (1, 4.6), (1, 0)], 8, axis='x', rep=2, mats=['gold', 'rubber', 'rubber', 'rubber', 'gold'], tag='wheel'); m.add(wheel, T(36, 5.2, 19)); m.inst(wheel, T(-36, 5.2, 19), T(36, 5.2, -19), T(-36, 5.2, -19))
     sh = plate([(-19, -36), (19, -36), (19, 36), (-19, 36)], (25, 27.2), .5, axis='y', mat='top_b', rim='gold', tag='shelf', share=True); m.add(sh); m.inst(sh, T(0, 45, 0)); rail = sweep([(36, 32, 19), (36, 32, -19), (-36, 32, -19), (-36, 32, 19)], (.7, 4), closed=True, mat='gold', tag='rail', smooth=80); m.add(rail); m.inst(rail, T(0, 45, 0))
-    m.add(sweep([(36, 84, -15), (42, 86, -14), (42, 86, 14), (36, 84, 15)], (.9, 6), mat='gold', tag='push', smooth=60))
+    m.add(sweep([(36, 84, -15), (42, 86, -14), (42, 86, 14), (36, 84, 15)], (.9, 5), mat='gold', tag='push', smooth=60))
     # what it carries: three bottles, an ice bucket, glasses
     bt = lathe([(0, 0), (0, 3.8), (15, 3.8), (18, 3), (20, 1.5), (27, 1.4), (27.4, 0)], 8, axis='y', rep=2, smooth=50, mats=['gl_green'] * 4 + ['gold'] * 2, tag='btl'); m.add(bt, T(-26, 72.2, -8)); m.inst(bt, T(-16, 72.2, -11), T(-24, 27.2, 4))
     b2 = lathe([(0, 0), (0, 4.4), (11, 4.4), (13, 1.8), (19, 1.8), (19.4, 0)], 8, axis='y', rep=2, smooth=50, mats=['gl_amber2'] * 3 + ['gold'] * 2, tag='btl2'); m.add(b2, T(-20, 72.2, 6)); m.inst(b2, T(-6, 72.2, -10), T(8, 27.2, -6), T(20, 27.2, 3))
-    m.add(lathe([(0, 0), (0, 6.6), (1, 7), (15, 8.6), (16, 9.2), (16, 8.2), (12, 7.8), (12, 0)], 12, axis='y', at=(14, 72.2, 0), rep=2, smooth=50, mats=['chrome'] * 6 + ['ice'], tag='bucket')); return m
+    m.add(lathe([(0, 0), (0, 6.6), (1, 7), (15, 8.6), (16, 9.2), (16, 8.2), (12, 7.8), (12, 0)], 10, axis='y', at=(14, 72.2, 0), rep=2, smooth=50, mats=['chrome'] * 6 + ['ice'], tag='bucket')); return m
 
 
 def stanchion():

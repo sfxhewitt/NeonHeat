@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { LevelData, LoadedLevel, PropDef, Vec3Tuple } from '../core/contracts';
+import type { SkinTextures } from '../render/materials';
 
 export const assetBase = (): string => `${import.meta.env.BASE_URL}assets/`;
 
@@ -28,19 +29,42 @@ export function loadJson<T>(url: string): Promise<T> {
 }
 export const loadBytes = (url: string): Promise<ArrayBuffer> => get(url).then((r) => r.arrayBuffer());
 
-/** Decoded off the main thread, bytes untouched (no colour conversion, no premultiply). */
-export async function loadBitmap(url: string, size?: number): Promise<ImageBitmap> {
-  const blob = await get(url).then((r) => r.blob());
-  const o: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  if (size) Object.assign(o, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' });
+/** At most a few pictures are in flight at once: a 2048 one takes 16 MB decoded, and thirty together would hurt a phone. */
+let flying = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(job: () => Promise<T>): Promise<T> {
+  if (flying >= 4) await new Promise<void>((r) => waiting.push(r));
+  flying++;
   try {
-    return await createImageBitmap(blob, o);
-  } catch {
-    return await createImageBitmap(blob);
+    return await job();
+  } finally {
+    flying--;
+    waiting.shift()?.();
   }
 }
 
+/** Decoded off the main thread, bytes untouched (no colour conversion, no premultiply). A picture that will not decode at
+ *  once (memory pressure, a browser hiccup) is fetched and tried again before we give up on it. */
+export const loadBitmap = (url: string, size?: number): Promise<ImageBitmap> => slot(() => decode(url, size));
+async function decode(url: string, size?: number): Promise<ImageBitmap> {
+  const o: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  if (size) Object.assign(o, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' });
+  let last: unknown;
+  for (let n = 0; n < 3; n++) {
+    const blob = await get(n ? `${url}?retry=${n}` : url).then((r) => r.blob());
+    try {
+      return await createImageBitmap(blob, n < 2 ? o : undefined);
+    } catch (e) {
+      last = e;
+      await new Promise((r) => setTimeout(r, 150 * (n + 1)));
+    }
+  }
+  throw new Error(`Cannot decode ${url}: ${String(last)}`);
+}
+
 export interface TextureOptions {
+  /** Scale to this many pixels square while decoding. */
+  size?: number;
   srgb?: boolean;
   mips?: boolean;
   repeat?: boolean;
@@ -49,6 +73,9 @@ export interface TextureOptions {
 export function bitmapTexture(img: ImageBitmap, o: TextureOptions, url: string): Texture {
   const t = new Texture(img);
   t.name = url;
+  // Remembered because the picture itself is let go below.
+  t.userData.width = img.width;
+  t.userData.height = img.height;
   t.flipY = false;
   t.colorSpace = o.srgb ? SRGBColorSpace : NoColorSpace;
   t.generateMipmaps = o.mips ?? true;
@@ -64,14 +91,14 @@ export function bitmapTexture(img: ImageBitmap, o: TextureOptions, url: string):
   };
   t.onUpdate = letGo;
   t.userData.reload = async (): Promise<void> => {
-    t.image = await loadBitmap(url);
+    t.image = await loadBitmap(url, o.size);
     t.onUpdate = letGo;
     t.needsUpdate = true;
   };
   return t;
 }
 export async function loadTexture(url: string, o: TextureOptions = {}): Promise<Texture> {
-  return bitmapTexture(await loadBitmap(url), o, url);
+  return bitmapTexture(await loadBitmap(url, o.size), o, url);
 }
 /** First of several candidate files that exists (AVIF first, then what older phones read). */
 export async function loadTextureAny(urls: readonly string[], o: TextureOptions = {}): Promise<Texture> {
@@ -202,14 +229,11 @@ export async function loadCharacter(id: string, base = assetBase()): Promise<Cha
 
 /* ------------------------------------------------------------------ props and guns */
 /** The painted atlas shared by all guns, or by all props. */
-export interface Atlas {
-  base: Texture;
-  nr: Texture;
-  mask: Texture;
-}
+export type Atlas = SkinTextures;
 async function loadAtlas(stem: string): Promise<Atlas | null> {
-  const one = (kind: string, srgb: boolean): Promise<Texture> => loadTextureAny([`${stem}_${kind}.avif`, `${stem}_${kind}.png`], { srgb, aniso: 4 });
-  const all = await maybe(Promise.all([one('albedo', true), one('nrm', false), one('mask', false)]));
+  const one = (kind: string, srgb: boolean, size?: number): Promise<Texture> => loadTextureAny([`${stem}_${kind}.avif`, `${stem}_${kind}.png`], { srgb, aniso: 4, size });
+  // The mask (metal, glow, shade) at half size: it carries little detail and would cost as much memory as the paint.
+  const all = await maybe(Promise.all([one('albedo', true), one('nrm', false), one('mask', false, 1024)]));
   return all ? { base: all[0], nr: all[1], mask: all[2] } : null;
 }
 export interface PropPack {

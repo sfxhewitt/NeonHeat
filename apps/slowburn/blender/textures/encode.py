@@ -16,18 +16,13 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from materials import META, OUT, write_json  # noqa: E402
+from texlib import avif, put  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QJ = f"{HERE}/quality.json"
 GRID = {"a": (22, 32, 42, 52, 64), "n": (26, 36, 46, 56, 68)}
 FLOOR = {"a": np.array([1.6, 1.4, 1.8]), "n": np.array([1.1, 1.1, 2.0])}
 K = {"a": 0.32, "n": 0.50}
-
-
-def enc(im, q, speed):
-    b = io.BytesIO()
-    im.save(b, "AVIF", quality=int(q), subsampling="4:4:4", speed=speed, range="full", max_threads=2)
-    return b.getvalue()
 
 
 def main():
@@ -40,10 +35,8 @@ def main():
         total = 0
         for n in only:
             for c in "an":
-                d = enc(Image.open(f"{raw}/{n}_{c}.png").convert("RGB"), chosen.get(f"{n}_{c}", 50), 6)
-                with open(f"{OUT}/{n}_{c}.avif", "wb") as f:
-                    f.write(d)
-                total += len(d)
+                d = avif(Image.open(f"{raw}/{n}_{c}.png").convert("RGB"), chosen.get(f"{n}_{c}", 50), 6)
+                total += put(f"{OUT}/{n}_{c}.avif", d)
         write_json()
         print(f"{total / 1e6:.2f} MB")
         return
@@ -56,7 +49,7 @@ def main():
             tol = FLOOR[c] + K[c] * (a - low).std(axis=(0, 1))
             row = []
             for q in GRID[c]:
-                d = enc(im, q, 7)
+                d = avif(im, q, 7)
                 b = np.asarray(Image.open(io.BytesIO(d)).convert("RGB")).astype(np.float32)
                 e = np.sqrt(((a - b) ** 2).mean(axis=(0, 1))) / tol
                 row.append((q, len(d), float(np.sqrt((e ** 2).mean()))))
@@ -79,10 +72,8 @@ def main():
     for k, r in tab.items():
         q = int(round(pick(r, hi)[0]))
         chosen[k] = q
-        d = enc(Image.open(f"{raw}/{k}.png").convert("RGB"), q, 3)
-        with open(f"{OUT}/{k}.avif", "wb") as f:
-            f.write(d)
-        total += len(d)
+        d = avif(Image.open(f"{raw}/{k}.png").convert("RGB"), q, 3)
+        total += put(f"{OUT}/{k}.avif", d)
         print(f"{k:18s} q{q} {len(d) / 1024:.0f} KB", flush=True)
     with open(QJ, "w") as f:
         f.write(json.dumps(chosen, indent=1) + "\n")

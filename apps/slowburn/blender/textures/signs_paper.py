@@ -449,8 +449,8 @@ def sticker_saints(w, h):
 def sticker_hounds(w, h):
     def d(c):
         mark_hounds(c, 48, 38, 40, "#06262b", 0.01, CYA)
-        c.text("NICE CAR", 48, 76.5, 10.5, "barlow9", "#06262b", "c")
-    return sticker(w, h, lambda c: c.poly([(48, 5), (91, 48), (48, 91), (5, 48)]), d, 405, CYA)
+        c.text("NICE CAR", 48, 74.5, 10.2, "barlow9", "#06262b", "c")
+    return sticker(w, h, lambda c: c.poly([(48, 5), (91, 48), (48, 91), (5, 48)]), d, 405, CYA, wear=0.015)
 
 
 @piece("sticker_rust", "sticker", 104, 96, 0.13, alpha=True)
@@ -588,10 +588,9 @@ def label_gas(w, h):
     c.poly([(48, 3), (93, 48), (48, 93), (3, 48)]).fill("#e4261f", keep=True).stroke("#f4f1ea", 2.4)
     c.poly([(48, 9), (87, 48), (48, 87), (9, 48)]).stroke("#f4f1ea", 1.4)
     c.path("M 48 20 C 52 30 62 34 60 46 C 59 53 54 56 48 56 C 42 56 37 53 36 46 C 35 40 40 38 41 32 C 44 35 45 36 45 40 C 49 34 49 28 48 20 Z").fill("#f4f1ea")
-    c.rect(34, 58.5, 28, 2.6).fill("#f4f1ea")
-    c.text("NO SPARKS", 48, 71, 10.2, "barlow9", "#f4f1ea", "c")
-    c.text("NO WIT", 48, 80, 8.2, "barlow9", "#f4f1ea", "c")
-    return label(c, 443, 0.05)
+    c.text("NO SPARKS", 48, 66, 11.6, "barlow9", "#f4f1ea", "c")
+    c.text("NO WIT", 48, 77, 10.0, "barlow9", "#f4f1ea", "c")
+    return label(c, 443, 0.012, 0.3)
 
 
 # ------------------------------------------------------------------ stencils

@@ -33,7 +33,7 @@ def gantry(L):
         P.ring(L, (0, .1, 0), .96, .06, .16, 32, mat='metal_painted', tint='#3a2230')
         L.neon_tube([(math.cos(a) * .82, -.03, math.sin(a) * .82) for a in [i * math.tau / 28 for i in range(28)]], '#ffb02e', closed=True, bend=0, light=.7, r=.018, back=False, glow=False)
         L.neon_text('灯', (0, .05, -.5), 1.02, '#ffb02e', font='kanji', light=.55, intensity=11, standoff=.07)
-    P.halo(L, (-4.2, SIGN_Y - .1, 5.9), (4.2, SIGN_Y - .1, 5.9), 'magenta', 26, 0, 'gantry')
+    P.halo(L, (-4.2, SIGN_Y - .1, 5.9), (4.2, SIGN_Y - .1, 5.9), 'magenta', 9, 0, 'gantry')
 
 
 def grille(L):

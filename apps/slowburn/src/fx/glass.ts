@@ -11,7 +11,7 @@
  */
 import {
   AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, InterleavedBuffer,
-  InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector2, Vector3, ZeroFactor,
+  InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector3, ZeroFactor, type Vector2,
 } from 'three';
 import type { GlassPane, LevelData } from '../core/contracts';
 import { clamp, clamp01, type Rng } from '../core/math';
@@ -221,9 +221,12 @@ void main() {
   float turned = pow(sat(dot(N, normalize(V + kd))), 60.0);
   c += lamps(vP, R, 0.10) * (f * 2.0 + 0.10) + ke * turned * 0.9 + keyGlint(vP, R, 0.09) * 0.25;
   vec3 split = 0.62 + 0.38 * cos(6.2832 * (dot(N, V) * 1.6 + vSeed.x + vec3(0.0, 0.33, 0.67)));
-  vec3 rim = (all * 1.25 + max(l.c + l.x * R.x + l.y * R.y + l.z * R.z, vec3(0.0)) * 1.1 + ke * 0.16) * mix(vec3(0.70, 1.0, 0.94), vTint, 0.35) * split * 1.5 + lamps(vP, R, 0.25) * 0.55;
+  /* a sawn edge is bright only towards the lamps: most of it stays dark, which is what makes the rest glitter */
+  vec3 T = refract(-V, N, 0.66);
+  float facing = pow(sat(dot(N, normalize(V + kd)) * 1.05), 10.0);
+  vec3 rim = (all * 0.20 + (shine(l, T) + shine(l, R)) * 0.75 + ke * facing * 0.30) * mix(vec3(0.66, 1.0, 0.92), vTint, 0.35) * split * 1.25 + lamps(vP, R, 0.20) * 0.75 + lamps(vP, T, 0.28) * 0.45;
   c = mix(c + all * 0.02 * vTint, rim, e);
-  float a = mix(f * 0.8 + 0.05 + (1.0 - lum(vTint)) * 0.25, 0.72, e);
+  float a = mix(f * 0.8 + 0.05 + (1.0 - lum(vTint)) * 0.25, 0.46, e);
   oColor = vec4(toScene(c * fogAt(dist)), a);
 }
 `;
@@ -236,7 +239,7 @@ void main() {
   vec3 m = (viewMatrix * vec4(n, 0.0)).xyz;
   if (m.z < 0.0) m = -m;
   float d = max(-v.z, 0.3), on = sat((live + 0.12) * 9.0);
-  vO = m.xy * mix(1.0, 1.9, edge) * (on * ${G.bend.toFixed(3)} * smoothstep(0.2, 0.7, d) / d);
+  vO = m.xy * mix(1.0, 1.35, edge) * (on * ${G.bend.toFixed(3)} * smoothstep(0.2, 0.7, d) / d);
   gl_Position = projectionMatrix * v;
   vClip = gl_Position.xyw;
 }

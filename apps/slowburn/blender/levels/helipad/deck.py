@@ -2,7 +2,7 @@
 throw people into. Open edges east, south and north; a cooling tower in the middle keeps the pad a secret until the ramp."""
 import math
 
-from .base import COAL, G, INK, L, PALE, SLATE, STEEL, WHITE, YELLOW, bar, face_plate, girder, hazard, lattice, lettering, louvre, np, paint, plate, rail
+from .base import COAL, G, INK, L, PALE, SLATE, STEEL, YELLOW, bar, face_plate, girder, hazard, lattice, lettering, louvre, np, paint, rail
 
 X, Y = 11.0, -14.0
 PLAT = 3.0  # height of the mast platform
@@ -11,7 +11,7 @@ PLAT = 3.0  # height of the mast platform
 def puddles(x, y, z):
     """Water stands along the walkway, in front of the ramp and in one long hollow to the east."""
     a = math.exp(-((x + 1.0) ** 2 / 14 + (y + 10.5) ** 2 / 5)) + math.exp(-((x - 4.5) ** 2 / 9 + (y + 6.8) ** 2 / 4)) + math.exp(-((x) ** 2 / 10 + (y + 2.2) ** 2 / 2)) + math.exp(-((x + 7) ** 2 / 5 + (y + 12.4) ** 2 / 2.5))
-    return min(1.0, 0.62 + 0.5 * a)
+    return min(1.0, 0.74 + 0.4 * a)
 
 
 def upstand(a, b, h=0.5, top=1.05):
@@ -30,15 +30,15 @@ def upstand(a, b, h=0.5, top=1.05):
 
 def shell():
     with L.chunk('deck'), L.style(wet=0.8):
-        L.floor((-X, Y), (X, 0), mat='concrete', tint=paint('#555c69', 'concrete'), wet=puddles, divide=1.9, t=0.4)
+        L.floor((-X, Y), (X, 0), mat='asphalt', tint=(0.92, 0.97, 1.0), wet=puddles, divide=1.9, t=0.4)
         for i in range(1, 9):  # laps in the roofing felt
             L.box((-X + i * 22 / 9, Y / 2, 0), (0.09, 14, 0.005), mat='rubber', collide=None, bevel=0, wet=1, lm=0.4, shadow=False)
         upstand((X - 0.13, -11.2), (X - 0.13, 0))
         upstand((-X + 0.13, Y), (-X + 0.13, 0))
         upstand((-4.35, Y + 0.13), (5.1, Y + 0.13))
         upstand((-X, Y + 0.13), (-9.65, Y + 0.13))
-        rail([(-7.75, -0.12, 0), (-3.4, -0.12, 0)], 1.05, toe=True)
-        rail([(3.4, -0.12, 0), (6.35, -0.12, 0)], 1.05, toe=True)
+        rail([(-10.74, -0.12, 0), (-3.4, -0.12, 0)], 1.05, toe=True)
+        rail([(3.4, -0.12, 0), (10.74, -0.12, 0)], 1.05, toe=True)
         # raised walkway: chequer plate on battens, from the door to the ramp
         for lo, hi, n, ax in (((-7.7, -14.0), (-6.3, -11.0), 2, 1), ((-7.7, -11.0), (0.7, -9.6), 6, 0), ((-0.7, -9.6), (0.7, -1.55), 5, 1)):
             for i in range(n):
@@ -78,7 +78,7 @@ def drum(loc, r, h, tint, blades=6):
 def cooling_tower():
     """The big one. It is in the way on purpose."""
     with L.at((-5.6, -6.9, 0)), L.style(mat='metal_painted', wet=0.5):
-        w, d, h = 4.8, 2.6, 3.0
+        w, d, h = 5.2, 2.6, 3.45
         L.box((0, 0, 0), (w + 0.12, d + 0.12, 0.16), mat='concrete', tint=paint('#6d7480', 'concrete'), collide=None, bevel=0.02)
         L.box((0, 0, 0.16), (w - 0.16, d - 0.16, h - 0.2), tint=INK, collide=None, lm=0.3)
         L.collider((0, 0, 0), (w, d, h + 0.1), surface='metal')
@@ -99,14 +99,27 @@ def cooling_tower():
                 L.box((0, -w / 2 + 0.03, 0.2), (d - 0.2, 0.06, 0.66), tint=COAL, collide=None)
         for x in (-w / 4, w / 4):
             drum((x, 0, h + 0.04), 0.98, 0.62, STEEL)
+        # exhaust riser on its east end: taller than anything else on this deck
+        with L.at((w / 2 + 0.62, 0.05, 0)):
+            L.box((0, 0, 0), (1.12, 1.5, 0.16), mat='concrete', tint=paint('#6d7480', 'concrete'), collide=None, bevel=0.02)
+            L.box((0, 0, 0.16), (0.98, 1.36, 5.0), mat='corrugated', tint=paint('#6d7684', 'corrugated'), collide=None, bevel=0.015, grime=0.3)
+            L.collider((0, 0, 0), (1.0, 1.4, 5.2), surface='metal')
+            for z in (0.5, 1.75, 3.0, 4.25, 5.06):
+                L.box((0, 0, z), (1.06, 1.44, 0.07), tint=STEEL, collide=None, bevel=0.01)
+            L.box((0, 0, 5.2), (1.3, 1.7, 0.10), tint=COAL, collide=None, bevel=0.02)
+            for x in (-0.42, 0.42):
+                for y in (-0.6, 0.6):
+                    L.box((x, y, 5.12), (0.06, 0.06, 0.4), tint=STEEL, collide=None, bevel=0.006)
+            L.box((0, 0, 5.5), (1.5, 1.9, 0.06), tint=STEEL, collide=None, bevel=0.015, wet=0.9)
+            lettering('STEAM', (0, -0.72, 2.1), 0.3, rot=None)
+            lettering('IT IS NOT MIST', (0, -0.72, 1.92), 0.1)
+            L.lamp('beacon', (0, 0, 5.56), 'red', light=6.0, group=1)
         # the face you meet first
-        lettering('COOLING 1', (1.18, -d / 2 - 0.036, 1.86), 0.42)
-        lettering('IF IT STOPS, RUN', (1.18, -d / 2 - 0.036, 1.62), 0.13)
+        lettering('COOLING 1', (1.28, -d / 2 - 0.036, 1.86), 0.42)
+        lettering('IF IT STOPS, RUN', (1.28, -d / 2 - 0.036, 1.62), 0.13)
         hazard((0, -d / 2 - 0.062, 0.02), w + 0.1, 0.12, pitch=0.26)
         L.lamp('bulkhead', (0, -d / 2 - 0.02, 2.55), 'amber', light=2.6)
         L.fuse_box((2.05, -d / 2 - 0.03, 1.0), 0.42, 0.6, tint=PALE, cables=2)
-        with L.at((w / 2, 0, 0), '+x'):
-            L.pipe([(-0.7, -0.24, 0.3), (-0.7, -0.24, 2.2), (0.6, -0.24, 2.2), (0.6, -0.24, 0.3)], 0.07, tint=paint('#7c2a22'))
         with L.at((-w / 2, 0, 0), '-x'):
             L.pipe([(-0.7, -0.2, 0.1), (-0.7, -0.2, 2.75)], 0.09, tint=PALE)
             L.conduit([(0.5, -0.02, 0.2), (0.5, -0.02, 2.4), (0.0, -0.02, 2.4)])
@@ -221,9 +234,9 @@ def pipe_bridge():
     """Overhead: two mains and a cable tray cross the deck from the cooler to the tanks."""
     with L.style(mat='metal_painted', wet=0.4, lm=0.45):
         z = 3.55
-        L.pipe([(-3.2, -7.4, 2.5), (-2.4, -7.4, 2.5), (-2.4, -7.4, z), (8.0, -7.4, z), (8.0, -7.4, 2.2), (8.3, -7.0, 2.2)], 0.15, tint=paint('#8c2620'), clips=2.4)
-        L.pipe([(-3.2, -6.7, 2.5), (-2.0, -6.7, 2.5), (-2.0, -6.7, z), (8.4, -6.7, z), (8.4, -6.7, 2.9)], 0.12, tint=PALE, clips=2.4)
-        for x in (-1.6, 3.0, 7.4):
+        L.pipe([(-1.9, -7.3, z), (8.0, -7.3, z), (8.0, -7.3, 2.2), (8.3, -7.0, 2.2)], 0.15, tint=paint('#8c2620'), clips=2.4)
+        L.pipe([(-1.9, -6.7, z), (8.4, -6.7, z), (8.4, -6.7, 2.9)], 0.12, tint=PALE, clips=2.4)
+        for x in (2.6, 7.4):
             for y in (-7.75, -6.35):
                 L.column((x, y, 0), z - 0.22, 0.15, 'steel', mat='metal_painted', tint=STEEL, trim_mat='metal_painted', trim_tint=COAL)
             girder((x, -8.0, z - 0.2), (x, -6.1, z - 0.2), 0.12, 0.16, STEEL)
@@ -239,7 +252,7 @@ def pipe_bridge():
 def riser_room():
     """South-east: a louvred box with a dark doorway. They keep the night shift in here."""
     x0, x1, y0, y1, h = 5.2, 11.0, -14.0, -11.3, 2.85
-    with L.style(wet=0.45, grime=0.4):
+    with L.style(wet=0.45, grime=0.4, lm=0.6):
         o = dict(mat='corrugated', tint=paint('#525b69', 'corrugated'), bevel=0.008)
         L.wall((x0, y1), (x1, y1), h, 0.14, align='right', openings=[(2.0, 1.7, 2.25)], **o)
         L.wall((x0, y0), (x0, y1), h, 0.14, align='right', **o)
@@ -280,7 +293,7 @@ def dish(loc, r, turn, tilt=30, tint=None):
 def booth():
     """North-east: pad control. Heated, glazed, about to be neither."""
     x0, x1, y0, y1, sill, head, h = 6.4, 10.62, -3.75, -0.55, 0.92, 2.35, 2.72
-    with L.style(mat='metal_painted', wet=0.4):
+    with L.style(mat='metal_painted', wet=0.4, lm=0.7):
         t = paint('#535d6c')
         # low walls, posts and head beam; glass between
         L.span((x0, y0, 0), (x1, y0 + 0.14, sill), 0.012, tint=t, grime=0.4)
@@ -349,9 +362,11 @@ def mast():
             bar((*a, 0.3), (*b, PLAT - 0.35), 0.02, tint=STEEL)
             bar((*a, PLAT - 0.35), (*b, 0.3), 0.02, tint=STEEL)
         L.stairs((x0 + 0.7, y0 - 17 * 0.277, 0), 1.3, 17, PLAT / 17, 0.277, style='metal', tint=STEEL, nosing=None)
-        rail([(x0 + 1.36, y0 - 17 * 0.277 + 0.1, PLAT / 17), (x0 + 1.36, y0 - 0.1, PLAT)], 1.0, solid=0.08)
+        for x in (x0 + 0.02, x0 + 1.36):  # both sides: the parapet on the left stops at waist height, the stairs do not
+            rail([(x, y0 - 17 * 0.277 + 0.1, PLAT / 17), (x, y0 - 0.1, PLAT)], 1.05, solid=0.1)
         rail([(x0 + 1.4, y0 + 0.05, PLAT), (x1 - 0.05, y0 + 0.05, PLAT), (x1 - 0.05, y1 - 0.05, PLAT), (x0 + 0.05, y1 - 0.05, PLAT), (x0 + 0.05, y0 + 0.05, PLAT)], 1.05, toe=True)
-        L.cover((x1 - 0.75, y0 + 0.8, PLAT), (0, -9), 'low')
+        L.cover((x1 - 0.75, y0 + 0.75, PLAT), (0, -9), 'low')
+        L.cover((x1 - 0.7, y0 + 1.7, PLAT), (4, -4), 'low')
         # the mast itself
         foot, top = np.array([x0 + 0.62, y1 - 0.62, PLAT]), np.array([x0 + 0.62, y1 - 0.62, 12.6])
         lattice(foot, top, 0.7, 0.34, 0.035, 11, STEEL)
@@ -373,6 +388,11 @@ def mast():
                 bar((0, -0.2, 1.1), (0, -0.46, 1.1), 0.018, tint=STEEL)
         for q in ((-3.3, -0.4, 0.6), (-10.85, -13.6, 0.6), (-8.2, -0.3, 1.0)):
             L.cable(top - (0, 0, 0.6), q, 0.35, 0.008, n=8, mat='metal_brushed')
+        for x, w in ((-10.05, 0.85), (-9.2, 0.8)):
+            L.box((x, y1 - 0.38, PLAT), (w, 0.55, 1.75), tint=paint('#4c5665'), vary=0.08, bevel=0.02, grime=0.2)
+            with L.at((x, y1 - 0.655, PLAT)):
+                L.vent((0, 0, 1.4), w * 0.7, 0.3, tint=COAL)
+                L.glow_panel((-0.12, -0.006, 1.05), 0.2, 0.05, col='cyan' if x < -9.5 else 'red', intensity=4, light=0.05)
         # cabinets underneath: what the guards wait behind
         for i, y in enumerate((-3.1, -2.45, -1.8)):
             L.box((x1 - 0.36, y, 0), (0.55, 0.6, 1.95), tint=paint('#4c5665'), vary=0.08, bevel=0.015, grime=0.3)

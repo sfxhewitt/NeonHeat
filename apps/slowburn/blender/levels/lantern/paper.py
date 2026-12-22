@@ -45,8 +45,8 @@ def alley(L):
         w = Wall(L, (4.5, -7.5, 0), '-x')
         w.feet(-7.4, -1.6)
         w.feet(4.0, 7.4)
-        w.run([('poster_wall', -2.5, 1.62, 1.15), ('poster_batteries', -3.95, 1.65, 1.0), ('poster_mercy', -6.2, 1.6, 1.0), ('graf_slogan', 5.3, 2.35, .95), ('grime_drips', 1.2, 4.4, 1.3), ('grime_run', -5.0, 3.7, 1.3), ('grime_run', 1.35, 3.4, 1.0), ('grime_stain', 4.6, 3.8, 1.4), ('grime_seam', -1.2, 4.6, 1.3), ('stencil_keepclear', 2.7, 3.55, .42),
-               ('sticker_sheet', 4.7, 1.3, .9), ('label_gas', -4.6, 1.5, 1.1), ('sticker_smile', -.4, 1.5, 1.3, .15), ('sticker_static', -.55, 1.72, 1.4, .15)])
+        w.run([('poster_wall', -2.5, 1.62, 1.15), ('poster_batteries', -3.95, 1.65, 1.0), ('poster_mercy', -6.2, 1.6, 1.0), ('graf_slogan', 5.45, 1.75, 1.05), ('grime_drips', 1.2, 4.4, 1.3), ('grime_run', -5.0, 3.7, 1.3), ('grime_run', 1.35, 3.4, 1.0), ('grime_stain', 4.6, 3.8, 1.4), ('grime_seam', -1.2, 4.6, 1.3), ('stencil_keepclear', 2.7, 3.55, .42),
+               ('sticker_sheet', 4.15, 1.35, .7), ('label_gas', -4.6, 1.5, 1.1), ('sticker_smile', -.4, 1.5, 1.3, .15), ('sticker_static', -.55, 1.72, 1.4, .15)])
         floor(L, 'stencil_keepclear', 3.3, -10.2, k=1.0, a=90, alpha=.8)
         floor(L, 'grime_gum', 2.2, -9.0, k=1.2)
         floor(L, 'grime_gum', 3.0, -1.2, k=1.3)
@@ -165,5 +165,5 @@ def build(L):
     station(L)
     for x, y, a in ((1.35, -3.0, 10), (1.42, -2.2, -14)):
         L.prop('cardbox', (x, y, 0), a)
-    L.prop('trash_bag', (4.1, -5.75, 0), 40)
-    L.prop('trash_bag', (3.75, -5.55, 0), 190)
+    L.prop('trash_bag', (4.1, -5.92, 0), 40)
+    L.prop('trash_bag', (3.48, -5.55, 0), 190)

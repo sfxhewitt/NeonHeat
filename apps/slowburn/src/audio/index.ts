@@ -5,10 +5,10 @@
 import type { Vector3 } from 'three';
 import type { AudioApi, EnemyType, EventBus, EventName, GameEvents, LevelId, PropDef, StyleKind, Surface, TimeState, WeaponId } from '../core/contracts';
 import { clamp, clamp01, lerp, Rng, smooth } from '../core/math';
-import { assemble } from './assemble';
 import { Bank, type Progress } from './bank';
 import { cfg, dB, type Layer, type LevelDef, type SoundDef } from './config';
-import { Graph, to, type Volumes } from './graph';
+import { Graph, type Volumes } from './graph';
+import { growRoom, mix, pause } from './mixer';
 import { Music, pulseAt } from './music';
 import { silentKeeper, ignoreSilentSwitch } from './silent';
 import { RATE, type Clip, type Score } from './types';
@@ -100,6 +100,8 @@ class Sound implements SlowburnAudio {
     const b = base === '' || base.endsWith('/') ? base : `${base}/`;
     this.bank = new Bank(b);
     this.root = b.replace(/audio\/$/, '');
+    // Grown in the worker while the title loads, so the first tap has nothing to compute.
+    if (!opt.context && typeof Worker !== 'undefined') for (const r of ['burn', 'street']) growRoom(r, cfg.rooms[r]!, RATE).catch(() => undefined);
     if (opt.context) this.bind(opt.context);
     if (typeof document !== 'undefined' && !opt.context) {
       document.addEventListener('visibilitychange', () => this.setHidden(document.hidden));
@@ -142,6 +144,10 @@ class Sound implements SlowburnAudio {
           if ((ctx.state as string) === 'interrupted' && !this.hidden) ctx.resume().catch(() => undefined);
         };
         this.bind(ctx);
+        this.bank.awake();
+        this.failedAt.clear();
+        for (const l of [...this.again]) this.load(l).catch(() => undefined);
+        if (this.wantTrack && this.bank.index && !this.building.has(this.wantTrack)) this.build(this.wantTrack).catch(() => undefined);
       }
       const ctx = this.ctx;
       if (ctx.state !== 'running') ctx.resume().catch(() => undefined);
@@ -185,7 +191,18 @@ class Sound implements SlowburnAudio {
   }
 
   // ================================================================ loading
+  /** Loads that failed, perhaps because the phone would not decode yet: asked for again at the first touch. */
+  private readonly again = new Set<LevelId | 'title'>();
   async load(level: LevelId | 'title', onProgress?: Progress): Promise<void> {
+    try {
+      await this.fetch(level, onProgress);
+      this.again.delete(level);
+    } catch (err) {
+      this.again.add(level);
+      throw err;
+    }
+  }
+  private async fetch(level: LevelId | 'title', onProgress?: Progress): Promise<void> {
     const id = cfg.alias[level] ?? level;
     const ix = await this.bank.open();
     const packs = ix.levels[id] ?? [];
@@ -210,8 +227,7 @@ class Sound implements SlowburnAudio {
       return;
     }
     this.enter(id);
-    // A slow phone may still be mixing: give it a moment, then let the player in and bring the band in late.
-    await Promise.race([music, new Promise((r) => setTimeout(r, 9000))]);
+    await music;
     onProgress?.(1);
     for (const t of [...(this.m?.tracks.keys() ?? []), ...this.scores.keys()]) {
       if (t === track || t === 'title') continue;
@@ -220,9 +236,16 @@ class Sound implements SlowburnAudio {
       this.building.delete(t);
       this.ready.delete(t);
     }
-    // More takes and the rarer foes come in behind the game.
-    for (const p of ix.later) if (ix.packs[p]) this.bank.effects(p).catch(() => undefined);
+    // More takes and the rarer foes come in quietly behind the game, one at a time.
+    if (this.trickling) return;
+    this.trickling = true;
+    void (async () => {
+      if (!this.opt.context) await new Promise((r) => setTimeout(r, 2500));
+      for (const p of ix.later) if (ix.packs[p]) await this.bank.effects(p).catch(() => undefined);
+      this.trickling = false;
+    })();
   }
+  private trickling = false;
 
   private async scoreOf(track: string): Promise<Score> {
     let s = this.scores.get(track);
@@ -234,7 +257,9 @@ class Sound implements SlowburnAudio {
   }
 
   private readonly ready = new Map<string, (AudioBuffer | null)[]>();
-  /** Fetch a track's clips and mix its stems. */
+  /** When a track last failed to load: tried again after a while or at the first touch, never every frame. */
+  private readonly failedAt = new Map<string, number>();
+  /** Fetch a track's clips and have its stems mixed (in the worker). */
   private build(track: string, count?: (n: number) => void): Promise<void> {
     let p = this.building.get(track);
     if (p) return p;
@@ -243,16 +268,29 @@ class Sound implements SlowburnAudio {
       const names = [...new Set(score.clips.map((c) => c.pack))];
       const packs = new Map<string, Map<string, Clip[]>>();
       await Promise.all(names.map(async (n) => void packs.set(n, await this.bank.clips(n, count))));
-      const used = [0, 1, 2].map((i) => score.layers.some((l) => l.stem === i));
-      const stems = used.map((u) => (u ? new AudioBuffer({ length: score.length, numberOfChannels: 2, sampleRate: RATE }) : null));
-      const spare = stems.every(Boolean) ? null : new Float32Array(score.length);
-      const out = stems.flatMap((b) => (b ? [b.getChannelData(0), b.getChannelData(1)] : [spare!, spare!]));
-      await assemble(score, (i) => packs.get(score.clips[i]!.pack)?.get(score.clips[i]!.name)?.[0] ?? null, out, breather());
+      const ch = await mix(score, score.clips.map((c) => packs.get(c.pack)?.get(c.name)?.[0] ?? null));
       for (const n of names) if (!n.startsWith('kit')) this.bank.release(n);
+      const stems: (AudioBuffer | null)[] = [];
+      for (let i = 0; i < 3; i++) {
+        if (!ch[i * 2]!.length) {
+          stems.push(null);
+          continue;
+        }
+        const b = new AudioBuffer({ length: score.length, numberOfChannels: 2, sampleRate: RATE });
+        for (const c of [0, 1]) {
+          b.copyToChannel(ch[i * 2 + c]! as Float32Array<ArrayBuffer>, c);
+          ch[i * 2 + c] = new Float32Array(0); // let go of each piece as soon as it is copied
+          await pause();
+        }
+        stems.push(b);
+      }
       this.ready.set(track, stems);
       this.m?.add({ id: track, score, stems });
     })();
-    p.catch(() => this.building.delete(track));
+    p.catch(() => {
+      this.building.delete(track);
+      this.failedAt.set(track, performance.now());
+    });
     this.building.set(track, p);
     return p;
   }
@@ -399,8 +437,14 @@ class Sound implements SlowburnAudio {
     this.wantLevel = clamp01(intensity);
     if (track === 'title' && this.level !== 'title') this.enter('title');
     else if (track && track !== 'title' && this.level === 'title') this.enter(cfg.alias[track] ?? track);
-    if (this.wantTrack && !this.building.has(this.wantTrack) && this.bank.index) this.build(this.wantTrack).catch(() => undefined);
+    if (this.wantTrack && !this.building.has(this.wantTrack) && this.bank.index && performance.now() - (this.failedAt.get(this.wantTrack) ?? -1e9) > 20000) this.build(this.wantTrack).catch(() => undefined);
     this.m?.set(this.wantTrack, this.wantLevel);
+    // The title's stems are 40 MB nobody is listening to during a fight. They are mixed again on the way back.
+    if (track !== 'title' && this.ready.has('title') && this.m && this.m.playing === this.wantTrack) {
+      this.m.drop('title');
+      this.ready.delete('title');
+      this.building.delete('title');
+    }
   }
 
   // ================================================================ every frame
@@ -513,7 +557,7 @@ class Sound implements SlowburnAudio {
   private gasp(t: number): void {
     this.snapping = true;
     this.play('slow.gasp', null, this.softSlow ? -4 : 0, 1, 0, 'gasp');
-    to(this.g!.bus.world.gain, cfg.buses.world * 0.4, t, 0.014);
+    this.g!.hush(t);
     this.v!.endLoop('hold', 0.02);
     this.m!.vacuum();
   }
@@ -521,13 +565,13 @@ class Sound implements SlowburnAudio {
     const g = this.g!, v = this.v!;
     v.cut('gasp', 0.006);
     this.play('slow.crack', null, this.softSlow ? -3 : 0);
-    to(g.bus.world.gain, cfg.buses.world, t, 0.02);
+    g.breathe(t, 0.004);
     v.endLoop('hold', 0.06);
     this.m!.slam();
     this.slowOn = this.snapping = false;
   }
   private surface(t: number): void {
-    to(this.g!.bus.world.gain, cfg.buses.world, t, 0.05);
+    this.g!.breathe(t, 0.05);
     this.v!.endLoop('hold', 0.2);
     this.m!.rise();
     this.slowOn = this.snapping = false;
@@ -739,7 +783,7 @@ class Sound implements SlowburnAudio {
     let take = -1;
     if (w === 'twins') take = this.twinSide++; // left, right, left: the takes alternate too
     const slow = this.burn > 0.35;
-    const got = this.play(name, null, slow ? 1 : 0, 1, 0, '', take);
+    const got = this.play(name, null, slow ? gun.slowMain : 0, 1, 0, '', take);
     if (w === 'twins' && got) got.pan.pan.setValueAtTime(take % 2 ? 0.16 : -0.16, this.g!.ctx.currentTime);
     if (!got) this.play('gun.loudhailer', null, -2, 1.1); // its own voice is still on the way
     if (slow) this.play('gun.slow', null, gun.slow, gun.slowRate / cfg.burn.hero);
@@ -790,28 +834,6 @@ function guess(type: string): Surface {
   if (/cone|plastic|tray|bucket|monitor|screen/i.test(type)) return 'plastic';
   if (/stone|marble|vase|planter|statue|block/i.test(type)) return 'marble';
   return 'wood';
-}
-
-/** Hands the thread back every ten milliseconds or so while a track is being mixed. */
-function breather(): () => Promise<void> {
-  let last = performance.now();
-  const ch = typeof MessageChannel === 'undefined' ? null : new MessageChannel();
-  let wake: (() => void) | null = null;
-  if (ch) ch.port1.onmessage = () => wake?.();
-  return () => {
-    const now = performance.now();
-    if (now - last < 10) return Promise.resolve();
-    return new Promise((r) => {
-      const go = (): void => {
-        last = performance.now();
-        r();
-      };
-      if (ch) {
-        wake = go;
-        ch.port2.postMessage(0);
-      } else setTimeout(go, 0);
-    });
-  };
 }
 
 export function createAudio(baseUrl: string, options: AudioOptions = {}): SlowburnAudio {

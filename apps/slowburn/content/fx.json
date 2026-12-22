@@ -31,7 +31,7 @@
   },
 
   "sparks": {
-    "spark":   { "kind": "spark", "hue": [1.0, 0.42, 0.09], "bright": 16, "width": [0.0030, 0.0055], "streak": 0.020, "drag": 2.4, "gravity": 9.8, "life": [0.22, 0.75], "bounce": true },
+    "spark":   { "kind": "spark", "hue": [1.0, 0.46, 0.11], "bright": 24, "width": [0.0030, 0.0055], "streak": 0.020, "drag": 2.4, "gravity": 9.8, "life": [0.22, 0.75], "bounce": true },
     "sparkBig":{ "like": "spark", "bright": 22, "width": [0.005, 0.010], "streak": 0.030, "drag": 1.3, "life": [0.5, 1.5] },
     "chrome":  { "like": "spark", "hue": [0.55, 0.80, 1.0], "bright": 17, "width": [0.0028, 0.0050], "drag": 3.0, "life": [0.18, 0.55] },
     "tinted":  { "like": "spark", "hue": [1, 1, 1], "bright": 12, "width": [0.0030, 0.0060], "drag": 2.6, "life": [0.3, 0.8] },
@@ -56,7 +56,7 @@
     "coreCold":{ "like": "core", "hue": [0.30, 0.68, 1.0], "bright": 30 },
     "burst":   { "shape": "star", "hue": [1.0, 0.55, 0.18], "bright": 16, "size": [1.2, 3.2], "life": 0.11, "soft": 0.5, "thick": 0, "ragged": 0, "curve": 3 },
     "burstCold": { "like": "burst", "hue": [0.16, 0.60, 1.0] },
-    "shell":   { "shape": "shell", "hue": [0.75, 0.85, 1.0], "bright": 1.5, "size": [0.4, 3.4], "life": 0.20, "soft": 0.4, "thick": 0, "ragged": 0, "curve": 2.2 },
+    "shell":   { "shape": "shell", "hue": [0.75, 0.85, 1.0], "bright": 0.45, "size": [0.4, 3.4], "life": 0.12, "soft": 0.4, "thick": 0, "ragged": 0, "curve": 2.2 },
     "groundRing": { "shape": "floor", "hue": [1.0, 0.62, 0.32], "bright": 2.0, "size": [0.4, 4.4], "life": 0.30, "soft": 0.2, "thick": 0.0035, "ragged": 1.0, "curve": 2.4 },
     "groundRingCold": { "like": "groundRing", "hue": [0.14, 0.62, 1.0], "bright": 2.6 },
     "ring":    { "shape": "ring", "hue": [0.17, 0.90, 1.0], "bright": 1.0, "size": [0.2, 1.6], "life": 0.26, "soft": 0.2, "thick": 0.004, "ragged": 0.8, "curve": 2.4 },
@@ -72,7 +72,7 @@
   },
 
   "solids": {
-    "chip":    { "form": "chip", "half": [0.011, 0.008, 0.010], "scale": [0.6, 2.2], "albedo": [0.40, 0.40, 0.42], "vary": 0.4, "metal": 0, "glow": 0, "drag": 0.5, "gravity": 9.8, "bounce": 0.32, "keep": 0.55, "spin": 20, "life": [4, 7] },
+    "chip":    { "form": "chip", "half": [0.009, 0.0065, 0.008], "scale": [0.35, 2.4], "albedo": [0.40, 0.40, 0.42], "vary": 0.4, "metal": 0, "glow": 0, "drag": 0.5, "gravity": 9.8, "bounce": 0.32, "keep": 0.55, "spin": 20, "life": [4, 7] },
     "chunk":   { "like": "chip", "half": [0.034, 0.024, 0.030], "scale": [0.6, 1.9], "spin": 10, "drag": 0.2, "life": [6, 10] },
     "marble":  { "like": "chip", "half": [0.018, 0.009, 0.014], "scale": [0.6, 2.4], "albedo": [0.80, 0.79, 0.80], "life": [5, 8] },
     "tileBit": { "form": "plate", "half": [0.026, 0.0035, 0.020], "scale": [0.6, 1.9], "albedo": [0.70, 0.72, 0.74], "vary": 0.3, "metal": 0, "glow": 0, "drag": 0.5, "gravity": 9.8, "bounce": 0.3, "keep": 0.55, "spin": 18, "life": [5, 8] },
@@ -125,10 +125,10 @@
   },
 
   "surfaces": {
-    "concrete": { "hit": "hitConcrete", "bare": [0.40, 0.40, 0.42], "slam": "slamStone", "dust": 1.0 },
-    "asphalt":  { "hit": "hitConcrete", "bare": [0.20, 0.20, 0.22], "slam": "slamStone", "dust": 0.8 },
+    "concrete": { "hit": "hitConcrete", "bare": [0.27, 0.265, 0.26], "slam": "slamStone", "dust": 1.0 },
+    "asphalt":  { "hit": "hitConcrete", "bare": [0.13, 0.13, 0.14], "slam": "slamStone", "dust": 0.8 },
     "dirt":     { "hit": "hitDirt", "bare": [0.26, 0.21, 0.16], "slam": "slamSoft", "dust": 1.2 },
-    "marble":   { "hit": "hitMarble", "bare": [0.78, 0.77, 0.78], "slam": "slamStone", "dust": 0.8 },
+    "marble":   { "hit": "hitMarble", "bare": [0.62, 0.61, 0.62], "slam": "slamStone", "dust": 0.8 },
     "tile":     { "hit": "hitTile", "bare": [0.66, 0.69, 0.72], "slam": "slamStone", "dust": 0.7 },
     "metal":    { "hit": "hitMetal", "bare": [0.62, 0.64, 0.68], "slam": "slamMetal", "dust": 0.25 },
     "armour":   { "hit": "hitMetal", "bare": [0.50, 0.52, 0.58], "slam": "slamMetal", "dust": 0.2 },
@@ -203,7 +203,7 @@
     "hitConcrete": {
       "puffs": [ { "use": "dustJet", "n": 2, "speed": [0.2, 0.5], "cone": 0.35, "tint": "surface", "scale": [0.75, 1.1] }, { "use": "dust", "n": 2, "speed": [0.8, 2.2], "cone": 0.7, "tint": "surface", "scale": [0.6, 1.0] }, { "use": "dustSmall", "n": 3, "speed": [0.8, 1.6], "ring": true, "cone": 0.35, "tint": "surface" } ],
       "sparks": [ { "use": "spark", "n": 7, "axis": "reflect", "cone": 0.8, "speed": [3, 11] } ],
-      "solids": [ { "use": "chip", "n": 11, "speed": [1.5, 6.5], "cone": 0.95, "tint": "surface" } ],
+      "solids": [ { "use": "chip", "n": 18, "speed": [1.5, 6.5], "cone": 0.95, "tint": "surface" } ],
       "glows": [ { "use": "pop", "n": 1, "push": 0.03 } ],
       "marks": [ { "use": "hole" } ]
     },
@@ -419,10 +419,10 @@
     }
   },
 
-  "glass": { "thick": 0.014, "bevel": 0.011, "drag": 0.35, "bounce": [0.2, 0.42], "life": 9.0, "belly": 0.012, "bend": 0.075, "crackSpeed": 34, "hole": [0.24, 0.62], "hang": [0.05, 0.42], "star": [0.22, 0.32], "spread": 1.18 },
+  "glass": { "thick": 0.014, "bevel": 0.0065, "drag": 0.35, "bounce": [0.2, 0.42], "life": 9.0, "belly": 0.012, "bend": 0.042, "crackSpeed": 34, "hole": [0.24, 0.62], "hang": [0.05, 0.42], "star": [0.22, 0.32], "spread": 1.18 },
 
-  "rain": { "streaks": 1300, "box": [15, 9, 15], "speed": 9.2, "width": 0.0016, "bright": 1.0, "splashes": 240, "splashRange": 6.5, "shutter": 0.028 },
+  "rain": { "streaks": 1100, "box": [17, 10, 17], "closeDrops": 1300, "close": [6.4, 5.0, 6.4], "speed": 9.2, "width": 0.0016, "bright": 1.0, "splashes": 240, "splashRange": 6.5, "shutter": 0.028 },
   "air": { "motes": 220, "box": 8, "bright": 1.0, "embers": 90 },
 
-  "vents": { "lantern": [], "choir": [], "tower": [], "helipad": [], "testroom": [] }
+  "vents": { "lantern": [[3.5, 0.03, 9.3, 0.05, 1, 0, 0.5], [1.0, 0.03, -6.6, 0, 1, 0.05, 0.8], [-0.7, 0.03, -21.4, 0, 1, 0, 0.9], [1.5, 0.03, -30.2, 0, 1, 0, 0.8], [4.4, 0.03, -40.6, 0, 1, 0, 0.8], [0.98, 0.93, 9.9, 1, 0.22, 0, 0.6], [4.42, 1.18, 13.4, -1, 0.22, 0, 0.6], [4.42, 1.0, 3.0, -1, 0.22, 0, 0.6], [-12.05, 1.6, -17.55, 0.1, 1, 0, 0.7], [-12.05, 1.65, -18.4, 0.1, 1, 0, 0.8], [-12.05, 1.5, -19.3, 0.1, 1, 0, 0.6], [-8.86, 1.2, -17.3, 0, 1, 0, 0.2], [-8.9, 1.2, -18.4, 0, 1, 0, 0.2], [-8.84, 1.2, -20.2, 0, 1, 0, 0.2], [-8.9, 1.2, -21.25, 0, 1, 0, 0.2]], "choir": [], "tower": [], "helipad": [], "testroom": [] }
 }

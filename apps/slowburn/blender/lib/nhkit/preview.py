@@ -96,7 +96,7 @@ def game(level, name, out=None, w=960, h=440, spp=16):
         slot = np.zeros(32, int)
         slot[used] = np.arange(len(used))
         scene.mesh_object('nh_level', z['v'], z['n'], z['t'], {'lm': z['uv'], 'tile': z['tile']}, {'col': z['col']}, [mats.surface_material(i, (*imgs, colors)) for i in used], slot[z['mat']])
-        scene.populate(level, v['hero'], loose=True)
+        scene.populate(level, v['hero'], loose=_probe_light(z, colors))
         scene.add_lights(level, only_key=True)
         cy = sc.cycles
         cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transparent_max_bounces = 2, 0, 1, 6
@@ -105,6 +105,21 @@ def game(level, name, out=None, w=960, h=440, spp=16):
     out = out or f'/tmp/nh/{level.id}/{name}_game.png'
     rgb, z = _shoot(sc, v['cam'], v['target'], w, h, spp, v['fov'], out)
     return _finish(level, rgb, z, v['cam'], v['target'], v['fov'], False, out, w, h, t0)
+
+
+def _probe_light(z, colors):
+    """The game's own formula for moving things: c0 + c . n from the eight probes around a point, plus the groups."""
+    from scipy.ndimage import map_coordinates
+    dims = tuple(z['probe_dims'])
+    sh, gr = z['probes'].reshape(*dims, 12), z['probe_groups'].reshape(*dims, 3)
+
+    def light(p, n):
+        at = ((p - z['probe_lo']) / z['probe_step']).T
+        pick = lambda a: np.stack([map_coordinates(a[..., i], at, order=1, mode='nearest') for i in range(a.shape[-1])], -1)
+        c = pick(sh).reshape(-1, 4, 3)
+        return np.maximum(c[:, 0] + (c[:, 1:] * n[:, :, None]).sum(1), 0) + pick(gr) @ np.array(colors)
+
+    return light
 
 
 def _light(level, z):

@@ -5,7 +5,7 @@
 import { Quaternion, Vector3 } from 'three';
 import feel from '../content/feel.json';
 import weapons from '../content/weapons.json';
-import type { EventBus, HitOptions, Mover, Ragdoll, WeaponId, WorldPose } from '../src/core/contracts';
+import type { EventBus, GameEvents, HitOptions, Mover, Ragdoll, WeaponId, WorldPose } from '../src/core/contracts';
 import { BONES } from '../src/core/contracts';
 import type { PhysicsImpl } from '../src/physics';
 
@@ -36,6 +36,7 @@ export class Stage {
   scale = 1;
   private readonly cues: { t: number; fn: () => void }[] = [];
   readonly log: string[] = [];
+  private readonly offs: (() => void)[] = [];
 
   constructor(readonly ph: PhysicsImpl, readonly bus: EventBus, private readonly source: PoseSource) {
     ph.onActorStruck = (id, vel, by) => {
@@ -52,6 +53,13 @@ export class Stage {
   }
   note(s: string): void {
     this.log.push(`${this.now.toFixed(2)}s ${s}`);
+  }
+  /** Listens for as long as this scene is on. */
+  on<K extends keyof GameEvents>(name: K, fn: (e: GameEvents[K]) => void): void {
+    this.offs.push(this.bus.on(name, fn));
+  }
+  dispose(): void {
+    for (const off of this.offs.splice(0)) off();
   }
   at(t: number, fn: () => void): void {
     this.cues.push({ t, fn });
@@ -220,6 +228,18 @@ export const scenes: Record<string, Scene> = {
       });
     },
   },
+  splat: {
+    title: 'Hurled flat against the far wall', length: 2.2, cam: { pos: [9.6, 1.9, -9.2], target: [13.2, 1.5, -6.6], fov: 56 },
+    setup(s) {
+      const p = s.person(10.6, 0, -6.6, -Math.PI / 2), from = gun(5, 1.4, -6.6);
+      s.at(0.05, () => {
+        s.slow = true;
+        for (const b of ['spine3', 'spine2', 'hips', 'spine3', 'uarm_l', 'spine2', 'spine3'] as const) s.shoot(p, from, b, 'twins');
+        s.ph.releaseStacks();
+        s.slow = false;
+      });
+    },
+  },
   cover: {
     title: 'Backwards over low cover', length: 2.2, cam: { pos: [0.6, 1.7, -2.6], target: [-3, 0.9, 0.7], fov: 50 },
     setup(s) {
@@ -271,7 +291,7 @@ export const scenes: Record<string, Scene> = {
       s.person(3.4, 0, -4.4, Math.PI);
       s.person(6.6, 0, -5.2, -Math.PI * 0.6, { clip: 'Idle_Loop' });
       const b = s.ph.spawnProp('barrel', gun(4.9, 0.46, -4.4), new Quaternion(), new Vector3());
-      s.bus.on('explosion', () => s.people.forEach((p) => s.down(p, new Vector3())));
+      s.on('explosion', () => s.people.forEach((p) => s.down(p, new Vector3())));
       s.at(0.12, () => {
         s.bus.emit('shot', { owner: 'hero', weapon: 'twins', pos: gun(4, 1.5, -9.4), dir: gun(0.9, -1, 5).normalize() });
         s.ph.hitProp(b.index, gun(4.8, 0.6, -4.7), gun(0, 0, 1), 20, 34);

@@ -157,7 +157,7 @@ def tram(L):
     L.add(G.prism(prof, b - a, bevel=0, smooth=60, caps='both').transformed(m), mat='metal_painted', tint='#9aa3a6', wet=.6, lm=.4)
     # inside: floor, far side, benches, poles, light
     L.span((a, y0, .02), (b, y1, .12), 0, mat='rubber', tint='#ffffff', collide='box', lm=.5)
-    L.span((a, y1 - .1, .12), (b, y1, 3.0), 0, mat='metal_painted', tint='#d8cba8', collide=None, lm=.6)
+    L.span((a, y1 - .1, .12), (b, y1, 3.0), 0, mat='metal_painted', tint='#f2e2c0', collide=None, lm=.6)
     for x in np.arange(a + .9, b - .6, 1.5):
         L.box((float(x), y1 - .11, 1.15), (1.1, .02, 1.05), mat='marble_black', tint='#505a70', collide=None, bevel=0, lm=.4)
     for x0, x1 in ((a + .2, dx0 - .4), (dx1 + .4, b - .2)):
@@ -166,8 +166,10 @@ def tram(L):
     for x in (-1.6, 1.4, 5.6, 8.6):
         L.tube([(x, 63.3, .12), (x, 63.3, 2.95)], .02, 7, mat='brass', lm=.3)
     for x0, x1 in ((a + .3, 3.2), (3.8, b - .3)):
-        L.glow_panel(((x0 + x1) / 2, 63.5, 2.96), x1 - x0, .28, col='#ffdba6', intensity=6, light=6.5, tilt=90)
-    P.halo(L, (-1.5, 62.6, 1.9), (8.5, 62.6, 1.9), '#ffcf94', 10, None, 'tram')
+        L.glow_panel(((x0 + x1) / 2, 63.5, 2.96), x1 - x0, .28, col='#ffc88a', intensity=8, light=15, tilt=90)
+    P.halo(L, (-1.5, 62.6, 1.9), (8.5, 62.6, 1.9), '#ffbf78', 16, None, 'tram')
+    for x in (-1.2, 1.6, 5.4, 8.2):
+        L.point_light((x, 62.0, 2.1), '#ffb868', 2.6, size=.12, glow=False)
     # where it says it is going
     L.box((CX, y0 - .03, 2.5), (2.1, .06, .42), mat='rubber', collide=None, bevel=.01, lm=.4)
     L.neon_text('7 CHOIR LOFT', (CX, y0 - .05, 2.61), .19, 'amber', light=.35, intensity=8, standoff=.02, r=.007)

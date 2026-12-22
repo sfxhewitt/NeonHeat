@@ -1,9 +1,10 @@
 """Packs every drawn piece into the signage atlas.
 
-  python3 -I blender/textures/atlas.py [--quality 72] [--only signs_row,...]      (needs fetch_fonts.py once)
+  python3 -I blender/textures/atlas.py [--quality 72] [--only signs_row,...] [--repack]      (needs fetch_fonts.py once)
 
 Writes public/assets/textures/signage.avif (2048 x 2048, RGB + alpha) and signage.json:
   {name: {u0, v0, u1, v1, kind, w, h}}   v = 0 at the TOP of the picture; w, h = natural size in metres.
+Pieces keep their place from build to build (see pins); --repack starts afresh and breaks every level's UVs.
 Gutters: cut-outs sit in clear space with their colour bled outwards, everything else has its edge pixels repeated, so
 mipmaps and the screen glitch (which slides a few texels sideways) never pick up a neighbour.
 """
@@ -19,6 +20,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import signlib as L  # noqa: E402
+import texlib as T  # noqa: E402
 from signreg import PIECES  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,14 +57,17 @@ def render():
     base = open(L.__file__).read() + open(os.path.join(HERE, "texlib.py")).read()
     for m in MODULES:
         importlib.import_module(m)
-    paper = open(os.path.join(HERE, "signs_paper.py")).read()
+    src = {m: open(os.path.join(HERE, f"{m}.py")).read() for m in MODULES}
+    shared = "".join(src.values())  # helpers count for every piece: take the pieces themselves out, keep the rest
+    for p in PIECES.values():
+        shared = shared.replace(inspect.getsource(p["fn"]), "")
     res = {}
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
     for n, p in PIECES.items():
         if only and p["fn"].__module__ not in only:
             continue
         layered = n in ("poster_wall", "poster_scraps", "sticker_sheet")
-        key = hashlib.sha1((base + (paper if layered else inspect.getsource(p["fn"])) + repr((n, p["w"], p["h"], px(n)))).encode()).hexdigest()[:16]
+        key = hashlib.sha1((base + shared + (src["signs_paper"] if layered else inspect.getsource(p["fn"])) + repr((n, p["w"], p["h"], px(n)))).encode()).hexdigest()[:16]
         f = f"{CACHE}/{n}_{key}.npy"
         if not os.path.exists(f):
             r = p["fn"](p["w"], p["h"])
@@ -76,13 +81,15 @@ def render():
     return res
 
 
-def pack(sizes):
-    """MaxRects, best short side fit. sizes: {name: (w, h)} -> {name: (x, y)} or None if they do not fit."""
+def pack(sizes, pinned=None):
+    """MaxRects, best short side fit. sizes: [(name, (w, h))] -> {name: (x, y)} or None if they do not fit.
+    pinned: {name: (x, y)} places that are taken already and stay as they are."""
     free = [(0, 0, N, N)]
     pos = {}
-    for n, (w, h) in sizes:
-        best = None
-        for fx, fy, fw, fh in free:
+    pinned = pinned or {}
+    for n, (w, h) in sorted(sizes, key=lambda s: s[0] not in pinned):
+        best = (0, *pinned[n]) if n in pinned else None
+        for fx, fy, fw, fh in [] if best else free:
             if w <= fw and h <= fh:
                 s = (min(fw - w, fh - h), max(fw - w, fh - h), fy, fx)
                 if best is None or s < best[0]:
@@ -108,8 +115,30 @@ def pack(sizes):
     return pos, None
 
 
+def pins(sizes):
+    """Levels bake these UVs into their meshes, so a piece that has a place in signage.json keeps it, to the texel."""
+    try:
+        with open(f"{OUT}/signage.json") as f:
+            old = json.load(f)
+    except FileNotFoundError:
+        return {}
+    res = {}
+    for n, r in old.items():
+        assert n in PIECES, f"{n} is in signage.json but nobody draws it"
+        gx, gy = gut(PIECES[n])
+        assert (round((r["u1"] - r["u0"]) * N), round((r["v1"] - r["v0"]) * N)) == px(n), f"{n} may not change size"
+        res[n] = (round(r["u0"] * N) - gx, round(r["v0"] * N) - gy)
+    return res
+
+
 def arrange(sizes):
     keys = [lambda s: (-max(s[1]), -min(s[1])), lambda s: (-s[1][0] * s[1][1],), lambda s: (-s[1][1], -s[1][0]), lambda s: (-(s[1][0] + s[1][1]),), lambda s: (-s[1][0], -s[1][1])]
+    pinned = {} if "--repack" in sys.argv else pins(sizes)
+    if pinned:
+        pos, bad = pack(sorted(sizes.items(), key=lambda s: -max(s[1])), pinned)
+        if not pos:
+            raise SystemExit(f"no room left for {bad}")
+        return pos
     first = [x for x in sizes.items() if x[1][0] >= N]
     rest = [x for x in sizes.items() if x[1][0] < N]
     for k in keys:
@@ -168,9 +197,8 @@ def main():
     a8 = np.clip(img * 255 + 0.5, 0, 255).astype(np.uint8)
     im = Image.fromarray(a8)
     im.save("/tmp/nh/tex/signage.png")
-    im.save(f"{OUT}/signage.avif", "AVIF", quality=q, subsampling="4:4:4", speed=5, range="full", max_threads=2)
-    with open(f"{OUT}/signage.json", "w") as f:
-        f.write("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(table.items())) + "\n}\n")
+    T.save_avif(f"{OUT}/signage.avif", im, q, 5)
+    T.put(f"{OUT}/signage.json", ("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(table.items())) + "\n}\n").encode())
     print(f"signage.avif {os.path.getsize(OUT + '/signage.avif') / 1024:.0f} KB at q{q}, {len(table)} names")
 
 

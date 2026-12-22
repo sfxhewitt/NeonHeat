@@ -201,6 +201,7 @@ const tracers: { line: LineSegments; life: number }[] = [];
 /* ------------------------------------------------------------------ running a scene */
 let ph: PhysicsImpl, stage: Stage, scene: Scene, dolls: Doll[] = [], rng = new Rng(7);
 const bus = createBus();
+let leave: () => void = () => undefined;
 let current = params.get('scene') ?? 'juggle', zoom = Number(params.get('zoom') ?? 0), orbit = { yaw: 0, pitch: 0, dist: 1 };
 bus.on('glassBreak', (e) => {
   const pane = panes.get(e.id)!, g = level.glass.find((x) => x.id === e.id)!;
@@ -216,6 +217,7 @@ bus.on('shot', (e) => {
 });
 
 function play(name: string, seed = Number(params.get('seed') ?? 1)): void {
+  leave();
   current = name;
   scene = scenes[name]!;
   for (const d of dolls) d.remove();
@@ -227,6 +229,7 @@ function play(name: string, seed = Number(params.get('seed') ?? 1)): void {
   rng = new Rng(seed);
   ph.loadLevel(level, greyProps);
   stage = new Stage(ph, bus, clipPose);
+  leave = () => stage.dispose();
   scene.setup(stage);
   dolls = stage.people.map((p, i) => new Doll(i, p.heavy));
   orbit = { yaw: 0, pitch: 0, dist: 1 };

@@ -1,7 +1,7 @@
 """The ramp, the gate and the landing pad: 28 m of black deck in the rain, a rail to fold over, a net to land in, a long way down."""
 import math
 
-from .base import APRON, COAL, CX, CY, G, INK, L, NET, PAD, PALE, R, SLATE, STEEL, WHITE, YELLOW, bar, clip, girder, hazard, lettering, louvre, np, oct_planes, octagon, paint, paint_on, plate, rail, side
+from .base import APRON, COAL, CX, CY, G, INK, L, NET, PAD, R, SLATE, STEEL, WHITE, YELLOW, bar, clip, girder, hazard, lettering, louvre, np, oct_planes, octagon, paint, paint_on, plate, rail, side
 
 RW, RY0, RY1 = 3.0, -1.0, 6.0  # half width of the ramp, foot and head
 RAIL = 1.0
@@ -113,15 +113,16 @@ def paintwork(inner):
     """A pad for people who own the building: their square in the middle, the rest of us round the edge."""
     z = PAD + 0.0035
     red = paint('#a31b26', 'plaster')
-    ring(7.0, 7.42, z, tint=WHITE, wet=0.8)
+    worn = paint('#9aa3ad', 'plaster')
+    ring(7.0, 7.42, z, tint=worn, wet=0.9)
     # the square mark, broken at the corners where wheels have been
     s, w = 3.5, 0.62
     for k in range(4):
         with L.at((CX, CY, 0), 90 * k):
             plate([(-s, -s), (s - w - 0.12, -s), (s - w - 0.12, -s + w), (-s, -s + w)], z, 0.004, 0, mat='plaster', tint=red, shadow=False, lm=0.4, wet=0.8)
     for x in (-1.05, 1.05):
-        plate([(x - 0.3, CY - 1.9), (x + 0.3, CY - 1.9), (x + 0.3, CY + 1.9), (x - 0.3, CY + 1.9)], z, 0.004, 0, mat='plaster', tint=WHITE, shadow=False, lm=0.4, wet=0.8)
-    plate([(-0.75, CY - 0.3), (0.75, CY - 0.3), (0.75, CY + 0.3), (-0.75, CY + 0.3)], z, 0.004, 0, mat='plaster', tint=WHITE, shadow=False, lm=0.4, wet=0.8)
+        plate([(x - 0.3, CY - 1.9), (x + 0.3, CY - 1.9), (x + 0.3, CY + 1.9), (x - 0.3, CY + 1.9)], z, 0.004, 0, mat='plaster', tint=worn, shadow=False, lm=0.4, wet=0.9)
+    plate([(-0.75, CY - 0.3), (0.75, CY - 0.3), (0.75, CY + 0.3), (-0.75, CY + 0.3)], z, 0.004, 0, mat='plaster', tint=worn, shadow=False, lm=0.4, wet=0.9)
     # edge line, words along it, numbers in the corners
     a, b = octagon(inner - 0.35), octagon(inner - 0.62)
     for k in range(8):
@@ -130,7 +131,7 @@ def paintwork(inner):
     # the tops of the letters point away from the middle, except at the ramp, where people come in
     for k, turn, t in ((6, 0, 'BY APPOINTMENT ONLY'), (2, 0, '7 TONNES. NO EXCEPTIONS.'), (0, -90, 'MIND THE EDGE'), (4, 90, 'MIND THE EDGE')):
         n = math.radians(k * 45)
-        r = inner - (1.5 if k == 6 else 1.9)
+        r = {6: inner - 1.5, 2: 7.75}.get(k, inner - 1.9)  # the north one clears the aircraft's nose
         lettering(t, (CX + r * math.cos(n), CY + r * math.sin(n), PAD), 0.62, (-90, 0, turn), wet=0.8, col=WHITE)
 
 
@@ -138,7 +139,6 @@ def fascia():
     """The edge you see from below: deep channel, stencils, light under the lip."""
     with L.chunk('rim'), L.style(mat='metal_painted', wet=0.6):
         p = octagon(R)
-        path = [(x, y, PAD) for x, y in p][::-1]  # clockwise: the shape's +x points outwards... to the left of travel it would be inside
         L.sweep([(-0.02, 0.012), (0.10, 0.012), (0.10, -0.12), (0.05, -0.16), (0.05, -0.42), (0.10, -0.46), (0.10, -0.56), (-0.02, -0.56)], [(x, y, PAD) for x, y in p], 0.012, tint=STEEL, up=(0, 0, 1), closed=True, lm=0.6)
         for k in range(8):
             a, b, n = side(k, R + 0.06)
@@ -160,7 +160,6 @@ def fascia():
         for y0, y1 in ((0.3, 6.6), (6.6, 13.3)):
             bar((-5.2, y0, PAD - 1.0), (5.2, y1, PAD - 1.0), 0.07, tint=COAL, lm=0.2)
             bar((5.2, y0, PAD - 1.0), (-5.2, y1, PAD - 1.0), 0.07, tint=COAL, lm=0.2)
-        del path
 
 
 def edge_runs():

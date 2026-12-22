@@ -39,17 +39,17 @@ def polymer(t, col='#26282d', rough=.58, k=1.0, grain=.05, wear=.35, dirt=.3, sh
     e = t.edge * 1.8 + .45 * t.fbm(120 / k, 5, 5, gain=.6); th = lerp(1.7, .75, wear); ch = ss(th, th + .1, e); t.mix(ch * .6, col=np.clip(b * 3.2 + .02, 0, .8), rough=.45); t.h -= .05 * ch
 
 
-def metal(t, col='#8d929b', rough=.34, brush='', wear=.4, k=1.0, dirt=.4, heat=0.0, bright='#c4c8cf', dark='#2a2c33'):
+def metal(t, col='#8d929b', rough=.34, brush='', wear=.4, k=1.0, dirt=.4, heat=0.0, bright='#c4c8cf', dark='#2a2c33', var=1.0):
     """Bare or blackened metal. brush: axis the finish runs along ('x', 'y', 'z', or '' for bead-blasted)."""
     t.base(col, rough, 1.0); lo = t.fbm(12 / k, 3, 1); mid = t.fbm(70 / k, 4, 2); b = lin(col)
     if brush:
         f = np.full(3, 520.0 / k, np.float32); f['xyz'.index(brush)] = 9 / k; br = t.fbm(f, 3, 3, gain=.7); t.h += .016 * br; t.rough += .07 * br; t.col *= (1 + .10 * br)[:, None]
     else:
         g = t.fbm(900 / k, 2, 3); t.h += .02 * g; t.rough += .05 * g; t.col *= (1 + .05 * g)[:, None]
-    t.col *= (1 + .12 * lo + .08 * mid)[:, None]; t.rough += .10 * ss(.05, .6, t.fbm(30 / k, 5, 4)) - .03 * lo
+    t.col *= (1 + var * (.12 * lo + .08 * mid))[:, None]; t.rough += var * (.10 * ss(.05, .6, t.fbm(30 / k, 5, 4)) - .03 * lo)
     if heat:
         h = np.clip(heat, 0, 1); t.mix(h * ss(-.3, .4, lo), col=b * np.float32([1.25, .92, .62]))
-    _scratch(t, .5, k=k); _dirt(t, dirt, k=k)
+    _scratch(t, .5 * var, k=k); _dirt(t, dirt, k=k)
     e = t.edge * 1.8 + .40 * t.fbm(95 / k, 5, 5, gain=.6); th = lerp(1.35, .38, wear); w = ss(th, th + .22, e); t.mix(w * .92, col=bright, rough=np.clip(rough - .08, .16, 1), metal=1.0); t.chip[:] = w * .7
 
 

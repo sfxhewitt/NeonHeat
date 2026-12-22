@@ -1,8 +1,8 @@
 """The structural grid everything hangs on, the palette, and the few helpers the modules share.
 
 South (-y) is the street; the visitor walks north (+y). One bay is 7.5 m, the nave is two column axes 13 m apart.
-The light obeys the grid too: slots stand every half bay in the east wall, so every other shaft strikes a column dead
-centre and the ones between fall on open floor. Plan, looking down, north at the top:
+The light obeys the grid too: slots stand every half bay in the east wall, so every other shaft strikes an east column high
+up, and the ones between cross the whole nave at head height and end on the foot of a west column. Plan, looking down, north at the top:
 
         y 44 +---------- lift hall ----------+            z 4.2: six lifts, L6 is the way out
         y 34 +==========[ portal ]===========+            under the red square
@@ -35,15 +35,16 @@ LIFTS = (36.8, 39.5, 42.2)          # y of the lift doors on both sides
 DESK = (0.0, 21.4)
 
 # The key light: a searchlight on the tower across the street, 42 m away, so its shafts are all but parallel.
-EL, AZ = 36.0, 18.0                 # it falls at 36 degrees and drifts 18 degrees northwards
+EL, AZ = 26.0, 17.4                 # it falls at 26 degrees and drifts 17 degrees northwards
 DRIFT = math.tan(math.radians(AZ))
-SLOTS = [CY[0] - (W - CX) * DRIFT + BAY / 2 * k for k in range(5)]   # y of the slots: 1.89, 5.64, 9.39, 13.14, 16.89
+SLOTS = [CY[0] - (W - CX) * DRIFT + BAY / 2 * k for k in range(5)]   # y of the slots: 1.96, 5.71, 9.46, 13.21, 16.96
 SLOT_W, SLOT_Z, SLOT_H = 1.2, 7.2, 5.2
+SQUARES = (7.25, 9.2, 11.15)        # sills of the three square windows in each slot, SLOT_W each way: the house shape, cast in light
 
 # Paint and stone. Dark paint is dark, not a hole: something has to catch the light.
 INK, GRAPH, MID = '#3a3d46', '#565b66', '#7d838e'
 SLATE = '#8d97a4'
-COLD, CITY, WARM, RED = '#dfeaff', '#6fa0ff', '#ffc387', 'red'
+COLD, CITY, WARM, RED = '#e6eeff', '#b9cdff', '#ffc387', 'red'
 
 
 def shaft():

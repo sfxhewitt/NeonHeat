@@ -56,10 +56,11 @@ export interface Config {
   };
   burn: {
     rate: number; sink: number; hz: number; level: number; world: number; worldFloor: number; snap: number; hero: number; worldHz: number; heroHz: number;
-    heart: number; breath: number; hold: number; vacuum: number;
+    heart: number; breath: number; hold: number; vacuum: number; worldLevel: number; heroLevel: number;
   };
   surfaces: Record<Surface, SurfaceDef>;
-  guns: Record<WeaponId, { slow: number; slowRate: number; duck: number; shell: number }>;
+  /** slow: dB of the big soft layer under a shot in Slowburn; slowMain: dB of the shot itself there. */
+  guns: Record<WeaponId, { slow: number; slowMain: number; slowRate: number; duck: number; shell: number }>;
   foes: Record<EnemyType, string>;
   sounds: Record<string, SoundDef>;
   reload: Record<WeaponId, { start: Layer[]; done: Layer[] }>;

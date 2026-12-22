@@ -145,7 +145,6 @@ export class Bodies {
     f.deadT += dt;
     // The light on the coat stutters and goes out.
     f.glow = f.deadT > 0.7 ? damp(f.glow, 0, 9, dt) : f.glow * (Math.sin(f.deadT * 61) > 0.2 ? 1 : 0.35);
-    f.flash = damp(f.flash, 0, 10, dt);
     if (f.ragdoll) {
       // The physics keeps a fixed number of bodies and takes the oldest back when it runs out.
       if (f.ragdoll.id !== f.id) { f.ragdoll = null; this.remove(c, f); return; }

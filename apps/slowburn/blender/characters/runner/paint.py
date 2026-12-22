@@ -47,7 +47,7 @@ def paint(cv: Canvas, geo):
     c.albedo[shell] *= (np.array([1.012, .998, .985]) * t + np.array([.984, 1.0, 1.016]) * (1 - t))[shell]
     c.rough += np.where(shell, .030 * mid + .020 * fine - .05 * rip, 0)
     # stretch gusset: fine vertical rib
-    rib = np.cos(gx * 2 * np.pi / .0026)
+    rib = np.cos(gx * 2 * np.pi / .0042)
     c.h += np.where(ice, rib * .00010, 0)
     c.albedo[ice] *= (1 + .05 * rib + .03 * mid)[ice][:, None]
     # small crinkles that a dense shell keeps between its big folds
@@ -72,13 +72,13 @@ def paint(cv: Canvas, geo):
     # ------------------------------------------------------------ dark kit
     web = z(Z.WEB)
     c.fill(web, lin(41, 42, 48), .72)
-    r = np.cos(gy * 2 * np.pi / .0030) * np.where((gx / .0030) % 1 > .5, 1, -1)
+    r = np.cos(gy * 2 * np.pi / .0044) * np.where((gx / .0052) % 1 > .5, 1, -1)
     c.h += np.where(web, r * .00016, 0)
     c.albedo[web] *= (1 + .16 * r + .06 * fine)[web][:, None]
     c.rough += np.where(web, .05 * r, 0)
     pla = z(Z.PLASTIC)
     c.fill(pla, lin(39, 40, 47), .40)
-    grain = nz(Q, .0026, 1)
+    grain = nz(Q, .0046, 1)
     c.h += np.where(pla, grain * .000035, 0)
     c.rough += np.where(pla, .035 * grain + .05 * mid, 0)
     c.fill(z(Z.METAL), lin(168, 170, 180), .30, 1.0)
@@ -95,7 +95,7 @@ def paint(cv: Canvas, geo):
     # ------------------------------------------------------------ legs
     tr = z(Z.TROUSER, Z.KNEE)
     c.fill(tr, lin(57, 58, 72), .40)
-    tw = np.cos((gx + gy) * 2 * np.pi / .0022)
+    tw = np.cos((gx + gy) * 2 * np.pi / .0062)
     c.h += np.where(tr, tw * .00005, 0)
     c.albedo[tr] *= (1 + .05 * tw + .10 * big + .05 * mid)[tr][:, None]
     c.rough += np.where(tr, .04 * tw + .05 * mid, 0)
@@ -105,7 +105,7 @@ def paint(cv: Canvas, geo):
     visor(c, Q, N, mid, fine)
     ga = z(Z.GAITER)
     c.fill(ga, lin(33, 33, 40), .88)
-    c.h += np.where(ga, np.cos(gx * 2 * np.pi / .003) * .0002, 0)
+    c.h += np.where(ga, np.cos(gx * 2 * np.pi / .012) * .0004, 0)
 
     pack(c, geo, mid, fine, big)
     peak(c, mid)
@@ -314,8 +314,8 @@ def pack(c, geo, mid, fine, big):
     c.albedo[lid] *= (1 + .016 * big + .010 * mid)[lid][:, None]
     c.rough += np.where(lid, .035 * np.clip(mid, -1, 1) + .010 * fine, 0)
     c.fill(tray, graph, .46)
-    g = c.noise(c.Q, .0024, 1)
-    c.h += np.where(tray, g * .00005, 0)
+    g = c.noise(c.Q, .0050, 1)
+    c.h += np.where(tray, g * .00004, 0)
     c.rough += np.where(tray, .05 * g, 0)
     ax, ay = np.abs(x), np.abs(y)
     # distance in from the outline of the rounded square
@@ -420,7 +420,7 @@ def legs(c, tr, Q, mid, fine):
 def boots(c, Q, mid, fine, big):
     bo = c.z(Z.BOOT)
     c.fill(bo, lin(48, 49, 57), .46)
-    leather = c.noise(Q, .0045, 2)
+    leather = c.noise(Q, .0085, 2)
     c.h += np.where(bo, np.abs(leather) * .00012, 0)
     c.rough += np.where(bo, .05 * mid + .03 * leather, 0)
     y, zz = Q[:, 1], Q[:, 2]
@@ -483,8 +483,10 @@ def boots(c, Q, mid, fine, big):
     c.h -= (k * .0030).astype(np.float32)
     c.cav += (.6 * k).astype(np.float32)
     ed = so & c.z(Z.EDGE)
-    c.fill(ed, SILICONE, .3)
-    c.glow = np.maximum(c.glow, np.where(ed, 1.0, 0).astype(np.float32))
+    c.fill(ed, lin(26, 26, 31), .5)
+    k = np.where(ed, c.aa(np.abs(v - .5) * .0455, .0017), 0)               # a thread of light in the groove
+    c.fill(k, SILICONE, .3)
+    c.glow = np.maximum(c.glow, k.astype(np.float32))
     up = side & (v < .42)
     c.h += np.where(up, .0004 * np.cos(u * 2 * np.pi / .0040) * smooth01(.10, .2, v), 0).astype(np.float32)
     # tread: diamond lugs under the ball and heel, channels out to the edge
@@ -508,10 +510,10 @@ def gloves(c, geo, mid, fine):
     ha = c.on('hand_l')
     lab = geo['hand_label']
     c.fill(ha & (lab == 0), lin(84, 87, 100), .74)
-    knit = np.cos(c.tag['gx'] * 2 * np.pi / .0021) * np.cos(c.tag['gy'] * 2 * np.pi / .0021)
+    knit = np.cos(c.tag['gx'] * 2 * np.pi / .0036) * np.cos(c.tag['gy'] * 2 * np.pi / .0036)
     c.h += np.where(ha & (lab == 0), knit * .00010, 0)
     c.fill(ha & (lab == 1), lin(44, 45, 52), .52)
-    c.h += np.where(ha & (lab == 1), np.abs(c.noise(c.Q, .004, 2)) * .00014, 0)
+    c.h += np.where(ha & (lab == 1), np.abs(c.noise(c.Q, .007, 2)) * .00016, 0)
     c.fill(ha & (lab == 2), lin(34, 35, 41), .36)
     c.fill(ha & (lab == 3), np.array(PEARL) * .94, .42)
     c.fill(ha & (lab == 4), lin(38, 39, 45), .70)
@@ -563,10 +565,10 @@ def straps(c, geo):
     w = .049
     e = np.minimum(u, 1 - u) * w
     c.fill(pad, lin(50, 51, 59), .74)
-    ph = np.hypot((((u - .5) * w / .0040) % 1 - .5), ((v / .0040 + (np.floor((u - .5) * w / .0040) % 2) * .5) % 1 - .5)) * .0040
+    ph = np.hypot((((u - .5) * w / .0058) % 1 - .5), ((v / .0058 + (np.floor((u - .5) * w / .0058) % 2) * .5) % 1 - .5)) * .0058
     f = np.where(pad & (e > .0085), 1, 0)
-    c.h -= (f * np.exp(-(ph / .0010) ** 2) * .0007).astype(np.float32)
-    c.albedo *= (1 - .35 * f * np.exp(-(ph / .0012) ** 2))[:, None]
+    c.h -= (f * np.exp(-(ph / .0014) ** 2) * .0009).astype(np.float32)
+    c.albedo *= (1 - .35 * f * np.exp(-(ph / .0016) ** 2))[:, None]
     c.groove(np.where(pad, np.abs(e - .0085), 9).astype(np.float32), .0004, .0008, .0012)
     c.fill(np.where(pad & (e < .0080), 1, 0), lin(37, 38, 44), .55)
     c.stitch(np.where(pad, np.abs(e - .0060), 9).astype(np.float32), v, .0, color=thread)
@@ -609,15 +611,15 @@ def wear(c, cloth, big, mid, fine, geo):
     r, size = c.r, c.size
     y = c.Q[:, 1]
     # folds: a shade rougher in the valleys, a touch polished on the ridges
-    Ni = r.image(c.N)
-    rho = r.image(c.rho)
-    sm = gaussian_filter(Ni, (3, 3, 0))
-    Pi = r.image(c.P)
-    dNx, dNy = np.roll(sm, -4, 1) - np.roll(sm, 4, 1), np.roll(sm, -4, 0) - np.roll(sm, 4, 0)
-    dPx, dPy = np.roll(Pi, -4, 1) - np.roll(Pi, 4, 1), np.roll(Pi, -4, 0) - np.roll(Pi, 4, 0)
-    s2 = (8 / rho) ** 2
-    H = np.clip((np.sum(dNx * dPx, 2) + np.sum(dNy * dPy, 2)) / s2, -160, 160) * .5      # mean curvature, 1/m, + = ridge
-    H = r.take(gaussian_filter(H.astype(np.float32), 1.2))
+    rho = r.image(c.rho.astype(np.float32))
+    H = np.zeros((size, size), np.float32)
+    for k in range(3):                                      # mean curvature, 1/m, + = ridge
+        A, B = gaussian_filter(r.image(c.N[:, k]), 3), r.image(c.P[:, k])
+        for ax in (0, 1):
+            H += (np.roll(A, -4, ax) - np.roll(A, 4, ax)) * (np.roll(B, -4, ax) - np.roll(B, 4, ax))
+    del A, B
+    H = np.clip(H / (8 / rho) ** 2, -160, 160) * .5
+    H = r.take(gaussian_filter(H, 1.2))
     c.curv = H
     val, rid = np.clip(-H / 40, 0, 1), np.clip(H / 60, 0, 1)
     c.rough += np.where(cloth, .10 * val - .03 * rid, 0)

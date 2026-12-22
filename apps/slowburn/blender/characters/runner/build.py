@@ -112,8 +112,10 @@ def main():
     a.add_argument('--size', type=int, default=2048)
     a.add_argument('--draft', action='store_true')
     a.add_argument('--sims', action='store_true')
+    a.add_argument('--out', default=OUT, help='where drafts and the uncompressed maps go')
     a.add_argument('--fresh-ao', action='store_true')
     a.add_argument('--no-ao', action='store_true')
+    a.add_argument('--keep-ao', action='store_true', help='reuse the last occlusion bake after small changes')
     a.add_argument('--quality', type=int, nargs=3, default=(78, 80, 78))
     o = a.parse_args()
     t0 = time.time()
@@ -128,39 +130,47 @@ def main():
     for p in parts:
         if p.zone.min() == Z.LINING or (p.name.startswith(('tail', 'peplum', 'hood'))):
             p.zone_density = {Z.LINING: .40}
-    ppm, fill = m.unwrap(o.size, margin=max(3, o.size * 5 // 2048))
+    ppm, fill = m.unwrap(o.size, margin=5)
     say(f'packed: {ppm:.0f} px per metre, {fill * 100:.0f}% used')
     m.finish()
     say(f'{len(m.T)} triangles, {len(m.P)} vertices, tangent splits {m.tangent_split * 100:.2f}%')
     d = m.dense()
     key = hashlib.md5(np.round(d['V'], 5).tobytes() + np.round(d['W'], 3).tobytes()).hexdigest()[:12]
-    fn = f'{CACHE}/ao_{key}.npy'
+    fn = f'{CACHE}/ao.npz'
+    if os.path.exists(f'{CACHE}/ao_{key}.npy'):
+        np.savez(fn, key=key, V=d['V'], ao=np.load(f'{CACHE}/ao_{key}.npy'))
+        os.remove(f'{CACHE}/ao_{key}.npy')
+    old = np.load(fn) if os.path.exists(fn) else None
     if o.no_ao:
         d['ao'] = np.ones(len(d['V']))
-    elif os.path.exists(fn) and not o.fresh_ao:
-        d['ao'] = np.load(fn)
+    elif old is not None and str(old['key']) == key and not o.fresh_ao:
+        d['ao'] = old['ao']
+    elif old is not None and o.keep_ao:
+        # small changes: carry the last bake over to the new surface
+        dd, i = cKDTree(old['V']).query(d['V'], k=4)
+        w = 1 / (dd + 5e-4) ** 2
+        d['ao'] = np.sum(old['ao'][i] * w, 1) / w.sum(1)
+        say('occlusion carried over from the last bake')
     else:
         rest = rig.fk(*bd.CORE.rest())
-        cl = Clips()
-        run = rig.fk(*cl.pose('Jog_Fwd_Loop', u=.25))
-        d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .25), (*run, .25)], 32, .28)
-        for f in os.listdir(CACHE):
-            if f.startswith('ao_'):
-                os.remove(f'{CACHE}/{f}')
-        np.save(fn, d['ao'])
+        run = rig.fk(*Clips().pose('Jog_Fwd_Loop', u=.25))
+        d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .25), (*run, .25)], 24, .28)
+        np.savez(fn, key=key, V=d['V'], ao=d['ao'])
     say('occlusion', np.percentile(d['ao'], [5, 50, 95]).round(2))
-    cv = Canvas(m, d, o.size)
+    cv = Canvas(m, d, o.size, keep=('gx', 'gy', 'u', 'v', 'edge', 'arm'))
+    del d
     say(f'canvas {cv.n / 1e6:.2f} M texels')
     geo = geometry(rig, parts)
     sculpt_detail(cv, rig, parts, geo, pose)
     PT.paint(cv, geo)
     say('painted')
     al, nr, mk = cv.compose()
-    out = OUT if o.draft else CHARS
+    tmp = o.out
+    out = tmp if o.draft else CHARS
     os.makedirs(out, exist_ok=True)
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(tmp, exist_ok=True)
     for n, im in (('albedo', al), ('nrm', nr), ('mask', mk)):
-        Image.fromarray(im).save(f'{OUT}/runner_{n}.png', compress_level=1)
+        Image.fromarray(im).save(f'{tmp}/runner_{n}.png', compress_level=1)
     size = 0
     if not o.draft:
         for n, im, q in zip(('albedo', 'nrm', 'mask'), (al, nr, mk), o.quality):
@@ -168,9 +178,10 @@ def main():
             size += b
             say(f'runner_{n}.avif {b / 1024:.0f} KB')
     size += m.export(f'{out}/runner.glb')
-    if out != OUT:
-        m.export(f'{OUT}/runner.glb')
-    say(f'total {size / 1e6:.2f} MB -> {out}')
+    if out != tmp:
+        m.export(f'{tmp}/runner.glb')
+    import resource
+    say(f'total {size / 1e6:.2f} MB -> {out}; peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB, CPU {time.process_time():.0f} s')
 
 
 if __name__ == '__main__':

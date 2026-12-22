@@ -1,6 +1,7 @@
 /** The mixing desk: buses, two reverbs, the master chain. Built on any BaseAudioContext, so tests can render it offline. */
+import { lerp } from '../core/math';
 import { cfg, type BusName } from './config';
-import { impulse } from './reverb';
+import { growRoom, roomNow } from './mixer';
 
 /**
  * Glide a parameter without letting its automation list grow: some engines walk the whole list every 128 samples, and we
@@ -27,6 +28,8 @@ export class Graph {
   readonly worldLp: BiquadFilterNode;
   readonly heroLp: BiquadFilterNode;
   readonly ambience: GainNode;
+  /** The world and its echoes: what falls silent in the held breath before time lands. */
+  private readonly air: GainNode;
   /** Everything that stops when the game is paused. */
   readonly live: GainNode;
   readonly sfx: GainNode;
@@ -89,25 +92,26 @@ export class Graph {
     // ---- effects
     this.sfx = gain(1, this.sum);
     this.live = gain(1, this.sfx);
-    const burnOut = gain(cfg.wet.burn!, this.live);
+    this.air = gain(1, this.live);
+    const burnOut = gain(cfg.wet.burn!, this.air);
     const burn = ctx.createConvolver();
     burn.normalize = false;
-    burn.buffer = this.impulse('burn');
     burn.connect(burnOut);
+    this.hang('burn', burn);
     const burnTone = ctx.createBiquadFilter(); // keep the low end of the long tail out of the way of the kick and the drop
     burnTone.type = 'highpass';
     burnTone.frequency.value = 190;
     burnTone.connect(burn);
     this.burnSend = gain(0, burnTone);
     this.musicBurn = gain(0, burnTone);
-    this.worldLp = lowpass(this.live);
-    this.heroLp = lowpass(this.live);
+    this.worldLp = lowpass(this.air);
+    this.heroLp = lowpass(this.air);
     this.worldLp.connect(this.burnSend);
     this.heroLp.connect(this.burnSend);
     const b = cfg.buses;
     this.bus = { world: gain(b.world, this.worldLp), hero: gain(b.hero, this.heroLp), over: gain(b.over, this.live), ui: gain(b.ui, this.sfx) };
     this.ambience = gain(b.ambience, this.bus.world);
-    this.roomOut = gain(0.3, this.live);
+    this.roomOut = gain(0.3, this.air);
     this.room = ctx.createConvolver();
     this.room.normalize = false;
     this.room.connect(this.roomOut);
@@ -129,33 +133,51 @@ export class Graph {
     this.setRoom('street');
   }
 
-  private impulse(name: string): AudioBuffer {
-    let b = this.impulses.get(name);
-    if (!b) {
-      const [l, r] = impulse(cfg.rooms[name]!, this.ctx.sampleRate, name.length * 131 + 7);
-      b = this.ctx.createBuffer(2, l.length, this.ctx.sampleRate);
-      b.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
-      b.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
-      this.impulses.set(name, b);
-    }
-    return b;
+  /** Put a reverb in a convolver: now if it has been grown already, otherwise the moment it is. */
+  private hang(name: string, into: ConvolverNode): void {
+    const rate = this.ctx.sampleRate;
+    const put = ([l, r]: [Float32Array, Float32Array]): void => {
+      if (into === this.room && this.roomName !== name) return;
+      let b = this.impulses.get(name);
+      if (!b) {
+        b = this.ctx.createBuffer(2, l.length, rate);
+        b.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
+        b.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
+        this.impulses.set(name, b);
+      }
+      into.buffer = b;
+    };
+    const ready = roomNow(name, rate);
+    if (ready) put(ready);
+    else void growRoom(name, cfg.rooms[name]!, rate).then(put).catch(() => undefined);
   }
 
   setRoom(name: string): void {
     if (name === this.roomName || !cfg.rooms[name]) return;
     this.roomName = name;
-    this.room.buffer = this.impulse(name);
+    this.hang(name, this.room);
     jump(this.roomOut.gain, cfg.wet[name] ?? 0.3, this.ctx.currentTime);
   }
 
-  /** burn 0..1: muffle the world, open the long reverb. */
+  /** burn 0..1: muffle the world and move it back, open the long reverb. Slowed sounds overlap far more, so they must be quieter. */
   setBurn(burn: number, t: number): void {
     const b = cfg.burn;
     const mix = (hz: number): number => 20000 * Math.pow(hz / 20000, burn);
     to(this.worldLp.frequency, mix(b.worldHz), t, 0.02);
     to(this.heroLp.frequency, mix(b.heroHz), t, 0.02);
+    to(this.bus.world.gain, cfg.buses.world * lerp(1, b.worldLevel, burn), t, 0.03);
+    to(this.bus.hero.gain, cfg.buses.hero * lerp(1, b.heroLevel, burn), t, 0.03);
     to(this.burnSend.gain, burn * cfg.wet.sfxBurn!, t, 0.03);
     to(this.musicBurn.gain, burn * cfg.wet.musicBurn!, t, 0.05);
+  }
+
+  /** All the air goes out of the room... */
+  hush(t: number): void {
+    to(this.air.gain, 0.07, t, 0.010);
+  }
+  /** ...and comes back. */
+  breathe(t: number, tau: number): void {
+    to(this.air.gain, 1, t, tau);
   }
 
   /** The music steps back for a moment. Overlapping calls keep the deepest. */

@@ -15,8 +15,8 @@ export type HintId = (typeof ORDER)[number];
 const STAY: Record<HintId, number> = { move: 9, look: 8, shoot: 7, burn: 6, juggle: 2.6, dive: 5, swap: 5 };
 
 const THUMB = `<svg class="sb-thumb" viewBox="0 0 150 190" aria-hidden="true"><defs>
-  <linearGradient id="sbThumbFill" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#f2f4ff" stop-opacity=".34"/><stop offset=".85" stop-color="#f2f4ff" stop-opacity="0"/></linearGradient>
-  <linearGradient id="sbThumbLine" x1=".2" y1="0" x2=".8" y2="1"><stop offset=".1" stop-color="#f2f4ff" stop-opacity=".95"/><stop offset=".8" stop-color="#f2f4ff" stop-opacity="0"/></linearGradient></defs>
+  <linearGradient id="sbThumbFill" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#f2f4ff" stop-opacity=".22"/><stop offset=".85" stop-color="#f2f4ff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="sbThumbLine" x1=".2" y1="0" x2=".8" y2="1"><stop offset=".1" stop-color="#f2f4ff" stop-opacity=".8"/><stop offset=".8" stop-color="#f2f4ff" stop-opacity="0"/></linearGradient></defs>
   <path d="M14 47C9 22 24 5 44 5C63 5 76 18 78 38C80 58 92 80 112 104L146 146L92 190L58 142C40 112 19 78 14 47Z" fill="url(#sbThumbFill)" stroke="url(#sbThumbLine)" stroke-width="2.4"/>
   <path d="M29 30C29 17 38 12 47 13C58 14 65 21 65 32C65 40 60 45 52 46C40 47 30 42 29 30Z" fill="none" stroke="url(#sbThumbLine)" stroke-width="1.8"/></svg>`;
 const ghost = (cls: string): string => `<div class="sb-ghost ${cls}"><i class="sb-ghost__touch"></i><div class="sb-ghost__hand">${THUMB}</div></div>`;
@@ -33,7 +33,7 @@ export class Hints {
   private fight = 0;
   private airborne = 0;
   private diveAfter = 0;
-  private from = { moved: 0, turned: 0, shots: 0, swaps: 0 };
+  private from = { moved: 0, turned: 0, shots: 0, touched: 0, swaps: 0 };
   /** Off for labs and replays. */
   enabled = true;
 
@@ -49,7 +49,10 @@ export class Hints {
       this.finish('dive');
     });
     bus.on('style', (e) => void (e.kind === 'juggle' && this.finish('juggle')));
-    bus.on('enemyDown', () => void (this.airborne = 1.1));
+    bus.on('enemyDown', () => {
+      this.airborne = 1.1;
+      if (this.now === 'shoot') this.finish('shoot'); // whatever they did, it worked
+    });
     this.mark();
   }
 
@@ -76,7 +79,7 @@ export class Hints {
   hide(): void {
     this.now = null;
     this.gap = T.next;
-    this.el.className = 'sb-hints';
+    this.el.classList.remove('is-on'); // it fades where it is
     this.mark();
   }
   show(h: HintId): void {
@@ -94,7 +97,7 @@ export class Hints {
     const did = this.input.did;
     if (did.moved - this.from.moved > 0.35) this.finish('move');
     if (did.turned - this.from.turned > 0.5) this.finish('look');
-    if (this.now === 'shoot' && did.shots > this.from.shots) this.finish('shoot');
+    if (this.now === 'shoot' && did.touched > this.from.touched) this.finish('shoot');
     if (this.now === 'swap' && did.swaps > this.from.swaps) this.finish('swap');
     this.fight = s.enemiesLeft > 0 ? this.fight + dt : 0;
     this.airborne = Math.max(0, this.airborne - dt);

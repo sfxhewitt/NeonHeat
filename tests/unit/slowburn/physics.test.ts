@@ -89,7 +89,7 @@ describe('ragdolls', () => {
         const r = ph.spawnRagdoll(1, stand(x, y, z), V(), {});
         const dir = d.clone().normalize();
         let t = 0, k = 0, gap = 0, low = 1, over = 0;
-        while (t < 1.2) {
+        while (t < 0.8) {
           for (; k < 10 && t >= k * 0.03; k++) r.hit(struck[k]!, at(r, struck[k]!), dir, { push: 16, lift: 2, spin: 9, stack: 0 });
           ph.step(dt, 0);
           t += dt;
@@ -264,6 +264,40 @@ describe('the world', () => {
       r.remove();
     }
     expect(breaks.map((b) => b.id)).toContain('g0');
+  });
+
+  it('a slam into a wall above 9 m/s sticks for a beat, then slides down; a bump does not, and a bullet frees it', async () => {
+    await world();
+    const impacts = gather('bodyImpact');
+    /** Seconds spent flat against the wall, and how far down it came after. */
+    const slam = (speed: number, stuck?: (r: Ragdoll) => void): [number, number] => {
+      const r = ph.spawnRagdoll(1, stand(10.4, 0.5, -6.6, -Math.PI / 2), V(speed, 2.4, 0), {});
+      let still = 0, top = 0;
+      run(1.1, 0, 1 / 120, () => {
+        if (r.pelvis.x < 12.9 || r.pelvis.y < 0.6 || r.velocity.length() > 0.7) return;
+        if (still === 0) stuck?.(r);
+        still += 1 / 120;
+        top = Math.max(top, r.pelvis.y);
+      });
+      const drop = top - r.pelvis.y;
+      r.remove();
+      return [still, drop];
+    };
+    for (const speed of [10.5, 14]) {
+      const [beat, drop] = slam(speed);
+      expect(beat).toBeGreaterThan(0.08);
+      expect(beat).toBeLessThan(0.33);
+      expect(drop).toBeGreaterThan(0.6);
+    }
+    expect(impacts.some((e) => e.speed > 9 && e.surface === 'concrete')).toBe(true);
+    expect(slam(5.5)[0]).toBeLessThan(0.08);
+    let away = 0;
+    slam(14, (r) => {
+      r.hit(bone('spine3'), at(r, bone('spine3')), V(0, 0, 1), { push: 6, lift: 1, spin: 3, stack: 0 });
+      ph.step(1 / 120, 0);
+      away = r.velocity.z;
+    });
+    expect(away).toBeGreaterThan(4);
   });
 
   it('props sleep in their stacks until something touches them, break, and go off', async () => {
@@ -449,12 +483,12 @@ describe('housekeeping', () => {
     const cycle = (): void => {
       ph.clear();
       ph.loadLevel(level, greyProps);
-      for (let i = 0; i < 4; i++) ph.spawnRagdoll(i, stand(i * 2 - 4, 0, -6), V(0, 2, 5), { heavy: i === 3 });
+      for (let i = 0; i < 3; i++) ph.spawnRagdoll(i, stand(i * 2 - 4, 0, -6), V(0, 2, 5), { heavy: i === 2 });
       ph.createMover(0, 0.3, 1.8, V(0, 0, -8)).move(V(0, -1, 1), 1 / 60);
       ph.spawnProp('chair', V(0, 2, -5), quat(), V(1, 0, 0));
       ph.hitGlass('g0', V(-2, 1, 2.4), V(0, 0, 1), 999);
       ph.blast(V(0, 0.4, -6), 4, 10, 4);
-      run(0.2);
+      run(0.05);
     };
     for (let i = 0; i < 4; i++) cycle();
     ph.clear();

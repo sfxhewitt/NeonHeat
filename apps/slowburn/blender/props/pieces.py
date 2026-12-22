@@ -5,7 +5,7 @@ from armkit.geo import *
 from kit import *
 
 
-def piece(name, dens=1.0):
+def piece(name, dens=1.6):
     m = Model('piece_' + name, 0.01, dens); m.defn = None; m.type = name; return m
 
 
@@ -20,7 +20,7 @@ def plank_b(): return _plank('plank_b', 30, 9, 2.2, 5)
 def plank_c(): return _plank('plank_c', 27, 3.4, 2.0, 9)
 
 
-def _shard(name, pts, th, mat, bend=0.0, dens=1.0, c=.12):
+def _shard(name, pts, th, mat, bend=0.0, dens=1.6, c=.12):
     m = piece(name, dens); p = plate(pts, th, c, axis='y', mat=mat, tag='s', share=True)
     if bend:
         p.deform(lambda x, y, z: (x, y + bend * (x * x + .4 * z * x) / 40, z))

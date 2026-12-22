@@ -1,5 +1,5 @@
 """Build foes. usage: python3 build.py <id...> [--clay] [--fast] [--ss 2] [--ship | --out dir] [--noprev] [--clip name --frame n] [--lights studio|neon|warm|cold]
---clay: geometry previews only. --draft: 512 px, for looking at paint. --fast: 1024 px and few AO rays. --ship: write to public/assets/characters. Previews: /tmp/nh/foes/<id>_*.png."""
+--clay: geometry previews only. --draft: 512 px, for looking at paint. --fast: 1024 px and few AO rays. --good: what ships (1024 px, light on memory). --ss 2 supersamples but needs 2.5 GB. --ship: write to public/assets/characters. Previews: /tmp/nh/foes/<id>_*.png."""
 import importlib, os, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,8 +29,8 @@ def main():
     for i in ids:
         t = time.time(); m = importlib.import_module(i).build(); m.tex = 512 if '--draft' in av else m.tex; m.finish(pack=not clay)
         if clay: view.sheet(turn(m, 4, opt('--clip', ''), opt('--frame', 0), clay=True, spp=1), 4, f'{OUT}/{i}_clay.png'); print(f'{time.time() - t:.1f}s', flush=True); continue
-        draft = '--draft' in av; model.SPEED = 9 if draft or fast else 4; m.tex = 512 if draft else 1024 if fast else m.tex
-        m.bake(m.tex * opt('--ss', 1), 8 if draft else 20 if fast else 48); m.paint(); m.save(rig.CHARS if ship else opt('--out', f'{OUT}/draft' if draft else f'{OUT}/out'))
+        draft = '--draft' in av; good = '--good' in av; model.SPEED = 9 if draft or fast else 6 if good else 4; m.tex = 512 if draft else 1024 if fast else m.tex
+        m.bake(m.tex * opt('--ss', 1), 8 if draft else 20 if fast else 32 if good else 48); m.paint(); m.save(rig.CHARS if ship else opt('--out', f'{OUT}/draft' if draft else f'{OUT}/out'))
         if '--noprev' not in av: view.sheet(turn(m, 4, opt('--clip', ''), opt('--frame', 0), lights=opt('--lights', 'studio')), 4, f'{OUT}/{i}_turn.png')
         print(f'{time.time() - t:.1f}s', flush=True)
 

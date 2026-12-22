@@ -31,7 +31,8 @@ class Track {
   v = 0;
   step(target: number, tv: number, w: number, dt: number, top: number): void {
     if (dt <= 0) return;
-    const e = angleDelta(target, this.x), r = this.v - tv, b = r + w * e, k = Math.exp(-w * dt);
+    // The gap is measured against where the target was when this step began: no lag behind a steady pan.
+    const e = angleDelta(target - tv * dt, this.x), r = this.v - tv, b = r + w * e, k = Math.exp(-w * dt);
     const v = tv + (r - w * b * dt) * k, d = angleDelta(this.x, target + (e + b * dt) * k);
     const m = top * dt;
     this.x += clamp(d, -m, m);
@@ -67,7 +68,7 @@ export class BodyAnimator implements Animator {
   private readonly inert = new Inertia();
   private readonly idleClip: Clip; private readonly lowClip: Clip; private readonly jumpClip: Clip;
   private readonly in: LegsIn = { dt: 0, x: 0, y: 0, z: 0, hipYaw: 0, speed: 0, dirYaw: 0, crouch: 0, aim: 0, width: 1, step: 1, cadence: 1, turnRate: 0 };
-  private readonly armIn: ArmsIn = { dt: 0, time: 0, hold: null, aimL: 0, aimR: 0, yaw: 0, pitch: 0, swing: 0, grip: 0, elbow: 0, sway: 1, reach: 1, gun: [0, 0, 0, 0], low: null, floor: -1e9 };
+  private readonly armIn: ArmsIn = { dt: 0, time: 0, hold: null, aimL: 0, aimR: 0, yaw: 0, pitch: 0, swing: 0, grip: 0, elbow: 0, sway: 1, reach: 1, gun: [0, 0, 0, 0], low: null, blending: false, floor: -1e9 };
 
   /** Base pose: hips world rotation, then parent-relative rotations; and the hips' place relative to the feet point. */
   private readonly l = new Float32Array(N * 4);
@@ -332,6 +333,12 @@ export class BodyAnimator implements Animator {
     const jx = i.pos.x - this.lastX, jy = i.pos.y - this.lastY, jz = i.pos.z - this.lastZ;
     if (!this.started || (jx * jx + jy * jy + jz * jz > 4 && !this.ragdoll)) this.begin(i);
     this.lastX = i.pos.x; this.lastY = i.pos.y; this.lastZ = i.pos.z;
+    if (dt < 1e-5 && this.posed && !this.ragdoll) {
+      // Time stands still: so does the body, wherever it is carried.
+      for (let b = 0; b < p.length; b += 3) { p[b]! += jx; p[b + 1]! += jy; p[b + 2]! += jz; }
+      return;
+    }
+    this.posed = true;
     n.dt = dt; n.x = i.pos.x; n.y = i.pos.y; n.z = i.pos.z;
     this.legs.floor = i.pos.y;
     if (this.ragdoll) this.catchRagdoll(i);
@@ -362,8 +369,10 @@ export class BodyAnimator implements Animator {
     if (this.onStep) for (const s of SIDES) { const f = this.legs.feet[s]; if (f.fell > 0 && !this.legFree[s] && i.grounded) this.onStep(s ? 'r' : 'l', f.out[0]!, i.pos.y, f.out[2]!, f.fell); }
   }
 
+  /** A pose has been worked out since the last begin(). */
+  private posed = false;
   private begin(i: AnimInput): void {
-    this.started = true;
+    this.started = true; this.posed = false;
     this.body = i.yaw; this.bodyV = 0; this.turning = false;
     for (const t of [this.gunYaw, this.chestYaw, this.headYaw]) { t.x = i.aimYaw; t.v = 0; }
     for (const t of [this.gunPitch, this.chestPitch, this.headPitch]) { t.x = i.aimPitch; t.v = 0; }
@@ -408,7 +417,7 @@ export class BodyAnimator implements Animator {
       this.holdKey = key;
       const solo = this.styleId !== 'runner' && key === 'twins' ? 'pistol' : null;
       this.empty = !key;
-      if (key) { this.hold = holdOf(solo ?? (this.holdForced !== undefined ? (key as HoldId) : (tune.holdOf[key as WeaponId] as HoldId))); this.arms.jump(); }
+      if (key) { this.hold = holdOf(solo ?? (this.holdForced !== undefined ? (key as HoldId) : (tune.holdOf[key as WeaponId] as HoldId)), this.styleId !== 'runner'); this.arms.jump(); }
     }
     // Hands let go of a weapon gradually; only then is it forgotten.
     if (this.empty && this.hold && this.grip.x < 0.004) this.hold = null;
@@ -827,8 +836,11 @@ export class BodyAnimator implements Animator {
     return (this.held[k] = this.held[k]! + clamp(want - this.held[k]!, -3 * dt, 4.5 * dt));
   }
 
+  /** How fast a leg joint may turn (rad/s): held down while two plans are being blended, then let go again gradually. */
+  private pace = 42;
   private legwork(p: F32, q: F32): void {
     const l = this.l, floor = this.in.y;
+    this.pace = this.inert.gap > 0.12 ? 21 : Math.min(42, this.pace + 90 * this.in.dt);
     let lift = 0;
     for (const s of SIDES) {
       const t = LEG[s].a;
@@ -857,10 +869,10 @@ export class BodyAnimator implements Animator {
       if (this.legFree[s]) {
         if (lift > 0) for (let b = t; b < t + 4; b++) p[b * 3 + 1]! += lift;
         for (let j = 1; j < 4; j++) this.clear(t + j - 1, t + j, floor + CLEAR[j]!, p, q);
-        this.steady(t, p, q, this.mode === 'clip' && this.inert.gap < 0.12 ? 42 : 15);
+        this.steady(t, p, q, this.mode === 'clip' ? this.pace : Math.min(21, this.pace));
       } else {
         this.legs.solve(s, p, q, l, this.in.hipYaw);
-        if (this.legs.feet[s].state !== LOCK) this.steady(t, p, q, 42);
+        this.steady(t, p, q, this.pace);
       }
     }
   }
@@ -901,6 +913,7 @@ export class BodyAnimator implements Animator {
     n.dt = dt; n.time = this.time; n.hold = this.hold; n.aimL = clamp01(this.aimL.x); n.aimR = clamp01(this.aimR.x);
     n.yaw = this.gunYaw.x + this.offYaw.x; n.pitch = this.gunPitch.x + this.offPitch.x; n.swing = clamp01(this.swing.x); n.grip = clamp01(this.grip.x);
     n.elbow = st.elbow; n.sway = st.sway; n.reach = st.reach * (this.mode === 'dive' ? tune.dive.reach : 1); n.floor = this.mode === 'ground' ? -1e9 : i.pos.y;
+    n.blending = this.inert.gap > 0.12;
     this.arms.solve(n, p, q, this.l);
     this.pushHand(i, dt, p, q);
   }
@@ -927,6 +940,7 @@ export class BodyAnimator implements Animator {
       qRot(S, 0, q, m.a * 4, 0, 0, -1);
       H.steer(S, q, ch, dx * dn, dy * dn, dz * dn, lerp(S[0]!, sg * c * 0.7 - d * 0.6, w), lerp(S[1]!, 0.5, w), lerp(S[2]!, -sg * d * 0.7 - c * 0.6, w), dt);
       ik(m, p, q, hx, hy, hz, S[0]!, S[1]!, S[2]!);
+      this.arms.reroll(s, q, 1 - w);
       // Palm down, fingers the way the head points; turned into it, never snapped.
       qFrame(S, 4, d * sg, 0, c * sg, 0, 1, 0);
       qSlerp(S, 4, q, m.c * 4, S, 4, w);

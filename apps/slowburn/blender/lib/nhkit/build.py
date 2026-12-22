@@ -1,9 +1,13 @@
 """From records to a finished level folder: cull, unwrap, bake, denoise, encode, export, check."""
+import hashlib
 import json
 import math
 import os
+import resource
 import subprocess
 import time
+import warnings
+import zipfile
 import numpy as np
 from . import export, geo as G, mats, scene
 
@@ -12,7 +16,7 @@ PRESETS = {
     'none': dict(size=64, spp=0, pts=0, step=2.0),
     'draft': dict(size=512, spp=40, pts=64, step=2.0),
     'mid': dict(size=1024, spp=64, pts=160, step=1.5),
-    'final': dict(size=2048, spp=96, pts=320, step=1.5),
+    'final': dict(size=2048, spp=64, pts=320, step=1.5),
 }
 PAD = 3  # empty texels between charts
 
@@ -44,15 +48,15 @@ def run(level, preset, out=None):
         maps = placeholder(level, mesh, layout, vol)
     info = encode(maps, layout, out, log)
     export.write(level, mesh, layout, vol, maps, info, out)
-    log('exported')
+    log(f'exported; peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576:.2f} GB, {time.process_time():.0f} s of CPU')
     level._built = dict(mesh=mesh, layout=layout, vol=vol, maps=maps, info=info, out=out)
     if ps['spp']:
-        keep(level, mesh, layout, maps, info, out)
+        keep(level, mesh, layout, vol, maps, info, out)
     finish(level, out)
     return out
 
 
-def keep(level, mesh, layout, maps, info, out):
+def keep(level, mesh, layout, vol, maps, info, out):
     """Remember the baked level (exactly as it was encoded) so that `baked` can show it without baking again."""
     from PIL import Image
     ok = ~mesh.hidden
@@ -60,7 +64,8 @@ def keep(level, mesh, layout, maps, info, out):
     d = f'/tmp/nh/{level.id}'
     os.makedirs(d, exist_ok=True)
     np.savez(os.path.join(d, 'bake.npz'), v=mesh.g.v.astype(np.float32), n=mesh.g.n.astype(np.float32), t=mesh.g.t[ok], uv=layout.uv.astype(np.float32), tile=np.concatenate([scene.tile_uv(p) for p in mesh.parts]).astype(np.float32),
-             col=mesh.g.c.astype(np.float32), mat=np.array([p.mat for p in mesh.parts])[mesh.tpart][ok], probes=maps['probes'].astype(np.float32), probe_groups=maps['probe_groups'].astype(np.float32), **dec)
+             col=mesh.g.c.astype(np.float32), mat=np.array([p.mat for p in mesh.parts])[mesh.tpart][ok], probes=maps['probes'].astype(np.float32), probe_groups=maps['probe_groups'].astype(np.float32),
+             probe_dims=np.array(vol.dims), probe_lo=vol.lo, probe_step=vol.step, **dec)
 
 
 def finish(level, out):
@@ -87,6 +92,8 @@ def validate(level):
         bad += [f"encounter {e['id']}: no gate {g!r}" for g in e['gates'] if g not in gates]
     used = {r.group for r in level.store.emitters if r.group >= 0} | {p.grp for p in level.store.parts if p.grp >= 0}
     bad += [f'light group {g} is used but never described: call L.group({g}, colour, mode)' for g in used if g not in level.groups]
+    kinds = scene.prop_types()
+    bad += [f'no prop {t!r}. There are: {", ".join(kinds)}' for t in sorted({p.type for p in level.store.props} - set(kinds))]
     if level.start_at is None:
         bad.append('no L.start(...)')
     if level.exit_at is None:
@@ -504,7 +511,11 @@ class Stage:
         g = mesh.g
         self.surf = _image('nh_surface', size, size)
         self.mat = mats.bake_material(self.surf)
-        self.ob = scene.mesh_object('nh_level', g.v, g.n, scene.clean_tris(g.v, g.t), {'lm': layout.bake}, {'alb': np.c_[mesh.albedo, np.ones(len(g.v))]}, [self.mat])
+        # Culled triangles still block light but own no texels. All three corners must leave the atlas: one left behind on a
+        # shared vertex would drag the triangle across everybody else's texels.
+        corners = layout.bake[g.t]
+        corners[mesh.hidden] = -4.0
+        self.ob = scene.mesh_object('nh_level', g.v, g.n, g.t, {'lm': corners}, {'alb': np.c_[mesh.albedo, np.ones(len(g.v))]}, [self.mat])
         P, N = pts
         m = len(P)
         self.m = m
@@ -545,91 +556,238 @@ class Stage:
         return _pixels(self.dots)[..., :3].reshape(-1, 3)[:self.m].copy()
 
 
+class Shelf:
+    """Raw results of every pass, written after each batch of samples. A bake that is interrupted, or repeated with only the
+    lights of one pass changed, picks up what is still valid. Lives in /tmp/nh/<id>/bake."""
+
+    def __init__(self, level, size):
+        self.dir = f'/tmp/nh/{level.id}/bake'
+        self.size = size
+        os.makedirs(self.dir, exist_ok=True)
+
+    @staticmethod
+    def key(*things):
+        h = hashlib.sha1()
+        for x in things:
+            h.update(np.ascontiguousarray(x).tobytes() if isinstance(x, np.ndarray) else repr(x).encode())
+        return h.hexdigest()[:16]
+
+    def run(self, name, key, batches, spp, shoot, log):
+        """Average `batches` calls of shoot(samples, seed), saving the running sum after each."""
+        path = os.path.join(self.dir, f'{name}_{self.size}.npz')
+        done, total = 0, None
+        try:
+            with np.load(path) as z:
+                if str(z['key']) == key:
+                    done, total = int(z['done']), z['total']
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+            pass
+        if done:
+            log(f'{name}: {min(done, batches)} of {batches} batches taken from the last run')
+        while done < batches:
+            a = shoot(spp, done)
+            total = a if total is None else total + a
+            done += 1
+            tmp = f'{path}.{os.getpid()}.tmp'
+            with open(tmp, 'wb') as f:
+                np.savez(f, key=key, done=done, total=total)
+            os.replace(tmp, path)
+            log(f'{name}: batch {done} of {batches}, {spp} samples')
+        return total / done
+
+
+def _lamps(level, group):
+    """Everything about the lights of a pass that changes its result."""
+    out = []
+    for e in level.store.emitters:
+        if (e.group >= 0) == group:
+            out += [e.kind, e.group, e.light, e.area, e.cone, e.size, e.color.tolist(), None if e.pos is None else e.pos.tolist(), None if e.dir is None else np.asarray(e.dir).tolist()]
+            out += [] if e.geo is None else [e.geo.v.sum(0).tolist(), (e.geo.v ** 2).sum(0).tolist(), len(e.geo.t)]
+    return out
+
+
+def _prove(st, mesh, layout):
+    """Ask the baker where its texels are and compare with where they should be. Catches any mix-up of charts at once."""
+    pos = st.surface(1, 'POSITION')
+    g, n = mesh.g, layout.size
+    t = np.flatnonzero(~mesh.hidden & (layout.bake[g.t].min((1, 2)) > 0))
+    uv = layout.bake[g.t[t]] * n
+    e0, e1 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    t = t[np.abs(e0[:, 0] * e1[:, 1] - e0[:, 1] * e1[:, 0]) > 12]  # comfortably larger than a texel
+    if not len(t):
+        return 0.0
+    c = layout.bake[g.t[t]].mean(1) * n
+    i = np.floor(c).astype(int)
+    a = pos[i[:, 1], i[:, 0]]
+    far = np.linalg.norm(a[:, :3] - g.v[g.t[t]].mean(1), axis=1)
+    bad = float(((far > 1.2 / layout.density / 0.25) | (a[:, 3] < 0.5)).mean())
+    if bad > 0.01:
+        raise SystemExit(f'nhkit bug: {bad * 100:.1f}% of the lightmap belongs to the wrong surface (median {np.median(far):.2f} m off)')
+    return bad
+
+
 def bake(level, mesh, layout, vol, ps, log):
     P, N, tex = layout.points
     vp, vn = vol.points()
-    st = Stage(level, mesh, layout, (np.r_[P, vp], np.r_[N, vn]), ps['size'])
+    size, k = ps['size'], len(P)
+    st = Stage(level, mesh, layout, (np.r_[P, vp], np.r_[N, vn]), size)
+    cy, shelf = st.sc.cycles, Shelf(level, size)
+    shape = shelf.key(mesh.g.v, mesh.g.n, mesh.g.t, mesh.hidden, layout.bake, P, N, vp)
     nrm = st.surface(1, 'NORMAL')
     cover = nrm[..., 3] > 0.5
+    log(f'layout proved: {_prove(st, mesh, layout) * 100:.2f}% of triangles off, {cover.mean() * 100:.0f}% of texels in use')
+
     # Which texels lie inside other solids? Those borrow from their neighbours, which is what stops leaks along wall feet.
-    m0, m1 = st.mat, st.dot_mat
-    st.ob.data.materials[0], st.pt.data.materials[0] = mats.backface_material(st.surf), mats.backface_material(st.dots)
-    st.lights(groups=-1, key=None, sky=False)
-    for o in [o for o in st.sc.objects if o.name.startswith(('nh_glow', 'nh_lamp'))]:
-        o.hide_render = True
-    b0, st.sc.cycles.max_bounces = st.sc.cycles.max_bounces, 1
-    inside, crack = np.moveaxis(st.surface(32)[..., :2], -1, 0)
-    pin = st.points(48)[:, 0]
-    st.sc.cycles.max_bounces = b0
-    st.ob.data.materials[0], st.pt.data.materials[0] = m0, m1
+    def inside_(spp, seed):
+        m0, m1, b0 = st.mat, st.dot_mat, cy.max_bounces
+        st.ob.data.materials[0], st.pt.data.materials[0] = mats.backface_material(st.surf), mats.backface_material(st.dots)
+        st.lights(groups=-1, key=None, sky=False)
+        for o in [o for o in st.sc.objects if o.name.startswith(('nh_glow', 'nh_lamp'))]:
+            o.hide_render = True
+        cy.max_bounces = 1
+        a, d = st.surface(spp)[..., :2], st.points(48)[:, :2]
+        cy.max_bounces = b0
+        st.ob.data.materials[0], st.pt.data.materials[0] = m0, m1
+        return np.concatenate([a.reshape(-1, 2), d])
+
+    r = shelf.run('buried', shelf.key(shape), 1, 32, inside_, log)
+    (inside, crack), pin = np.moveaxis(r[:size * size].reshape(size, size, 2), -1, 0), r[size * size:, 0]
     valid = cover & (inside < 0.6) & (crack < 0.74)
+    log(f'{(cover & ~valid).sum() / max(cover.sum(), 1) * 100:.1f}% of those are buried')
     # A texel that is only partly covered gets no light from its buried samples: scale the rest up.
     lift = (1 / np.clip(1 - np.where(inside < 0.02, 0, inside), 0.4, 1))[..., None].astype(np.float32)
-    log(f'prepared: {cover.mean() * 100:.0f}% of texels in use, {(cover & ~valid).sum() / max(cover.sum(), 1) * 100:.1f}% buried')
-    st.lights(groups=-1, key='bounce')
-    base, bp = st.surface(ps['spp'])[..., :3] * lift, st.points(ps['pts'])
-    log(f'steady light baked, {ps["spp"]} samples')
+
+    def shots(name, tag, spp, pts, **lights):
+        """One light pass: surfaces in batches, then the sample points."""
+        ready = []
+
+        def once():
+            if not ready:
+                st.lights(**lights)
+                ready.append(1)
+
+        def surf(n, seed):
+            once()
+            cy.seed = seed * 7 + 1
+            return st.surface(n)[..., :3]
+
+        def dots(n, seed):
+            once()
+            cy.seed = seed * 7 + 3
+            return st.points(n)
+
+        n = max(1, round(spp / 32))
+        a = shelf.run(name, tag, n, max(8, round(spp / n)), surf, log)
+        n = max(1, round(pts / 160))
+        return a * lift, shelf.run(f'{name}_points', tag, n, max(8, round(pts / n)), dots, log)
+
+    sky = [None if x is None else np.asarray(x).tolist() for x in level.sky_light]
+    keyed = None if level.key is None else {a: np.asarray(b).tolist() if isinstance(b, np.ndarray) else b for a, b in level.key.items() if a not in ('volumetric', 'range')}
+    base, bp = shots('base', shelf.key(shape, mesh.albedo, _lamps(level, False), sky, keyed, ps['spp'], ps['pts']), ps['spp'], ps['pts'], groups=-1, key='bounce')
     grp, gp = np.zeros_like(base), np.zeros_like(bp)
     if any(e.group >= 0 for e in level.store.emitters):
         w = np.zeros((3, 3))
-        for k in range(3):
-            c = level.groups[k]['color'] if k in level.groups else np.ones(3)
-            w[k] = c / max(c.sum(), 1e-6)
-        st.albedo(np.clip(mesh.albedo @ w.T, 0, 0.85))
-        st.lights(groups='rgb', key=None, sky=False)
-        grp, gp = st.surface(max(8, int(ps['spp'] * 0.75)))[..., :3] * lift, st.points(ps['pts'])
-        log('light groups baked')
-    k = len(P)
-    out = dict(raw=(base, grp), valid=valid, cover=cover, normal=nrm[..., :3] * 2 - 1)
-    dn = []
-    for img, dots in ((base, bp[:k]), (grp, gp[:k])):
-        a = tidy(img, valid, cover, layout, nrm[..., :3] * 2 - 1)
-        if k:
-            good = pin[:k] < 0.3
-            d = _smooth_rows(dots, tex, good)
-            for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1), (-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)):  # own texel last
-                a[tex[:, 1] + dy, tex[:, 0] + dx] = d
-        dn.append(a)
-    out['base'], out['groups'] = dn
+        for i in range(3):
+            c = level.groups[i]['color'] if i in level.groups else np.ones(3)
+            w[i] = c / max(c.sum(), 1e-6)
+        alb = np.clip(mesh.albedo @ w.T, 0, 0.85)
+        st.albedo(alb)
+        grp, gp = shots('groups', shelf.key(shape, alb, _lamps(level, True), w, ps['spp'], ps['pts']), ps['spp'] * 0.75, ps['pts'], groups='rgb', key=None, sky=False)
+    del st
+    scene.boot()  # the scene is no longer needed: give its memory back before the big arrays come
+    out = dict(valid=valid, cover=cover)
+    good = valid.copy()
+    good[tex[:, 1], tex[:, 0]] = pin[:k] < 0.6
+    n3 = nrm[..., :3] * 2 - 1
+    out['base'], out['groups'] = (tidy(img, dots, tex, good, valid, layout, n3, split) for img, dots, split in ((base, bp[:k], False), (grp, gp[:k], True)))
     log('denoised')
     n = len(vol.p)
     eb, eg = bp[k:].reshape(n, 6, 3), gp[k:].reshape(n, 6, 3)
     vol.ok &= pin[k:].reshape(n, 6).mean(1) < 0.4
-    sh, gr = vol.heal(vol.fit(eb).reshape(n, -1)).reshape(n, 4, 3), vol.heal(eg.mean(1))
-    out['probes'], out['probe_groups'] = sh, gr
+    out['probes'], out['probe_groups'] = vol.heal(vol.fit(eb).reshape(n, -1)).reshape(n, 4, 3), vol.heal(eg.mean(1))
     return out
 
 
-def _smooth_rows(d, tex, good):
-    """Light smoothing along rows of texels; buried ones copy the nearest good neighbour in the row."""
-    out = d.copy()
-    key = tex[:, 1] * 100000 + tex[:, 0]
-    o = np.argsort(key)
-    brk = np.flatnonzero(np.diff(key[o]) != 1) + 1
-    for run_ in np.split(o, brk):
-        g = good[run_]
-        x = d[run_]
-        if g.any() and not g.all():
-            i = np.arange(len(run_))
-            x = np.stack([np.interp(i, i[g], x[g, c]) for c in range(3)], 1)
-        for step in (1, 2, 1) if len(run_) > 2 else ():  # edge-preserving: neighbours count less the more they differ
-            y = np.pad(x, ((step, step), (0, 0)), 'edge')
-            acc, wt = x * 1.0, np.ones(len(x))
-            m = x.max(1) + 1e-4
-            for q in (y[:-2 * step], y[2 * step:]):
-                w = 0.7 * np.exp(-((q.max(1) - m) / (0.3 * np.maximum(m, q.max(1)) + 0.004)) ** 2)
-                acc += q * w[:, None]
-                wt += w
-            x = acc / wt[:, None]
-        out[run_] = x
-    return out
-
-
-def tidy(img, valid, cover, layout, nrm):
-    """Fill buried texels and gutters, denoise, then fill again from clean neighbours."""
+def tidy(img, dots, tex, good, valid, layout, nrm, split):
+    """Raw light -> clean light. Buried texels and gutters borrow from their chart; broad charts go through the denoiser; narrow
+    ones, where it would take noise for texture, are smoothed within themselves."""
     a = fill(img, valid, layout)
-    d = denoise(a, nrm)
-    return fill(np.maximum(d, 0), valid, layout)
+    a[tex[:, 1], tex[:, 0]] = dots
+    N = layout.size
+    ids = np.zeros((N, N), np.int32)
+    narrow = np.zeros(layout.n + 1, bool)
+    for i in range(layout.n):
+        w, h = layout.wh[i][::-1] if layout.rot[i] else layout.wh[i]
+        x, y = layout.pos[i]
+        if layout.small[i]:
+            (x, y), w, h = layout.mpos[i], int(layout.wh[i].max()), 1
+        ids[y:y + h, x:x + w] = i + 1
+        narrow[i + 1] = min(w, h) < 24
+    even = even_out(a, ids, good, narrow, split)
+    d = np.maximum(denoise(even, nrm), 0)
+    pick = narrow[ids]
+    d[pick] = even[pick]
+    d = fill(d, valid, layout)
+    v = even[tex[:, 1], tex[:, 0]]
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1), (-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)):  # a rim round small charts; own texel last
+        d[tex[:, 1] + dy, tex[:, 0] + dx] = v
+    return d
+
+
+def even_out(a, ids, good, narrow, split):
+    """Edge-preserving smoothing (a-trous, 3 x 3 at growing steps) that never looks beyond a chart and measures each chart's own noise.
+    split = the channels are separate lights and must not steer each other."""
+    h, w, _ = a.shape
+    A, I = a.reshape(-1, 3).astype(np.float32).copy(), ids.ravel()
+    at = np.flatnonzero(narrow[I] & (I > 0))
+    if not len(at):
+        return a
+    y, x = np.divmod(at, w)
+    me, own = I[at], np.where(good.ravel(), 1.0, 0.02).astype(np.float32)
+    log2 = lambda v: np.log2((v if split else v.mean(-1, keepdims=True)) + 0.004)
+
+    def near(dy, dx):
+        ok = (x + dx >= 0) & (x + dx < w) & (y + dy >= 0) & (y + dy < h)
+        j = np.where(ok, at + dy * w + dx, at)
+        return j, (I[j] == me) & (j != at)
+
+    # stray bright samples: nothing may outshine the typical neighbour by much
+    ring = np.stack([np.where(same[:, None], A[j], np.nan) for j, same in (near(*q) for q in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)))])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)  # a lone texel has no neighbours
+        mid = np.nanmedian(ring, axis=0)
+    A[at] = np.where(np.isnan(mid), A[at], np.minimum(A[at], mid * 1.8 + 0.01))
+    # noise of each chart: typical difference between neighbours, in stops
+    f = np.zeros((len(A), 3 if split else 1), np.float32)
+    f[at] = log2(A[at])
+    num, cnt = np.zeros((len(narrow), f.shape[1])), np.zeros(len(narrow))
+    for dy, dx in ((0, 1), (1, 0)):
+        j, same = near(dy, dx)
+        df = np.minimum(np.abs(f[j[same]] - f[at[same]]), 1.5)
+        for c in range(f.shape[1]):
+            num[:, c] += np.bincount(me[same], df[:, c], len(narrow))
+        cnt += np.bincount(me[same], minlength=len(narrow))
+    sigma = np.clip(0.886 * num / np.maximum(cnt, 1)[:, None], 0.03, 0.9)[me].astype(np.float32)
+    for step, keen in ((1, 1.6), (2, 1.1), (4, 0.8), (8, 0.6), (1, 0.6)):
+        # compare smoothed values, or the noise itself would decide who is alike
+        g = np.zeros_like(A)
+        g[at] = A[at]
+        acc, wt = A[at] * 1.0, np.ones(len(at), np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            j, same = near(dy, dx)
+            acc += A[j] * same[:, None]
+            wt += same
+        g[at] = acc / wt[:, None]
+        f[at] = log2(g[at])
+        k0 = own[at][:, None]
+        acc, wt = A[at] * k0, np.broadcast_to(k0, (len(at), f.shape[1])).copy()
+        for dy, dx, k in ((0, 1, .6), (0, -1, .6), (1, 0, .6), (-1, 0, .6), (1, 1, .36), (1, -1, .36), (-1, 1, .36), (-1, -1, .36)):
+            j, same = near(dy * step, dx * step)
+            q = k * own[j][:, None] * same[:, None] * np.exp(-0.5 * ((f[j] - f[at]) / (sigma * keen)) ** 2)
+            acc += A[j] * q
+            wt += q
+        A[at] = acc / wt
+    return A.reshape(a.shape)
 
 
 def fill(img, valid, layout):
@@ -677,7 +835,7 @@ def encode(maps, layout, out, log):
         E = maps[key][::-1]
         v = maps['valid'][::-1]
         top = E.max(-1)[v] if v.any() else E.max(-1)
-        rng = float(max(np.percentile(top, 99.7), 0.02)) if top.size else 1.0
+        rng = float(np.clip(np.percentile(top, 99.7), 0.02, 4.0)) if top.size else 1.0  # above 4 everything is white on screen
         c = np.sqrt(np.clip(E / rng, 0, 1))
         img = np.round(c * 255).astype(np.uint8)
         f, size, how = _save(img, v, os.path.join(out, name))
@@ -692,19 +850,20 @@ def _save(img, used, stem):
     for e in ('avif', 'webp', 'png'):
         if os.path.exists(f'{stem}.{e}'):
             os.remove(f'{stem}.{e}')
-    im = Image.fromarray(img, 'RGB')
+    im = Image.fromarray(img)
     best = None
-    for q in (72, 80, 86, 91, 95):
+    for q in (78, 88, 95):
         b = io.BytesIO()
-        im.save(b, 'AVIF', quality=q, subsampling='4:4:4', speed=5, range='full')
+        im.save(b, 'AVIF', quality=q, subsampling='4:4:4', speed=7, range='full')
         d = np.abs(np.asarray(Image.open(io.BytesIO(b.getvalue())).convert('RGB'), int) - img)[used]
-        if not d.size or (d.mean() < 0.75 and np.percentile(d, 99.5) <= 4):
-            best = ('avif', b.getvalue(), f'AVIF q{q}')
+        if not d.size or (d.mean() < 0.8 and np.percentile(d, 99.5) <= 4):
+            best = ('avif', b.getvalue(), f'AVIF q{q}, mean error {d.mean() if d.size else 0:.2f}/255')
             break
-    b = io.BytesIO()
-    im.save(b, 'WEBP', lossless=True, quality=60, method=4)
-    if best is None or len(b.getvalue()) < len(best[1]):
-        best = ('webp', b.getvalue(), 'lossless WebP')
+    if best is None or img.shape[0] <= 512:
+        b = io.BytesIO()
+        im.save(b, 'WEBP', lossless=True, quality=40, method=3)
+        if best is None or len(b.getvalue()) < len(best[1]):
+            best = ('webp', b.getvalue(), 'lossless WebP')
     with open(f'{stem}.{best[0]}', 'wb') as f:
         f.write(best[1])
     return f'{os.path.basename(stem)}.{best[0]}', len(best[1]), best[2]

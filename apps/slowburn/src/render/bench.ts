@@ -99,5 +99,12 @@ export async function pickTier(): Promise<Tier> {
   const touch = navigator.maxTouchPoints > 0;
   // Let the page paint its loading screen first.
   await new Promise((r) => setTimeout(r, 30));
-  return tierFor(measure(), memory, touch);
+  const tier = tierFor(measure(), memory, touch);
+  // Phones idle at low clocks and measure slow. The 6.9 inch iPhones (956 points) are what `max` was built for.
+  const long = Math.max(screen.width, screen.height);
+  if (/iPhone/.test(navigator.userAgent) && devicePixelRatio >= 3) {
+    if (long >= 956) return 'max';
+    if (long >= 844 && (tier === 'mid' || tier === 'low')) return 'high';
+  }
+  return tier;
 }

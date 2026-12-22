@@ -64,7 +64,10 @@ if __name__ == '__main__':
 | `tools/heavy.sh blender python3 blender/levels/x.py look street` | 480 x 220, for iterating | about 5 s |
 | `... view street` | 960 x 440, for judging | 15 to 25 s |
 | `... walk` | contact sheet of every `L.view` | about 8 s a view |
-| `... none` / `draft` / `mid` / `final` | export without light / 512 / 1024 / 2048 px lightmap | see "Status" |
+| `python3 blender/levels/x.py none` | exports without light, for walking through the layout in the game | about 30 s |
+| `... draft` / `mid` / `final` | 512 / 1024 / 2048 px lightmap: **KIT runs these**, one level at a time in the bake lane | see "Status" |
+| `python3 blender/levels/x.py light street` | after a bake: only the baked light, on grey surfaces (no queue needed) | about 3 s |
+| `tools/heavy.sh blender python3 blender/levels/x.py game street` | after a bake: baked light, materials, reflections, live key light and air. The closest to the game | about 20 s |
 
 Times are worked out from CPU time on a small test scene; with everyone working, expect several times that plus the queue. Previews are path traced with the game's textures; fog, halos, shafts and bloom are painted on and only approximate POST's. They render steady lights and groups at full brightness.
 
@@ -103,4 +106,6 @@ Waves are `(delay, when_left, 'kind@spawn spawn, faction/kind@spawn')`. A gate: 
 - Don't light with `sky` alone; it flattens everything.
 
 ## Status
-API frozen. Previews and plans work. `none/draft/mid/final` are being finished: do not run them until this line changes.
+API frozen. `mid` is safe: testroom took 387 CPU-seconds, Lantern Row (237k triangles) 492, both under 1.3 GB. `final` is being proven on testroom.
+Bakes save after every 32-sample batch in `/tmp/nh/<id>/bake`: an interrupted one carries on, and one with unchanged geometry and lights only takes the export time (under a minute). Changing the key light re-bakes the steady pass, changing a group's lights only the group pass; moving props, spawns or colliders re-bakes nothing.
+A bake refuses to start on: unknown props or signage regions, missing spawns or gates, light groups without `L.group`, no start or exit. `node tools/level_check.mjs <id>` runs at the end of every build; errors must be fixed, warnings read.

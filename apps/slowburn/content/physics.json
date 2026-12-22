@@ -53,7 +53,8 @@
     "spin": 0.55, "minTumble": 2.2, "assist": 6, "assistLeast": 0.4, "assistMost": 1.6, "landPast": 0.42, "snap": 1.5, "knockOff": 0.8,
     "floatPast": 0.18, "floatPull": 4, "floatRate": 5, "floatGain": 6,
     "hangDrag": 1.4, 
-    "clingSpeed": 6.5, "clingTime": 0.16
+    "clingSpeed": 6.5, "clingTime": 0.16,
+    "stickSpeed": 9, "stickHard": 14, "stickTime": [0.1, 0.2], "stickDrag": 42, "stickLimbs": 0.2, "stickPress": 24, "stickMemory": 2.5, "wallSpeed": 5, "wallUpright": 0.9, "wallTilt": 0.5, "wallLeast": 0.2
   },
   "stack": { "maxSpeed": 16, "base": 3, "gain": 1, "keep": 0.35, "lift": 0.16, "minElevation": 0.2, "maxElevation": 0.95, "yank": 0.3, "keepOwn": 0.6, "spin": 0.42, "fling": 0.5 },
   "blast": { "upBias": 0.24, "maxRise": 6.2, "scatter": 0.35, "vary": [0.8, 1.2], "falloff": 0.7, "yank": 0.5, "spin": 9.5, "fling": 0.85, "flingRate": 10, "bodySize": 0.4, "behindCover": 0.3, "damage": 90, "propMass": 25, "propLeast": 0.45, "propMost": 1.35, "propSpin": 11 },

@@ -70,6 +70,16 @@ def organ(L):
                 else:
                     L.box((s * x, 23.62 - r + 0.012, z0 + 0.5), (0.13, 0.03, 0.1), mat='rubber', bevel=0.004, collide=None, lm=0.2)
                     L.lathe([(r * 1.03, 0), (r * 1.03, 0.04)], (s * x, 23.62, z0 + 0.72), seg=12, mat='brass', lm=0.2)
+        # troughs on the deck: magenta climbs the pipes from below; a batten overhead sends violet down them
+        for s in (-1, 1):
+            L.box((s * 4.75, 22.5, SZ), (3.9, 0.06, 0.16), mat='metal_painted', tint=INK, bevel=0.01, collide=None, lm=0.2)
+            with L.at((s * 4.75, 22.56, SZ + 0.09), 180):
+                L.glow_panel((0, 0, 0), 3.8, 0.12, col=MAG, intensity=5, light=3.6, group=0, tilt=-58)
+            L.box((s * 4.75, 22.1, 7.5), (4.0, 0.16, 0.14), mat='metal_painted', tint=INK, bevel=0.01, collide=None, lm=0.2)
+            for q in (-1.4, 1.4):
+                L.tube([(s * 4.75 + q, 22.1, 7.62), (s * 4.75 + q, 22.1, LH)], 0.012, 5, mat='metal_brushed', lm=0.1, shadow=False)
+            with L.at((s * 4.75, 22.19, 7.49), 180):
+                L.glow_panel((0, 0, 0), 3.9, 0.1, col=VIO, intensity=5, light=15.0, group=1, tilt=48)
         # low rank that cradles the moon
         n = 17
         for i in range(n):
@@ -86,7 +96,7 @@ def moon(L):
         # the picture is TEX's singing moon, cropped to her rim; lips and lashes stand on it as real shapes so that she
         # stays sharp from the front row, and the lips belong to the beat: she sings
         px = MOON_R / 91.2
-        disc_screen(L, region(L, 'screen_stage'), (0, 0, 0), MOON_R, 1.9, 10.0, tint_light='#ffdcb0', crop=(448.3, 116.5, 90.8))
+        disc_screen(L, region(L, 'screen_stage'), (0, 0, 0), MOON_R, 1.9, 17.0, tint_light='#ffdcb0', crop=(448.3, 116.5, 90.8))
         cz = -5.5 * px
         annulus(L, (43.8 * px, 48.8 * px), (26.6 * px, 29.6 * px), -0.03, cz, '#ff2596', 4.2, 0, 4.0)
         for q in (22, 16.5, 11, 5.5):
@@ -105,6 +115,7 @@ def moon(L):
             for k in range(16):
                 a = math.radians(k * 22.5 + 11)
                 L.tube([(math.cos(a) * (MOON_R + 0.12), math.sin(a) * (MOON_R + 0.12), 0.0), (math.cos(a) * (MOON_R + 0.5), math.sin(a) * (MOON_R + 0.5), 0.0)], 0.012, 5, mat='brass', lm=0.2, shadow=False)
+        L.collider((0, 0.02, -1.75), (3.5, 0.24, 3.5), surface='glass')  # somebody will hit the moon
         for s in (-1, 1):
             L.tube([(s * 1.5, 0.12, 2.0), (s * 1.5, 0.12, LH - MOON[2])], 0.012, 5, mat='metal_brushed', lm=0.1, shadow=False)
 

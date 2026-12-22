@@ -84,17 +84,18 @@ const solids = [];
 const fromBox = (b, tag) => {
   const q = b.q ?? ID;
   const planes = [];
-  let r = 0;
   for (let a = 0; a < 3; a++) {
     const e = [0, 0, 0];
     e[a] = 1;
     const n = rot(q, e);
     const c = n[0] * b.c[0] + n[1] * b.c[1] + n[2] * b.c[2];
     planes.push([...n, c + b.h[a]], [-n[0], -n[1], -n[2], b.h[a] - c]);
-    r += b.h[a] ** 2;
   }
   const ex = [0, 1, 2].map((i) => [0, 1, 2].reduce((s, a) => { const e = [0, 0, 0]; e[a] = b.h[a]; return s + Math.abs(rot(q, e)[i]); }, 0));
-  return { planes, min: b.c.map((c, i) => c - ex[i]), max: b.c.map((c, i) => c + ex[i]), tag };
+  const axes = [0, 1, 2].map((a) => { const e = [0, 0, 0]; e[a] = 1; return rot(q, e); });
+  const verts = [];
+  for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) verts.push([0, 1, 2].map((m) => b.c[m] + i * b.h[0] * axes[0][m] + j * b.h[1] * axes[1][m] + k * b.h[2] * axes[2][m]));
+  return { planes, min: b.c.map((c, i) => c - ex[i]), max: b.c.map((c, i) => c + ex[i]), tag, verts, edges: axes };
 };
 function fromHull(h, tag) {
   const p = [];
@@ -111,7 +112,7 @@ function fromHull(h, tag) {
     if (n[0] * c[0] + n[1] * c[1] + n[2] * c[2] > d) { n = n.map((x) => -x); d = -d; }
     if (p.every((q) => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] <= d + 1e-3) && !planes.some((o) => o[0] * n[0] + o[1] * n[1] + o[2] * n[2] > 0.9999)) planes.push([...n, d]);
   }
-  return { planes, min: [0, 1, 2].map((i) => Math.min(...p.map((x) => x[i]))), max: [0, 1, 2].map((i) => Math.max(...p.map((x) => x[i]))), tag };
+  return { planes, min: [0, 1, 2].map((i) => Math.min(...p.map((x) => x[i]))), max: [0, 1, 2].map((i) => Math.max(...p.map((x) => x[i]))), tag, verts: p, edges: [] };
 }
 level.colliders.forEach((b, i) => solids.push(fromBox(b, `collider ${i}`)));
 level.hulls.forEach((h, i) => solids.push(fromHull(h, `hull ${i}`)));
@@ -133,7 +134,7 @@ const inside = (s, p, pad = 0) => s.planes.every(([a, b, c, d]) => a * p[0] + b 
 const CELL = 0.2, R = 0.3, TALL = 1.8, STEP = 0.35;
 const { min, max } = level.bounds;
 const nx = Math.ceil((max[0] - min[0]) / CELL) + 1, nz = Math.ceil((max[2] - min[2]) / CELL) + 1;
-const all = [...solids, ...doors];
+const all = solids; // gates open sooner or later: they do not count when looking for a way through
 const spans = Array.from({ length: nx * nz }, () => []);
 for (const s of all) {
   const i0 = Math.max(0, Math.floor((s.min[0] - min[0]) / CELL)), i1 = Math.min(nx - 1, Math.ceil((s.max[0] - min[0]) / CELL));
@@ -183,12 +184,18 @@ const reached = new Map();
     while (q.length) {
       const [i, k, y] = q.pop();
       for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const a = i + di, b = k + dk;
-        if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
-        for (const t of levels[b * nx + a]) {
-          if (t - y > STEP || y - t > 1.0 || reached.has(id(a, b, t)) || !ok(a, b, t)) continue;
-          reached.set(id(a, b, t), 1);
-          q.push([a, b, t]);
+        for (let far = 1; far <= 3; far++) { // a foot steps over cracks between floors
+          const a = i + di * far, b = k + dk * far;
+          if (a < 0 || b < 0 || a >= nx || b >= nz) break;
+          let floor = false;
+          for (const t of levels[b * nx + a]) {
+            if (t - y > STEP || y - t > 1.0) continue;
+            floor = true;
+            if (reached.has(id(a, b, t)) || !ok(a, b, t)) continue;
+            reached.set(id(a, b, t), 1);
+            q.push([a, b, t]);
+          }
+          if (floor || blocked(min[0] + a * CELL, y, min[2] + b * CELL)) break;
         }
       }
     }
@@ -228,6 +235,60 @@ level.covers.forEach((c, i) => {
   if (!hit) warn(`cover ${i} ${at(c.pos)} (${c.height}) has nothing in front of it`);
 });
 level.pickups.forEach((p) => standing(`pickup ${p.kind}`, p.pos));
+/* ---------------------------------------------------------------- props: where they start */
+const propsFile = join(here, '../public/assets/props/props.json');
+const raw = existsSync(propsFile) ? JSON.parse(readFileSync(propsFile, 'utf8')) : {};
+const defs = { crate: { half: [0.35, 0.35, 0.35] }, barrel: { half: [0.29, 0.45, 0.29], shape: 'cylinder' }, chair: { half: [0.22, 0.45, 0.22] }, ...(raw.props ?? raw) };
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** How deep two convex solids overlap (separating axes), or 0. */
+function depth(a, b) {
+  for (let i = 0; i < 3; i++) if (a.min[i] >= b.max[i] || b.min[i] >= a.max[i]) return 0;
+  let best = Infinity;
+  const normals = [...a.planes, ...b.planes];
+  for (const u of a.edges) for (const v of b.edges) normals.push(cross(u, v));
+  for (const n of normals) {
+    const l = Math.hypot(n[0], n[1], n[2]);
+    if (l < 1e-4) continue;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of a.verts) { const d = dot3(v, n) / l; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+    for (const v of b.verts) { const d = dot3(v, n) / l; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    best = Math.min(best, a1 - b0, b1 - a0);
+    if (best <= 0) return 0;
+  }
+  return best;
+}
+for (const g of level.gates) if (g.start === 'closed' && !level.encounters.some((e) => e.gates.includes(g.id))) err(`gate ${g.id} starts closed and no encounter ever opens it`);
+const things = [];
+level.props.forEach((p, i) => {
+  const d = defs[p.type];
+  if (!d) return err(`prop ${i} is a ${p.type}, which props.json does not have`);
+  const round = d.shape === 'cylinder' || d.shape === 'sphere' ? 0.85 : 1; // a round thing does not fill the corners of its box
+  things.push({ ...fromBox({ c: p.pos, h: [d.half[0] * round, d.half[1], d.half[2] * round], q: p.q }, `prop ${i} (${p.type})`), p, half: d.half });
+});
+for (const t of things) {
+  let deep = 0, what = null;
+  for (const s of [...all, ...doors]) {
+    const k = depth(t, s);
+    if (k > deep) { deep = k; what = s; }
+  }
+  if (deep > 0.03) {
+    err(`${t.tag} ${at(t.p.pos)} starts ${(deep * 100).toFixed(0)} cm inside ${what.tag}`);
+    continue;
+  }
+  const foot = t.min[1], [x, , z] = t.p.pos;
+  let under = -Infinity; // the highest thing below its middle or its corners: a crate may bridge two others
+  for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const px = x + (t.edges[0][0] * u * t.half[0] + t.edges[2][0] * v * t.half[2]) * 0.8, pz = z + (t.edges[0][2] * u * t.half[0] + t.edges[2][2] * v * t.half[2]) * 0.8;
+    for (const s of [...all, ...things]) if (s !== t) { const c = column(s, px, pz); if (c && c[1] <= foot + 0.12) under = Math.max(under, c[1]); }
+  }
+  if (foot - under > 0.1) warn(`${t.tag} ${at(t.p.pos)} starts ${foot - under > 50 ? 'over nothing' : `${(foot - under).toFixed(2)} m above whatever is below it`}`);
+}
+for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) {
+  const k = depth(things[i], things[j]);
+  if (k > 0.03) warn(`${things[i].tag} and ${things[j].tag} start ${(k * 100).toFixed(0)} cm inside each other: they will jump apart`);
+}
+
 const spawnIds = new Set(level.spawns.map((s) => s.id)), gateIds = new Set(level.gates.map((g) => g.id));
 for (const e of level.encounters) {
   for (const w of e.waves) for (const x of w.enemies) if (!spawnIds.has(x.spawn)) err(`encounter ${e.id} uses spawn ${x.spawn}, which does not exist`);
@@ -289,11 +350,11 @@ if (level.lightmap.size > 2048) warn('the lightmap is larger than 2048');
 
 /* ---------------------------------------------------------------- report */
 const kb = (n) => `${(n / 1024).toFixed(0)} kB`;
-console.log(`${level.id}: ${stats}, ${(total / 1048576).toFixed(2)} MB (${Object.entries(files).map(([k, v]) => `${k} ${kb(v)}`).join(', ')})`);
-console.log(`  ${reached.size} walkable cells reached, ${level.colliders.length + level.hulls.length} colliders, ${level.spawns.length} spawns, ${level.covers.length} covers, ${level.lights.length} lights, ${level.neon.length} neons, ${cells} probes`);
-for (const w of warnings.slice(0, 30)) console.log(`  ? ${w}`);
-if (warnings.length > 30) console.log(`  ? ...and ${warnings.length - 30} more warnings`);
-for (const e of errors.slice(0, 40)) console.log(`  ! ${e}`);
-if (errors.length > 40) console.log(`  ! ...and ${errors.length - 40} more errors`);
-console.log(errors.length ? `  ${errors.length} errors` : warnings.length ? '  valid, with warnings' : '  valid');
+console.info(`${level.id}: ${stats}, ${(total / 1048576).toFixed(2)} MB (${Object.entries(files).map(([k, v]) => `${k} ${kb(v)}`).join(', ')})`);
+console.info(`  ${reached.size} walkable cells reached, ${level.colliders.length + level.hulls.length} colliders, ${level.spawns.length} spawns, ${level.covers.length} covers, ${level.lights.length} lights, ${level.neon.length} neons, ${cells} probes`);
+for (const w of warnings.slice(0, 30)) console.info(`  ? ${w}`);
+if (warnings.length > 30) console.info(`  ? ...and ${warnings.length - 30} more warnings`);
+for (const e of errors.slice(0, 40)) console.info(`  ! ${e}`);
+if (errors.length > 40) console.info(`  ! ...and ${errors.length - 40} more errors`);
+console.info(errors.length ? `  ${errors.length} errors` : warnings.length ? '  valid, with warnings' : '  valid');
 if (errors.length || (strict && warnings.length)) process.exitCode = 1;

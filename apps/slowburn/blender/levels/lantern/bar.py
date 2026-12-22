@@ -33,6 +33,7 @@ def outside(L):
         P.curtain(L, (s * 3.66, .08, 2.76), 1.62, .6, 4, RED)
     L.awning((0, -.03, 3.16), 9.4, 1.25, .44, stripes=(RED, '#e8d8b8'), stripe=.47, valance=.14, mat='plaster')
     L.hull([(x, y, z + s) for x in (-4.72, 4.72) for y, z in ((-.03, 3.16), (-1.3, 2.72)) for s in (-.05, 0)], 'fabric')
+    L.neon_tube([(-4.4, -.12, 2.93), (4.4, -.12, 2.93)], P.BULB, r=.009, intensity=8, light=.9, back=False, glow=False)  # under the awning
     for x, k, w in ((-4.55, 1.75, 'lantern_lamp'), (4.55, 1.75, 'lantern_night')):
         P.lantern(L, (x, -.95, 2.86), k, 3.2, .05, w, intensity=3.0)
     # upper floors
@@ -78,13 +79,13 @@ def bowl_sign(L, loc):
 
 def inside(L):
     L.floor((-HX, .3), (HX, D), PAVE, .3, mat='tiles', tint='#6e3a2e', wet=.5, lm=1.0)
-    o = dict(mat='plaster', tint='#a5684a', grime=.35)
+    o = dict(mat='plaster', tint='#d8a07a', grime=.35)
     L.span((-HX - .15, D, 0), (3.05, D + .15, HC + .1), 0, **o)
     L.span((4.4, D, 0), (HX + .15, D + .15, HC + .1), 0, **o)
     L.span((3.05, D, 2.4), (4.4, D + .15, HC + .1), 0, **o)
     for s in (-1, 1):
         L.span((s * HX, .3, 0), (s * (HX + .15), D, HC + .1), 0, **o)
-    L.span((-HX, .3, HC), (HX, D, HC + .12), 0, mat='wood_dark', tint='#8a7464', lm=.5)
+    L.span((-HX, .3, HC), (HX, D, HC + .12), 0, mat='plaster', tint='#8a5a3c', lm=.5)
     W = dict(mat='wood_dark', tint=OAK, collide=None)
     for x in (-3.0, -1.0, 1.0, 3.0):
         L.box((x, D / 2 + .1, HC - .2), (.16, D - .4, .2), lm=.4, bevel=.015, **W)
@@ -110,8 +111,12 @@ def inside(L):
         for j in range(1 + i % 3):
             L.lathe([(.035, 0), (.05, .012), (.088, .062), (.084, .066), (.04, .02), (0, .02)], (x, 3.93, PAVE + 1.345 + .03 * j), seg=12, mat='tiles', tint=('#f2ead8', '#c9d8e6')[i % 2], shadow=False, lm=.25)
     for x in (-1.95, -.65, .65, 1.95):
-        L.lamp('pendant', (CX + x, 3.3, HC), '#ffbe7a', light=3.6, drop=1.12, size=1.15, glow=False, tint=LACQUER)
-    P.halo(L, (CX - 2.0, 3.3, 2.1), (CX + 2.0, 3.3, 2.1), '#ffb060', 9.0, None, 'bar')
+        L.lamp('pendant', (CX + x, 3.3, HC), '#ffbe7a', light=7.0, drop=1.12, size=1.15, glow=False, tint=LACQUER)
+    P.halo(L, (CX - 2.0, 3.3, 2.1), (CX + 2.0, 3.3, 2.1), '#ffb060', 7.0, None, 'bar')
+    for x in (-2.4, 0, 2.4):  # steam holds the light above the range
+        L.point_light((x * .5 - .3, 5.75, 2.9), '#ffb868', 3.4, size=.16, glow=False)
+    for x in (-2.0, 2.0):
+        L.point_light((x, 1.5, 3.05), '#ffb060', 2.2, size=.12, glow=False)
     for x in (-1.75, 2.35):
         for dx in (-.3, .3):
             L.cable((x + dx, 4.25, 3.1), (x + dx, 4.25, HC), 0, n=1)
@@ -143,7 +148,7 @@ def inside(L):
         for j, z in enumerate((1.36, 1.82, 2.28, 2.74)):
             L.box((c, 6.83, z), (w, .3, .035), mat='wood_dark', tint=OAK, collide=None, lm=.5)
             if j < 3:
-                L.neon_tube([(x0 + .05, 6.93, z + .43), (x1 - .05, 6.93, z + .43)], P.BULB, r=.007, intensity=8, light=.75, back=False, glow=False)
+                L.neon_tube([(x0 + .05, 6.93, z + .43), (x1 - .05, 6.93, z + .43)], P.BULB, r=.007, intensity=9, light=1.7, back=False, glow=False)
                 x = x0 + .09
                 while x < x1 - .06:
                     if j == 0 and L.rng.random() < .5:

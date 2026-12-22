@@ -49,7 +49,7 @@ class Tower:
         self.near = near  # 0 far .. 3 next door
         self.mode = mode or rng.choice(('office', 'office', 'flats', 'dark', 'grid'))
         self.tone = tone if tone is not None else rng.choice((WARM, SOFT, COOL, COOL))
-        self.lit = lit if lit is not None else {'office': 0.42, 'flats': 0.30, 'dark': 0.10, 'grid': 0.55}[self.mode]
+        self.lit = lit if lit is not None else {'office': 0.52, 'flats': 0.36, 'dark': 0.16, 'grid': 0.62}[self.mode]
         a = math.radians(turn)
         self.u, self.v = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
         self.c = np.array([x, y, 0.0])
@@ -114,12 +114,18 @@ class Tower:
             self.half.add([o, o + self.u * 0.35, o + self.u * 0.35 + (0, 0, 0.3), o + (0, 0, 0.3)], WARM, 5.0)
 
     def windows(self, n, u, o, fw, z0, z1):
-        fh, bay = {3: (3.2, 1.45), 2: (3.3, 1.9), 1: (3.9, 2.7), 0: (5.0, 4.0)}[self.near]
+        fh, bay = {3: (2.9, 1.15), 2: (3.0, 1.5), 1: (3.5, 2.2), 0: (4.6, 3.4)}[self.near]
         cols = max(2, int((fw - 1.2) / bay))
         x0 = (fw - cols * bay) / 2
-        rows = int((z1 - max(z0, {3: -60, 2: -46, 1: -34, 0: -30}[self.near]) - 2.2) / fh)
-        gain = {3: 1.5, 2: 1.9, 1: 2.6, 0: 3.4}[self.near]
-        gw, gh = bay * (0.90 if self.mode in ('office', 'grid') else 0.62), fh * (0.50 if self.mode != 'office' else 0.42)
+        rows = int((z1 - max(z0, {3: -48, 2: -36, 1: -26, 0: -22}[self.near]) - 2.2) / fh)
+        gain = {3: 1.25, 2: 1.7, 1: 2.4, 0: 3.4}[self.near]
+        gw, gh = bay * (0.84 if self.mode in ('office', 'grid') else 0.60), fh * (0.52 if self.mode != 'office' else 0.44)
+        if self.near >= 2:  # dark glass in every storey: long strips a little lighter than the wall
+            for r in range(rows):
+                z = z1 - 2.6 - (r + 1) * fh + (fh - gh) / 2
+                p = o - n * 0.05 + u * x0 + np.array([0, 0, z])
+                w = cols * bay
+                self.half.add([p, p + u * w, p + u * w + (0, 0, gh), p + (0, 0, gh)], self.tone * 0.4 + SKIN * 0.3, 0.05 * rng.uniform(0.6, 1.5))
         for r in range(rows):
             z = z1 - 2.6 - (r + 1) * fh + (fh - gh) / 2
             busy = self.lit
@@ -145,7 +151,7 @@ class Tower:
         p = self.c + (0, 0, (z if z is not None else self.top) + 1.2)
         d = G.unit(np.r_[MID, 0] - (*self.c[:2], 0))
         u = np.array([-d[1], d[0], 0])
-        self.half.add([p - (0, 0, s), p + u * s, p + (0, 0, s), p - u * s], color(col), 14.0, 2)
+        self.half.add([p - (0, 0, s), p + u * s, p + (0, 0, s), p - u * s], color(col), 12.0, 2 if rng.random() < 0.6 else 0)
         return self
 
     def mast(self, h, r=0.35):
@@ -211,7 +217,7 @@ def build():
         return Tower(x, y, w, d, top, **kw)
 
     # ---- the ones that were placed by hand, for the pictures
-    put(136, 57, 17, 20, 33, turn=8, mode='dark', near=3, tone=COOL, lit=0.16, spine=color('cyan')).advert('screen_air', 7.5, 4.0).mast(9)   # left of the ramp view
+    put(136, 57, 17, 20, 33, turn=8, mode='dark', near=3, tone=COOL, lit=0.24, spine=color('cyan')).advert('screen_air', 7.5, 4.0).mast(9)   # left of the ramp view
     put(47, 66, 13, 16, 21, turn=-14, mode='office', near=3, tone=SOFT, crown=color('warm')).advert('sign_capsule', 5.2, 8.5, 2.0).beacon()   # right of it: a pair ...
     put(39, 70, 13, 16, 15, turn=-14, mode='office', near=3, tone=SOFT, crown=color('warm'))                                     # ... with a bridge
     x0, y0 = polar(47, 66)

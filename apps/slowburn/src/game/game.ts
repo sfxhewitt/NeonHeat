@@ -76,6 +76,10 @@ export class Game {
   private titleT = 0;
   private hits = 0;
   private readonly spin = new Vector3();
+  private held: WeaponId | null = null;
+  private readonly goal: [number, number, number] = [0, 0, 0];
+  private readonly goalAt = new Vector3();
+  private goalT = 0;
 
   constructor(private readonly d: GameDeps) {
     this.rng = new Rng(d.seed);
@@ -123,6 +127,8 @@ export class Game {
     this.ai = this.d.createAi({ physics, bus, hero: this.runner, createAnimator: this.d.createAnimator, fire: (o) => this.guns.enemyShot(o), seed: this.d.seed + 7 });
     await this.ai.init();
     this.d.fx.bullets = this.guns.bullets;
+    // The effects follow the Runner's real path through a dive.
+    (this.d.fx as FxApi & { hero?: Vector3 }).hero = this.runner.chest;
     this.heroView = await render.createCharacter('runner');
     this.heroView.setGlow(RUNNER_LIGHT, 5);
     input.pick = (x, y) => this.mode === 'play' && this.aim.pickAt(this.ai, x, y, this.slow.time.burn);
@@ -429,7 +435,8 @@ export class Game {
         await this.title();
         break;
       case 'next':
-        if (this.mode === 'results') this.offer(() => void this.nextLevel());
+        // After the last level this build has, back to the title rather than round again.
+        if (this.mode === 'results') this.offer(() => void (STORY.indexOf(this.levelId) < STORY.length - 1 ? this.nextLevel() : this.title()));
         else if (this.mode === 'ending') await this.title();
         break;
       case 'upgrade':
@@ -510,7 +517,7 @@ export class Game {
     this.d.bus.emit('levelComplete', { id: this.levelId });
     this.d.ui.show('results', {
       results: {
-        level: this.levelId, title: this.level?.title ?? '', score: s.total, best, grade, last: this.levelId === 'helipad',
+        level: this.levelId, title: this.level?.title ?? '', score: s.total, best, grade, last: STORY.indexOf(this.levelId) >= STORY.length - 1,
         stats: [
           { label: 'Knocked out', value: String(s.knockouts) },
           { label: 'Longest throw', value: `${s.longest.toFixed(1)} m` },
@@ -580,17 +587,17 @@ export class Game {
     }
     if (this.mode !== 'play') return;
 
-    // The last-one-down shot: hands off, any tap skips it.
+    // A chip upgrade is due once the dust has settled, whether or not the fight ended with the camera shot.
+    if (this.upgradeDue && this.rig.mode === 'play' && this.slow.phase === 'off' && r.alive) {
+      this.upgradeDue = false;
+      this.later(0.9, () => this.offer(() => this.resume()));
+    }
+    // The last-one-down shot: hands off. A tap skips it, but not the tap that won the fight.
     if (this.rig.mode === 'last') {
-      if (this.slow.phase === 'off' || (f.skip && this.rig.mode === 'last' && this.slow.phase === 'cine')) {
-        if (this.slow.phase === 'cine') this.slow.stop();
-        this.rig.release();
-        if (this.upgradeDue) {
-          this.upgradeDue = false;
-          this.later(0.5, () => this.offer(() => this.resume()));
-        }
-      }
-      this.runner.update(time, 0, 0, this.aim.yaw, 0, false, g.current);
+      const skip = f.skip && this.rig.watched > 0.9 && this.slow.phase === 'cine';
+      if (skip) this.slow.stop();
+      if (this.slow.phase === 'off' || skip) this.rig.release();
+      r.update(time, 0, 0, this.aim.yaw, 0, false, g.current);
       g.tick(this.slow.gunDt);
       g.update(time);
       return;
@@ -715,6 +722,10 @@ export class Game {
       const pose = r.ragdoll ? r.ragdoll.pose : r.animator.pose;
       if (r.ragdoll) r.animator.updateExtras(pose, worldDt, _v.set(0.3, 0, 0.1));
       this.heroView.setPose(pose);
+      if (this.held !== this.guns.current) {
+        this.held = this.guns.current;
+        (r.animator as Animator & { setSupport?(p: Vector3 | null): void }).setSupport?.(this.guns.def.dual ? null : this.heroGuns.view(this.held, 'r').support);
+      }
       this.heroView.setFlash(r.hurt * 0.5);
       this.heroView.setGlow(RUNNER_LIGHT, 4 + 5 * this.slow.time.burn);
       this.heroGuns.update(this.guns.current, this.guns.def.dual, (s, p, q) => r.animator.weaponSocket(s, p, q), r.alive);
@@ -776,9 +787,16 @@ export class Game {
     h.objectiveDir = null;
     if (!enc?.active && !this.heatwave && this.level) {
       const next = this.exitOpen ? null : this.level.encounters[Math.max(0, (enc?.index ?? -1) + 1)];
-      if (next) _v.set((next.trigger.min[0] + next.trigger.max[0]) / 2, next.trigger.min[1] + 1.2, (next.trigger.min[2] + next.trigger.max[2]) / 2);
-      else _v.fromArray(this.level.exit.pos).y += 1.2;
-      h.objectiveDir = this.edgeAngle(_v);
+      // Point along the way there, not through the walls.
+      if (next) this.goal.splice(0, 3, (next.trigger.min[0] + next.trigger.max[0]) / 2, next.trigger.min[1] + 0.1, (next.trigger.min[2] + next.trigger.max[2]) / 2);
+      else this.goal.splice(0, 3, ...this.level.exit.pos);
+      this.goalT -= dt;
+      if (this.goalT <= 0) {
+        this.goalT = 0.4;
+        this.goalAt.copy(this.route(this.goal));
+        this.goalAt.y = Math.max(this.goalAt.y, r.pos.y) + 1.2;
+      }
+      h.objectiveDir = this.edgeAngle(this.goalAt);
     }
     h.threats.length = 0;
     for (const e of this.ai.enemies) {

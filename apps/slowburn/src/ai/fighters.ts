@@ -44,11 +44,15 @@ export function think(c: Ctx, f: Foe, dt: number): void {
   else thinkShooter(c, f, dt);
 }
 
-/** Before the fight: chat, dance, look about. Walk up to one of them and the evening is over. */
-function loiter(c: Ctx, f: Foe, dt: number): void {
+/** Anybody waiting for a fight to start: stand in front of one for long enough and it has. */
+export function spot(c: Ctx, f: Foe, dt: number): void {
   const front = Math.abs(angleDelta(f.yaw, f.heroYaw)) < 0.9, S = CFG.senses;
   f.exposedT = f.sees && f.heroDist < (front ? S.spot[0] : S.spot[1]) ? f.exposedT + dt : 0;
   if (f.exposedT > S.spotTime) c.director.alarm(c);
+}
+/** Before the fight: chat, dance, look about. Walk up to one of them and the evening is over. */
+function loiter(c: Ctx, f: Foe, dt: number): void {
+  spot(c, f, dt);
   if (f.anim && f.anim.action === 'none' && c.rng.next() < dt * 0.35) {
     if (f.faction === 'choir' && f.type !== 'heavy' && c.rng.next() < 0.6) f.anim.play('dance');
     else if (c.foes.some((o) => o !== f && o.up && o.act === 'spawn' && o.pos.distanceTo(f.pos) < 3.5)) f.anim.play('talk');

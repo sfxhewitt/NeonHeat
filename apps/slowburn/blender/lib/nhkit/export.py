@@ -148,6 +148,11 @@ def _probes(vol, maps, path):
 
 
 # ---------------------------------------------------------------- level.json
+def prop_centre(p):
+    """Scripts say where a prop stands; the game wants its middle."""
+    return p.pos + p.r @ np.array([0, 0, scene.prop_half(p.type)[1]])
+
+
 def _span(a, b):
     p = axes(np.array([a, b]))
     return r3(p.min(0)), r3(p.max(0))
@@ -200,7 +205,7 @@ def data(level, info, probes, size):
         colliders=[box(b) for b in st.boxes], hulls=[dict(points=r3(axes(h.p)), mat=h.mat) for h in st.hulls],
         gates=[dict(id=g['id'], collider=box(g['box']), node=f"gate_{g['id']}", move=r3(axes(g['move'])), start=g['start']) for g in level.gates],
         glass=[dict(id=p.id, pos=r3(axes(p.pos)), q=quat(p.r), size=r3(p.size), kind=p.kind, tint=r3(p.tint)) for p in st.panes],
-        props=[dict(type=p.type, pos=r3(axes(p.pos)), q=quat(p.r)) for p in st.props], neon=neon,
+        props=[dict(type=p.type, pos=r3(axes(prop_centre(p))), q=quat(p.r)) for p in st.props], neon=neon,
         covers=[dict(pos=r3(axes(c.pos)), dir=r3(axes(c.dir)), height=c.height) for c in st.covers],
         spawns=[dict(id=s.id, pos=r3(axes(s.pos)), yaw=yaw(s.dir)) for s in st.spawns], encounters=enc,
         pickups=[dict(kind=p.kind, pos=r3(axes(p.pos))) for p in st.pickups], story=level.story_lines, nav='nav.bin')

@@ -50,6 +50,7 @@ uniform vec4 uShock[${MAX_SHOCKS}];  // eye-relative centre, radius now
 uniform vec4 uShockK[${MAX_SHOCKS}]; // screen position of the centre, strength, 0
 uniform vec4 uShockLook; // most it bends and splits (screen heights, at strength 1), glint, width
 uniform vec2 uOriginUv;
+uniform float uMost;    // rings on top of each other never bend further than this
 uniform vec4 uRing;     // lens ring: radius, bend, colour split, width, all in screen heights
 uniform vec4 uFrontLook; // where the front crosses things: bend, line light, glow, wake
 uniform vec3 uCrestCol;
@@ -86,6 +87,7 @@ void main() {
   }
 #endif
 
+  vec2 bent = vec2(0.0);
   // Shock rings: the rim of a growing glass sphere in the world, a thin clean line on screen. Nearer walls hide it.
   for (int i = 0; i < uShocks; i++) {
     vec3 c = uShock[i].xyz;
@@ -96,7 +98,7 @@ void main() {
     if (abs(x) > 2.6) continue;
     float g = exp(-x * x) * k.z * smoothstep(-0.3, 0.2, far - tc);
     vec2 dir = normalize((vUv - k.xy) * asp + 1e-5);
-    move -= dir * (x * g * 2.33 * uShockLook.x);
+    bent -= dir * (x * g * 2.33 * uShockLook.x);
     smear += dir * (g * uShockLook.y);
     prism = max(prism, g * uShockLook.y);
     gain += g * uShockLook.z;
@@ -116,12 +118,12 @@ void main() {
   // The lens ring that passes the camera, on entry and on the snap.
   if (uRing.y > 0.0) {
     float s = (fl - uRing.x) / uRing.w, g = exp(-s * s);
-    move -= burst * (s * g * 2.33 * uRing.y);
+    bent -= burst * (s * g * 2.33 * uRing.y);
     smear += burst * (g * uRing.z);
     prism = max(prism, g * uRing.z);
     gain += g * 0.22;
   }
-  move += fromRunner * uSlow.y * exp(-fl * fl * 2.2);
+  move += bent * min(1.0, uMost / max(length(bent), 1e-5)) + fromRunner * uSlow.y * exp(-fl * fl * 2.2);
 
   // Held: the rim of the picture is soft and splits into colour; the middle, where you aim, stays clean.
   float e = smoothstep(uRim.x, 1.05, r) * uRim.w;

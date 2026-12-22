@@ -2,7 +2,7 @@
  * The Slowburn timeline. The game eases `time.burn` 0..1; this turns its edges into a staged effect on the real clock:
  *   in    a pinch of the picture, then a sphere races out from the Runner: behind it the world is already slow
  *   held  everything slow; only the breathing rim moves
- *   wind  the near-freeze just before time snaps back (scale far below Slowburn's own): the picture draws a breath in
+ *   wind  the near-freeze just before time snaps back (scale far below Slowburn's own): the rim draws a breath in
  *   out   one crisp punch: contrast and a thin clean ring; the rim of the frame kicks for 80 ms, the middle, where people
  *         are being hurled about, is sharp in every frame
  * Pure and allocation-free, so film strips are repeatable and it can be tested in Node.
@@ -26,7 +26,7 @@ export class BurnTimeline {
   ring = 0;
   ringPower = 0;
   out = false;
-  /** Picture drawn in towards the Runner. */
+  /** Picture drawn in towards the Runner, for the first few frames of the entry. */
   pinch = 0;
   /** Entry: afterglow behind the front. */
   kick = 0;
@@ -81,7 +81,8 @@ export class BurnTimeline {
       this.kick = Math.max(0, 1 - t / c.kickTime) ** 2;
       const inhale = clamp01(1 - Math.abs(t - 0.02) / 0.07);
       const wind = this.t > 0.2 ? smooth((0.1 - scale) / 0.055) : 0;
-      this.pinch = Math.max(inhale * inhale, wind * 0.8);
+      this.pinch = inhale * inhale;
+      // Only the rim closes in: the middle is where people hang in the air, waiting to be thrown.
       this.held = smooth(t / 0.45) * this.mask * (1 + 0.6 * wind);
       this.punch = this.rim = 0;
     } else {

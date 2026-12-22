@@ -6,7 +6,7 @@ import { bakeFilm, createFilm, displayToLinear, filmic, luma, toOklab, type Rgb 
 import { LightPicker, lineLobe, pointLobe, updateFrustum } from '../../../apps/slowburn/src/render/post/lights';
 import { blueNoise, grainNoise } from '../../../apps/slowburn/src/render/post/noise';
 import type { LevelId, LevelLight } from '../../../apps/slowburn/src/core/contracts';
-import { Frustum, PerspectiveCamera, Vector3 } from '../../../apps/slowburn/node_modules/three';
+import { Frustum, PerspectiveCamera, Vector3 } from 'three';
 
 const LEVELS: LevelId[] = ['lantern', 'choir', 'tower', 'helipad', 'testroom'];
 const NEON: Record<string, Rgb> = { magenta: [1, 0.03, 0.42], cyan: [0.03, 0.72, 1], amber: [1, 0.4, 0.1], acid: [0.78, 1, 0.03], red: [1, 0.035, 0.06], blue: [0.05, 0.12, 1] };
@@ -151,13 +151,14 @@ describe('Slowburn timeline', () => {
     expect(t.kick).toBe(0);
   });
 
-  it('draws a breath in during the near-freeze, then snaps: one punch, all calm after 80 ms', () => {
+  it('closes in at the rim during the near-freeze, then snaps: one punch, all calm after 80 ms', () => {
     const t = new BurnTimeline(postConfig.burn);
     t.update(0, 1, 1 / 60);
     run(t, rise, 1);
-    expect(t.pinch).toBe(0);
+    const calm = t.held;
     t.update(1, 0.035, 1 / 60);
-    expect(t.pinch).toBeGreaterThan(0.5);
+    expect(t.held, 'the rim closes in').toBeGreaterThan(calm * 1.3);
+    expect(t.pinch, 'the middle is not touched').toBe(0);
     let b = Math.exp(-11 / 60);
     t.update(b, 0.3, 1 / 60);
     expect(t.on).toBe(false);
@@ -199,6 +200,12 @@ describe('Slowburn timeline', () => {
     expect(postConfig.shock.bend).toBeLessThanOrEqual(0.015);
     expect(postConfig.shock.split).toBeLessThanOrEqual(0.004);
     expect(b.ringOutLook[0]).toBeLessThanOrEqual(0.015);
+    expect(postConfig.shock.most).toBeLessThanOrEqual(0.015);
+    // Steepest slope of the lens profile: above 1 it folds the picture over itself and signs fall to pieces.
+    const slope = (bend: number, width: number): number => (2.33 * bend) / width;
+    expect(slope(postConfig.shock.bend, postConfig.shock.width)).toBeLessThan(1);
+    expect(slope(b.ringInLook[0], b.ringInLook[2])).toBeLessThan(1);
+    expect(slope(b.ringOutLook[0], b.ringOutLook[2])).toBeLessThan(1);
     expect(b.rimKick[1] * 440, 'about 3 px on a 440 px high frame').toBeLessThanOrEqual(3);
     expect(b.middle).toBeGreaterThanOrEqual(0.6);
     expect(b.snapRim).toBeLessThanOrEqual(0.085);
@@ -239,6 +246,14 @@ describe('light picking', () => {
     see(p, all, 0, [new Vector3(0, 0.5, 1)]);
     expect(p.count).toBe(2);
     expect(p.col[1]!.x + p.col[0]!.x).toBeCloseTo(5 * postConfig.volumetrics.point, 5); // the group is cyan now
+  });
+
+  it('a long strip glows by the metre, and no halo fills a hall', () => {
+    const p = new LightPicker(postConfig.volumetrics);
+    const tube = (half: number, intensity: number): LevelLight => ({ ...light(1, 5), dir: [half, 0, 0], intensity, range: 18 });
+    expect(p.power(tube(10.6, 16))).toBeLessThan(p.power(tube(1.5, 7.9)) * 0.4); // from the first real level
+    expect(p.power(tube(1.5, 5))).toBeCloseTo(5, 5);
+    expect(p.reach(tube(1.5, 8))).toBeLessThanOrEqual(6);
   });
 
   it('never pops: what stays on screen changes strength smoothly while others come and go', () => {

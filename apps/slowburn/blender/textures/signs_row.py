@@ -141,7 +141,7 @@ def sign_repair(w, h):
     c = C(w, h, y)
     c.rect(0, 0, 98, h).fill(k)
     # a hand with a screw where the ring finger was
-    c.push(49, 70, 0, 1.0)
+    c.push(56, 70, 0, 0.94)
     for i, (dx, L, on) in enumerate(((-25, 34, 1), (-9, 45, 1), (7, 47, 0), (23, 36, 1))):
         if on:
             c.rrect(dx - 6, -14 - L, 12, L + 10, 6).fill(y)
@@ -152,8 +152,8 @@ def sign_repair(w, h):
     c.rrect(-4, -58, 22, 9, 3).fill("#f5f5f0")
     c.rect(5.6, -58, 2.8, 5).fill(k)
     c.rrect(-31, -10, 60, 48, 11).fill(y)
-    c.push(-31, 12, -38)
-    c.rrect(-28, -7, 30, 14, 7).fill(y)
+    c.push(-28, 14, 40)
+    c.rrect(-24, -7, 28, 14, 7).fill(y)
     c.pop()
     for q in (0, 1, 2):
         c.circ(-16 + q * 15, 28, 2.6).fill(k)

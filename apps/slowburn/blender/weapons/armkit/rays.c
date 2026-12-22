@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 typedef struct { float lo[3], hi[3]; int a, n; } Node;  // n > 0: leaf (a = first tri), else children a, a + 1
-static Node *B; static int nb; static int *ord; static const float *T_; static float *cen;
+static Node *B; static int nb; static int *ord; static const float *T_; static float *cen; static const int32_t *grp; static int want = -1;  // want >= 0: only triangles of that part
 static void bounds(Node *q, int s, int e) {
   for (int k = 0; k < 3; k++) { q->lo[k] = 1e30f; q->hi[k] = -1e30f; }
   for (int i = s; i < e; i++) for (int v = 0; v < 3; v++) for (int k = 0; k < 3; k++) { float x = T_[ord[i] * 9 + v * 3 + k]; if (x < q->lo[k]) q->lo[k] = x; if (x > q->hi[k]) q->hi[k] = x; }
@@ -28,8 +28,8 @@ static void build(int ni, int s, int e) {
   if (bax < 0) m = (s + e) / 2; else { float w = hi[bax] - lo[bax]; m = s; for (int i = s; i < e; i++) { int b = (int)((cen[ord[i] * 3 + bax] - lo[bax]) / w * NB); if (b >= NB) b = NB - 1; if (b <= bsp) { int t = ord[i]; ord[i] = ord[m]; ord[m++] = t; } } if (m == s || m == e) m = (s + e) / 2; }
   int l = nb; nb += 2; q->a = l; q->n = 0; build(l, s, m); build(l + 1, m, e);
 }
-void rays_init(const float *tri, int nt) {
-  free(B); free(ord); free(cen); T_ = tri; B = malloc(sizeof(Node) * (2 * nt + 2)); ord = malloc(sizeof(int) * nt); cen = malloc(sizeof(float) * 3 * nt);
+void rays_init(const float *tri, int nt, const int32_t *g) {
+  grp = g; free(B); free(ord); free(cen); T_ = tri; B = malloc(sizeof(Node) * (2 * nt + 2)); ord = malloc(sizeof(int) * nt); cen = malloc(sizeof(float) * 3 * nt);
   for (int i = 0; i < nt; i++) { ord[i] = i; for (int k = 0; k < 3; k++) cen[i * 3 + k] = (tri[i * 9 + k] + tri[i * 9 + 3 + k] + tri[i * 9 + 6 + k]) / 3; }
   nb = 1; build(0, 0, nt);
 }
@@ -42,6 +42,7 @@ static int hit(const float *o, const float *d, float tmax, int any, float *tb, i
     if (t0 > t1) continue;
     if (!q->n) { st[sp++] = q->a; st[sp++] = q->a + 1; continue; }
     for (int i = q->a; i < q->a + q->n; i++) {
+      if (want >= 0 && grp[ord[i]] != want) continue;
       const float *p = T_ + ord[i] * 9; float e1[3], e2[3], s[3], h[3], c[3]; for (int k = 0; k < 3; k++) { e1[k] = p[3 + k] - p[k]; e2[k] = p[6 + k] - p[k]; s[k] = o[k] - p[k]; }
       h[0] = d[1] * e2[2] - d[2] * e2[1]; h[1] = d[2] * e2[0] - d[0] * e2[2]; h[2] = d[0] * e2[1] - d[1] * e2[0]; float a = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (fabsf(a) < 1e-16f) continue; float f = 1 / a, u = f * (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]); if (u < 0 || u > 1) continue;
       c[0] = s[1] * e1[2] - s[2] * e1[1]; c[1] = s[2] * e1[0] - s[0] * e1[2]; c[2] = s[0] * e1[1] - s[1] * e1[0]; float v = f * (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]); if (v < 0 || u + v > 1) continue; float t = f * (e2[0] * c[0] + e2[1] * c[1] + e2[2] * c[2]);
@@ -53,7 +54,7 @@ static int hit(const float *o, const float *d, float tmax, int any, float *tb, i
 static inline uint32_t rng(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static inline float rf(uint32_t *s) { return (rng(s) >> 8) * (1.f / 16777216.f); }
 static void basis(const float *n, float *t, float *b) { float s = n[2] >= 0 ? 1.f : -1.f, a = -1.f / (s + n[2]), c = n[0] * n[1] * a; t[0] = 1 + s * n[0] * n[0] * a; t[1] = s * c; t[2] = -s * n[0]; b[0] = c; b[1] = s + n[1] * n[1] * a; b[2] = -n[1]; }
-void rays_occ(const float *P, const float *N, int64_t n, int spp, float ao, float cav, float edge, float *oa, float *oc, float *oe) {
+void rays_occ(const float *P, const float *N, const int32_t *own, int64_t n, int spp, float ao, float cav, float edge, float *oa, float *oc, float *oe) {
   for (int64_t i = 0; i < n; i++) {
     const float *p = P + i * 3, *nn = N + i * 3; float t[3], b[3]; basis(nn, t, b); uint32_t s = (uint32_t)(i * 2654435761u) ^ 0x9E3779B9u; if (!s) s = 1; rng(&s); rng(&s); float r0 = rf(&s), r1 = rf(&s); int A = 0, C = 0, E = 0;
     for (int k = 0; k < spp; k++) {
@@ -61,7 +62,7 @@ void rays_occ(const float *P, const float *N, int64_t n, int spp, float ao, floa
       for (int q = 0; q < 3; q++) { d[q] = t[q] * x + b[q] * y + nn[q] * z; o[q] = p[q] + nn[q] * 1e-5f; }
       if (hit(o, d, ao, 0, &tb, &tr, &bu, &bv, 0)) { A++; if (tb < cav) C++; }
       for (int q = 0; q < 3; q++) { d[q] = t[q] * x + b[q] * y - nn[q] * z; o[q] = p[q] - nn[q] * 1e-5f; }
-      if (hit(o, d, edge, 1, &tb, &tr, &bu, &bv, 0)) E++;
+      want = own[i]; if (hit(o, d, edge, 1, &tb, &tr, &bu, &bv, 0)) E++; want = -1;   // wear follows a part's own edges, not what it rests on
     }
     oa[i] = 1 - (float)A / spp; oc[i] = 1 - (float)C / spp; oe[i] = (float)E / spp;
   }

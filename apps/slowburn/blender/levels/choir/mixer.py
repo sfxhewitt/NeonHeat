@@ -505,3 +505,117 @@ def glow(L, names):
         for _, f in pics[n]:
             os.remove(f)
     print(f'{len(g.v)} points, {len(src)} sources, {time.time() - t0:.0f}s')
+
+
+# ------------------------------------------------------------ faces in the same plane
+def planes(L, _=()):
+    """Pairs of parts with big faces in one plane, facing the same way and overlapping: they would flicker."""
+    faces = []
+    for i, p in enumerate(_shut(L, L.store.parts)):
+        if p.kind in ('glass',) or not len(p.geo.t):
+            continue
+        a, b, c = (p.geo.v[p.geo.t[:, k]] for k in range(3))
+        n = np.cross(b - a, c - a)
+        ar = np.linalg.norm(n, axis=1) / 2
+        ok = ar > 0.004
+        if not ok.any():
+            continue
+        n = n[ok] / (2 * ar[ok, None])
+        off = (n * a[ok]).sum(1)
+        key = np.round(np.c_[n * 50, off * 500]).astype(int)
+        u, inv = np.unique(key, axis=0, return_inverse=True)
+        tri = p.geo.t[ok]
+        for k in range(len(u)):
+            s = inv.ravel() == k
+            v = p.geo.v[tri[s].ravel()]
+            faces.append((n[s][0], off[s].mean(), v.min(0), v.max(0), ar[ok][s].sum(), i, p))
+    N = np.array([f[0] for f in faces])
+    O = np.array([f[1] for f in faces])
+    order = np.lexsort((O, np.round(N[:, 2], 1), np.round(N[:, 1], 1), np.round(N[:, 0], 1)))
+    found = []
+    for x, i in enumerate(order):
+        for j in order[x + 1:x + 60]:
+            if abs(O[j] - O[i]) > 0.0022 or N[i] @ N[j] < 0.999:
+                if N[i] @ N[j] > 0.999:
+                    break
+                continue
+            f, g = faces[i], faces[j]
+            if f[5] == g[5] or (f[0][2] < -0.9 and f[1] > -0.01) or (f[6].kind == g[6].kind == 'emit'):  # undersides at floor level are never seen
+                continue
+            lo, hi = np.maximum(f[2], g[2]), np.minimum(f[3], g[3])
+            d = np.sort(np.maximum(hi - lo, 0) + (np.abs(f[0]) > 0.5) * 0)
+            if (hi - lo > -1e-4).all() and d[1] > 0.012 and d[2] > 0.05:
+                full = min(f[4], g[4])
+                found.append((d[1] * d[2], (lo + hi) / 2, f[0], f[6], g[6], full))
+    found.sort(key=lambda r: -r[0])
+    for ar, at, n, p, q, _f in found[:45]:
+        print(f'{ar:7.3f} m2 at ({at[0]:6.2f},{at[1]:6.2f},{at[2]:5.2f}) n ({n[0]:.0f},{n[1]:.0f},{n[2]:.0f})  {p.chunk}/{mats.NAMES[p.mat] if p.kind != "emit" else "glow"}  {q.chunk}/{mats.NAMES[q.mat] if q.kind != "emit" else "glow"}')
+    print(len(found), 'pairs')
+
+
+# ------------------------------------------------------------ meter: numbers instead of pictures
+SPOTS = {  # where, which way the surface faces
+    'lobby: person, front': ((0, -16, 1.3), (0, -1, 0)), 'lobby: west wall': ((-5.42, -18.4, 1.8), (1, 0, 0)), 'lobby: by the arch': ((0.9, -11.6, 1.3), (0, -1, 0)),
+    'throat: person, back': ((0, -5, 1.3), (0, -1, 0)), 'throat: wall': ((-1.76, -5.6, 1.4), (1, 0, 0)),
+    'floor: person facing south': ((0, 11, 1.0), (0, -1, 0)), 'floor: person facing north': ((0, 11, 1.0), (0, 1, 0)), 'floor: shoulders': ((0, 11, 1.2), (0, 0, 1)),
+    'promenade west, facing east': ((-8.0, 9, 1.3), (1, 0, 0)), 'promenade east, facing west': ((8.0, 9, 1.3), (-1, 0, 0)),
+    'booth wall': ((-12.7, 9.35, 1.6), (1, 0, 0)), 'booth table': ((-11.4, 8, 0.8), (0, 0, 1)), 'column west': ((-8.93, 9.35, 1.5), (1, 0, 0)), 'column east': ((8.93, 10.7, 1.5), (-1, 0, 0)),
+    'behind bar: person': ((11.4, 8, 1.3), (1, 0, 0)), 'bar counter top': ((10.05, 8, 1.13), (0, 0, 1)), 'south wall': ((-6.5, 0.3, 1.6), (0, 1, 0)), 'south soffit': ((-5, 2.4, 3.4), (0, 0, -1)),
+    'organ low': ((-4.5, 23.4, 2.0), (0, -1, 0)), 'organ mid': ((-5.2, 23.4, 3.6), (0, -1, 0)), 'organ high': ((-6.6, 23.4, 6.2), (0, -1, 0)), 'stage: person facing south': ((1.6, 21.6, 2.1), (0, -1, 0)), 'stage: person facing north': ((1.6, 21.6, 2.1), (0, 1, 0)),
+    'stair, half way up': ((8.0, 19.0, 3.0), (0, -1, 0)), 'gallery west: wall': ((-12.9, 8.3, 5.0), (1, 0, 0)), 'gallery west: person': ((-10.4, 12, 5.0), (1, 0, 0)), 'gallery deck': ((-10.0, 10, 3.75), (0, 0, 1)),
+    'terrace: person facing north': ((0, 2.4, 5.0), (0, 1, 0)), 'terrace: person, back': ((0, 2.4, 5.0), (0, -1, 0)), 'lounge: sofa wall': ((-6.9, -1.2, 5.3), (1, 0, 0)), 'lounge: carpet': ((2.6, -3.5, 3.75), (0, 0, 1)),
+    'ceiling, middle': ((3.5, 14, 7.9), (0, 0, -1)), 'crew passage': ((-11, 20, 1.3), (0, -1, 0)), 'landing': ((10.5, 25.3, 5.0), (0, 1, 0)), 'drum room: person facing west': ((5, 27.5, 1.3), (-1, 0, 0)), 'drum room: person facing east': ((5, 27.5, 1.3), (1, 0, 0)),
+    'drum room: west half': ((-7, 28.9, 1.3), (1, 0, 0)), 'dock door': ((-12.6, 27.0, 1.5), (1, 0, 0)),
+}
+
+
+def meter(L, _=()):
+    """Direct light at named spots, brightness of a white wall there, with shadows, no bounces. Aim: steady 0.04 to 0.15, groups 0.2 to 0.8 where they rule."""
+    bvh = preview.occluders(L)
+    src = _sources(L)
+    k = L.key
+    src.append((k['pos'], G.unit(k['target'] - k['pos']), k['intensity'], k['color'], -1, math.cos(k['angle'])))
+    print(f"{'':32s} steady  magenta  violet  gold")
+    for name, (p, n) in SPOTS.items():
+        p, n = np.asarray(p, float), np.asarray(n, float)
+        o = p + n * 0.12
+        e = np.zeros(4)
+        for q, d, li, col, g, cone in src:
+            w = np.asarray(q, float) - o
+            r = float(np.linalg.norm(w))
+            w = w / max(r, 1e-6)
+            c = float(n @ w)
+            if c <= 0:
+                continue
+            f = li * c / max(r * r, 0.02)
+            if cone > -1:
+                f *= float(np.clip((-(w @ np.asarray(d)) - cone) / (1 - cone) * 3, 0, 1))
+            elif np.any(d):
+                f *= max(0.0, float(-(w @ np.asarray(d))))
+            if f < 1e-4 or bvh.ray_cast(o.tolist(), w.tolist(), max(r - 0.2, 0.01))[0] is not None:
+                continue
+            e[g] += f * float(max(col))
+        print(f'{name:32s} {e[-1]:6.2f} {e[0]:7.2f} {e[1]:7.2f} {e[2]:7.2f}')
+
+
+# ------------------------------------------------------------ who could be seen arriving
+def seen(L, _=()):
+    """For every arrival point: from how many likely standing places of the Runner is it in plain sight (static solids only, like the game asks)?"""
+    from nhkit.plan import _clear
+    H = {'floor': [(0, 3, 0), (0, 11, DZ_), (-7.6, 9, 0), (7.6, 9, 0), (0, 17.8, 0), (-3, 16, DZ_), (3, 6, DZ_), (-2, 21.5, 0.9)],
+         'gallery': [(-11, 21, 3.7), (11, 21, 3.7), (-8, 23, 3.7), (8, 23, 3.7), (-10.5, 15, 3.7), (10.5, 15, 3.7)],
+         'stage': [(3, 26, 0), (-6, 29, 0), (-3, 32, 0), (8, 29, 0), (3, 31.5, 0)]}
+    pos = {q.id: q.pos for q in L.store.spawns}
+    for e in L.encounters:
+        if e['id'] not in H:
+            continue
+        for w, wave in enumerate(e['waves']):
+            out = []
+            for x in wave['enemies']:
+                p = pos[x['spawn']]
+                n = sum(any(_clear(L, np.array(h, float) + (0, 0, 1.9), p + (0, 0, z)) > 0.995 for z in (1.5, 0.5)) for h in H[e['id']])
+                out.append(f"{x['spawn']} {n}/{len(H[e['id']])}")
+            print(e['id'], 'wave', w + 1, ' '.join(out))
+
+
+DZ_ = -0.34

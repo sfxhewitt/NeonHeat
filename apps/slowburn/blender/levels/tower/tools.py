@@ -49,13 +49,29 @@ def nav(L, args=()):
 
 
 def walkers(L):
-    """Hidden from the Runner? For every spawn: from which checkpoint, trigger edge or view of its own fight can it be seen."""
-    eyes = [(k, np.asarray(v['cam'])) for k, v in L.views.items()]
+    """How often would the Runner see somebody appear? For every spawn: the share of standing places in its fight's own area
+    (camera height 1.9 m) with a clear line to it. The director avoids seen spawns, so a few hidden ones per fight are enough."""
+    from mathutils.bvhtree import BVHTree
+    from nhkit import geo as G
+    g = G.Geo.join([p.geo for p in L.store.parts if p.kind == 'static' or p.kind.startswith('gate_lift') or p.kind.startswith('gate_g_l') or p.kind == 'gate_g_gallery'])
+    cast = BVHTree.FromPolygons(g.v.tolist(), g.t.tolist()).ray_cast
+    pos = {s.id: s.pos for s in L.store.spawns}
     for e in L.encounters:
-        for s in sorted({x['spawn'] for w in e['waves'] for x in w['enemies']}):
-            p = next(x.pos for x in L.store.spawns if x.id == s)
-            seen = [k for k, c in eyes if any(planner._clear(L, c, p + (0, 0, h)) > 0.999 for h in (0.5, 1.5))]
-            print(f"  {e['id']:7s} {s:7s} seen from: {', '.join(seen) or '-'}")
+        z = max(e['checkpoint'][2], 0.0)
+        xs = [np.array([x, y, z + 1.9]) for x in np.arange(e['lo'][0] + 1, e['hi'][0], 2.2) for y in np.arange(e['lo'][1] + 1, e['hi'][1], 2.2)]
+        xs = [q for q in xs if cast(q, (0, 0, -1), 2.6)[0] is not None and cast(q, (0, 0, -1), 1.2)[0] is None]
+        row = []
+        for s in dict.fromkeys(x['spawn'] for w in e['waves'] for x in w['enemies']):
+            n = 0
+            for q in xs:
+                for h in (0.5, 1.5):
+                    d = pos[s] + (0, 0, h) - q
+                    ln = float(np.linalg.norm(d))
+                    if cast(q, d / ln, ln - 0.1)[0] is None:
+                        n += 1
+                        break
+            row.append(f'{s} {100 * n // max(len(xs), 1)}%')
+        print(f"  {e['id']:7s} seen from: {', '.join(row)}")
 
 
 def stats(L, args=()):
@@ -136,8 +152,17 @@ def check(L, args=()):
         print(f'   {p.chunk}/{names[p.mat]} {np.round(p.lo, 2)}..{np.round(p.hi, 2)}')
 
 
-def atlas_guard():
-    """The signage picture is made elsewhere and is sometimes half written: then preview with checkers instead of falling over."""
+def open_gates(L):
+    """Slide every gate to where it goes when it opens (previews only)."""
+    for g in L.gates:
+        for p in L.store.parts:
+            if p.kind == f"gate_{g['id']}":
+                p.geo = p.geo.moved(g['move'])
+
+
+def atlas_guard(strict=False):
+    """The signage picture is made elsewhere and is sometimes half written: then preview with checkers instead of falling over.
+    strict (exports): stop, because the screens would point at the wrong pictures."""
     pic = mats.atlas()[1]
     if pic:
         try:
@@ -145,6 +170,8 @@ def atlas_guard():
             Image.open(pic).load()
             return
         except Exception:
+            if strict:
+                raise SystemExit('public/assets/textures/signage.* is being rewritten: try again in a minute')
             print('signage atlas not readable right now: using checkers')
     mats.atlas = lambda: ({}, None)
 

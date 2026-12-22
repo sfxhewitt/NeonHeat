@@ -170,7 +170,7 @@ export interface FxConfig {
     thick: number; bevel: number; drag: number; bounce: Pair; life: number; belly: number; bend: number; crackSpeed: number;
     hole: Pair; hang: Pair; star: Pair; spread: number;
   };
-  rain: { streaks: number; box: [number, number, number]; speed: number; width: number; bright: number; splashes: number; splashRange: number; shutter: number };
+  rain: { streaks: number; box: [number, number, number]; closeDrops: number; close: [number, number, number]; speed: number; width: number; bright: number; splashes: number; splashRange: number; shutter: number };
   air: { motes: number; box: number; bright: number; embers: number };
   /** Steam, per level: x, y, z, direction, strength. Props called vent, grate and the like steam by themselves. */
   vents: Record<string, [number, number, number, number, number, number, number][]>;

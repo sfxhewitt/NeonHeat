@@ -292,16 +292,23 @@ def graf_hounds(w, h):
     img = over(img, paint(spray(cuts, 814, 0.8, 0.5, 0), "#061a33", 814))
     glint = layer(w, h, lambda c: [c.path("M 60 84 L 92 58 M 70 98 L 86 86 M 232 170 L 252 154").stroke("#fff", 5)])
     img = over(img, paint(spray(glint, 815, 0.9, 0.6, 0), "#ffffff", 815))
-    tag = layer(w, h, lambda c: [c.push(160, 244, -3), c.glyphs("GLASSHOUNDS", 0, 0, 40, "sedgwick", "c", 0.0).fill("#fff", keep=True).stroke("#fff", 1.8), c.pop()])
+    tag = layer(w, h, lambda c: hand(c, "GLASSHOUNDS", 40, 250, 240, -3, 1.8))
     return over(img, paint(spray(tag, 816, 0.9, 0.7, 4), "#f2feff", 816))
 
 
-def hand(c, s, x, y, w, rot, lw=1.6):
-    """A line of tag lettering squeezed to a width."""
-    lo, hi = ink(s, 40, "sedgwick")
-    k = w / (hi - lo)
+def hand(c, s, x, y, w, rot, lw=1.6, size=40, font="sedgwick"):
+    """A line of tag lettering squeezed to a width. The tag face draws an H that reads as an N, so we spray our own."""
+    adv = [0.58 * size if ch == "H" else text_width(ch, size, font) for ch in s]
+    k = w / sum(adv)
     c.push(x, y, rot, k)
-    c.glyphs(s, -lo, 0, 40, "sedgwick").fill("#fff", keep=True).stroke("#fff", lw / k)
+    px = 0.0
+    for ch, a in zip(s, adv):
+        if ch == "H":
+            q = size
+            c.path(f"M {px + 0.13 * q} {-0.66 * q} L {px + 0.11 * q} 0 M {px + 0.45 * q} {-0.70 * q} L {px + 0.44 * q} {-0.02 * q} M {px + 0.06 * q} {-0.31 * q} L {px + 0.52 * q} {-0.38 * q}").stroke("#fff", 0.125 * q)
+        elif ch != " ":
+            c.glyphs(ch, px, 0, size, font).fill("#fff", keep=True).stroke("#fff", lw / k)
+        px += a
     c.pop()
 
 

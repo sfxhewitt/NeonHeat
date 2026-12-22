@@ -132,7 +132,7 @@ def tea_house(L):
     L.point_light((-1.2, .75, 2.3), P.BULB, 1.5, glow=False)
     P.curtain(L, (-1.2, .1, 2.36), 1.26, .52, 3, '#23484c')
     W = dict(mat='wood_dark', tint='#a08876', wet=.4, collide=None)
-    P.boxes(L, [(x, -.05, 0, .14, .1, 3.2) for x in (-1.93, -.47, 1.93)] + [(0, -.05, 2.5, 4.0, .12, .14), (.73, -.045, .82, 2.3, .09, .09)], bevel=.012, **W)
+    P.boxes(L, [(x, -.055, 0, .14, .11, 3.2) for x in (-1.93, -.47, 1.93)] + [(0, -.05, 2.5, 4.0, .12, .14), (.73, -.045, .82, 2.3, .09, .09)], bevel=.012, **W)
     # slats under the moon
     P.boxes(L, [(-.33 + i * .132, -.04, PAVE + .3, .05, .05, .48) for i in range(17)], bevel=0, lm=.4, **W)
     # the moon

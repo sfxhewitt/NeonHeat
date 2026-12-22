@@ -2,7 +2,7 @@
 metres apart; the middle stays empty so that people can be thrown across it."""
 import math
 
-from .base import COAL, CX, CY, G, INK, L, PAD, PALE, R, SLATE, STEEL, WHITE, YELLOW, bar, color, girder, hazard, lattice, lettering, louvre, np, paint, quads, rail
+from .base import COAL, CX, CY, G, INK, L, PAD, SLATE, STEEL, WHITE, bar, girder, hazard, lattice, lettering, louvre, np, paint, painted_mark, rail
 
 BLACK = paint('#23272f')
 
@@ -29,8 +29,6 @@ def blast_wall(loc, w, rot):
         for i in range(4):
             x = -w / 2 + 0.05 + (w - 0.1) * i / 3
             L.add(G.prism([(0.06, 0), (0.36, 0), (0.36, 0.07), (0.1, h - 0.14), (0.0, h - 0.14)], 0.05, bevel=0.006).transformed(np.array([[0, 0, 1, x - 0.025], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)), tint=STEEL, collide=None, lm=0.4)
-        with L.at((0, -0.268, 0.0)):
-            pass
         L.neon_tube([(-w / 2 + 0.08, -0.03, h + 0.006), (w / 2 - 0.08, -0.03, h + 0.006)], '#a8f0ff', r=0.010, intensity=9, light=0.55, group=2, back=False)
         with L.at((0, -0.112, 0.44), (-13.5, 0, 0)):
             hazard((0, 0, 0), w - 0.5, 0.26, pitch=0.36)
@@ -62,6 +60,11 @@ def case(loc, size, rot=0, words=None, tint=None, latches=True):
                     for x in (-w * 0.27, w * 0.27):
                         L.box((x, -d / 2 - 0.004, h * 0.62 - 0.05), (0.11, 0.016, 0.13), mat='metal_brushed', collide=None, bevel=0.005, lm=0.25, shadow=False)
                     L.box((0, -d / 2 - 0.004, h * 0.3), (0.2, 0.012, 0.13), mat='metal_painted', tint=INK, collide=None, bevel=0.004, lm=0.25, shadow=False)
+        for r in ('+x', '-x'):  # short ends: recessed grip, and whose it is
+            with L.at((0, 0, 0), r):
+                L.box((0, -w / 2 + 0.004, h * 0.30), (0.24, 0.02, 0.15), mat='metal_brushed', collide=None, bevel=0.006, lm=0.25, shadow=False)
+                L.box((0, -w / 2 - 0.004, h * 0.30 + 0.05), (0.17, 0.016, 0.04), mat='rubber', collide=None, bevel=0.006, lm=0.2, shadow=False)
+                painted_mark((0, -w / 2 + 0.012, h * 0.68 + 0.04), min(0.26, h * 0.2))
         if words:
             lettering(words, (0, -d / 2 + 0.014, h * 0.13), min(0.2, h * 0.16))
         L.collider((0, 0, 0), (w, d, h), surface='metal')
@@ -86,9 +89,6 @@ def case_stack(loc, rot, kind):
         for x in (-wide / 4, wide / 4):
             L.cover((x, -0.92, 0), (x, 6))
             L.cover((x, 0.98, 0), (x, -6))
-        # a strap over the lot
-        if kind == 0:
-            L.sweep([(-0.03, 0), (0.03, 0), (0.03, 0.006), (-0.03, 0.006)], [(-0.5, -0.38, 0.1), (-0.5, -0.38, 1.775), (-0.5, 0.60, 1.775), (-0.5, 0.60, 0.1)], 0, mat='plaster', tint=YELLOW, lm=0.2, shadow=False) if False else None
 
 
 # ---------------------------------------------------------------- light towers
@@ -159,7 +159,7 @@ def wind_screen(loc, rot, n=2):
 
 
 # ---------------------------------------------------------------- the big one
-KEY_AT = np.array([-14.2, 28.6, 12.6])
+KEY_AT = np.array([-12.35, 27.4, 13.0])  # held well clear of the platform, or the tower stands in its own light
 KEY_TO = np.array([3.4, 15.6, PAD])
 
 
@@ -207,18 +207,63 @@ def flood_tower():
             L.sweep(G.rect(0.05, 0.3), [c - rgt * 1.15 + up * s * 0.95, c + rgt * 1.15 + up * s * 0.95], 0.004, tint=COAL, up=tuple(d), lm=0.3)
             bar(c - rgt * 1.15 + up * s * 0.95, back - rgt * 1.5 + up * s * 0.6, 0.02, tint=STEEL)
             bar(c + rgt * 1.15 + up * s * 0.95, back + rgt * 1.5 + up * s * 0.6, 0.02, tint=STEEL)
-    L.key_light(tuple(KEY_AT), tuple(KEY_TO), 'cold', light=620, angle=76, reach=52, shafts=1.0)
+    L.key_light(tuple(KEY_AT), tuple(KEY_TO), 'cold', light=820, angle=78, reach=56, shafts=1.0)
+
+
+def windsock(loc):
+    """Every pad has one. This one is having a hard night: it streams the way the rain goes (+x, -y)."""
+    with L.at(loc), L.style(mat='metal_painted', wet=0.5):
+        L.lathe([(0.16, 0), (0.16, 0.04), (0.07, 0.08), (0.05, 2.4), (0.035, 4.6), (0, 4.62)], seg=10, tint=STEEL, lm=0.4)
+        L.lamp('beacon', (0, 0, 4.62), 'red', light=3.0, group=1)
+        d = G.unit(np.array([0.92, -0.39, 0.0]))
+        L.tube([np.array([0, 0, 4.3]) + d * 0.30 + (np.array([-d[1], d[0], 0]) * math.cos(a) + np.array([0, 0, 1.0]) * math.sin(a)) * 0.27 for a in np.linspace(0, math.tau, 14, endpoint=False)], 0.014, 5, closed=True, mat='metal_brushed', lm=0.2)
+        for s in (-1, 1):
+            bar((0, 0, 4.3 + s * 0.24), np.array([0, 0, 4.3 + s * 0.26]) + d * 0.30, 0.01, 'metal_brushed', seg=4)
+        path = [np.array([0, 0, 4.3]) + d * (0.30 + t * 2.3) + (0, 0, -0.16 * t * t + 0.05 * math.sin(t * 9)) for t in np.linspace(0, 1, 11)]
+        rad = [0.27 * (1 - 0.55 * t) * (1 + 0.05 * math.sin(t * 23)) for t in np.linspace(0, 1, 11)]
+        for i in range(5):
+            j = i * 2
+            L.add(G.tube(path[j:j + 3], 1.0, 12, caps=False, scale=rad[j:j + 3]), mat='plaster', tint=paint('#d4561a', 'plaster') if i % 2 == 0 else WHITE, lm=0.4, uv='own')
+            L.add(_inside(G.tube(path[j:j + 3], 0.97, 12, caps=False, scale=rad[j:j + 3])), mat='plaster', tint=paint('#6d2c10', 'plaster'), lm=0.2, uv='own', shadow=False)
+
+
+def _inside(g):
+    g.t, g.n = g.t[:, ::-1], -g.n
+    return g
+
+
+def cable_run(points, r=0.028, tint=None):
+    """Somebody's extension lead, all the way across the deck."""
+    p = G.spline([(*q, PAD + r * 0.8) for q in points], 7)
+    L.tube(p, r, 6, mat='rubber', tint=tint, shadow=False, lm=0.3, wet=0.8)
+
+
+def leads():
+    cable_run([(9.9, 21.4), (8.9, 23.1), (9.0, 25.0), (7.3, 26.4), (5.9, 28.4), (4.6, 29.3)], 0.03)
+    cable_run([(9.9, 21.1), (8.6, 22.6), (8.3, 25.3), (6.7, 27.2), (5.7, 28.9), (4.4, 29.6)], 0.022, None)
+    cable_run([(-9.7, 22.2), (-8.4, 24.3), (-8.8, 26.4), (-6.6, 28.6), (-4.6, 29.2), (-3.6, 30.6)], 0.03)
+    cable_run([(9.9, 20.4), (9.2, 18.6), (10.2, 16.8), (9.6, 15.9)], 0.022)
+    with L.at((-6.3, 29.9, PAD), 60), L.style(mat='metal_painted', wet=0.5):  # hose reel
+        for s in (-1, 1):
+            L.lathe([(0.10, 0), (0.42, 0), (0.42, 0.03), (0.10, 0.03)], (0, s * 0.22, 0.46), (90, 0, 0), seg=18, tint=paint('#8c2620'), bevel=0.006, lm=0.3)
+            bar((-0.32, s * 0.27, 0.0), (0, s * 0.27, 0.46), 0.022, tint=STEEL)
+            bar((0.32, s * 0.27, 0.0), (0, s * 0.27, 0.46), 0.022, tint=STEEL)
+        L.lathe([(0.12, 0), (0.33, 0.02), (0.35, 0.10), (0.33, 0.18), (0.35, 0.27), (0.33, 0.36), (0.12, 0.38)], (0, 0.19, 0.46), (90, 0, 0), seg=18, mat='rubber', lm=0.3)
+        L.collider((0, 0, 0), (0.86, 0.6, 0.9), surface='metal')
 
 
 def build():
     with L.chunk('cover'):
+        windsock((-10.95, 8.95, PAD - 0.1))
+        leads()
         blast_wall((-5.4, 10.0, PAD), 3.0, 14)
         blast_wall((5.4, 10.0, PAD), 3.0, -14)
         case_stack(on_pad(-28, 11.2), facing(-28), 0)
         case_stack(on_pad(40, 11.4), facing(40), 1)
         case_stack(on_pad(208, 11.2), facing(208), 2)
+        blast_wall(on_pad(141, 11.0), 2.8, facing(141))
         light_tower(on_pad(3, 10.6), facing(3))
         light_tower(on_pad(172, 10.6), facing(172))
         for s in (-1, 1):
-            wind_screen((s * 12.0, 17.6, PAD), 90, 2)
+            wind_screen((s * 12.0, 17.4, PAD), 90, 3)
     flood_tower()

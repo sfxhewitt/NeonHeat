@@ -6,7 +6,7 @@ import type { Cause } from './bodies';
 import { atDifficulty, CFG } from './config';
 import { sight } from './cover';
 import { range, T, type Ctx, type Foe } from './foe';
-import { look } from './fighters';
+import { look, spot } from './fighters';
 import { pointAt, shoot, track } from './gun';
 
 const want = new Vector3();
@@ -18,7 +18,10 @@ export function thinkDrone(c: Ctx, f: Foe, dt: number): void {
   look(c, f, dt);
   const { rng } = c, pace = atDifficulty(CFG.difficulty.pace, c.difficulty);
   if (f.act === 'fall') return;
-  if (f.act === 'spawn') { if (f.actT >= f.notice) { f.aware = true; c.squad.call(c, f); station(c, f); f.set('move'); } return; }
+  if (f.act === 'spawn') {
+    if (f.actT >= f.notice) { f.aware = true; c.squad.call(c, f); station(c, f); f.set('move'); } else if (f.notice === Infinity) spot(c, f, dt);
+    return;
+  }
   if (!c.hero.alive) { c.squad.release(f); f.shotsLeft = 0; if (f.act !== 'move') f.set('move'); if (f.arrived) station(c, f); return; }
   switch (f.act) {
     case 'move':
@@ -62,13 +65,17 @@ function station(c: Ctx, f: Foe): void {
     for (const o of c.foes) if (o !== f && o.present && o.type === 'drone' && Math.hypot(o.goal.x - p.x, o.goal.z - p.z) < 2.6) v -= 1.5;
     if (v > top) { top = v; f.goal.copy(p); }
   }
+  if (top > -1e9) return;
+  // Boxed in, below the edge of a roof or down a shaft: straight up into the open first, or a hop to one side.
+  const up = T.c.set(f.pos.x, Math.min(Math.max(f.pos.y + 1, hero.pos.y + CFG.drone.hover[1] + 0.8), b.max[1] - 0.7), f.pos.z);
+  if (!c.physics.clearLine(f.pos, up)) { const a = rng.range(0, Math.PI * 2); up.set(f.pos.x + Math.sin(a) * 1.5, f.pos.y, f.pos.z + Math.cos(a) * 1.5); }
+  if (c.physics.clearLine(f.pos, up)) f.goal.copy(up);
 }
 
 export function flyDrone(c: Ctx, f: Foe): void {
   const { dt, now } = c, g = f.cfg, D = CFG.drone;
   f.actT += dt;
   f.cool -= dt;
-  f.flash = damp(f.flash, 0, 10, dt);
   if (f.act === 'fall') { fall(c, f); return; }
   want.copy(f.goal).sub(f.pos);
   want.y += Math.sin(now * 2.3 + f.id) * D.bob;
@@ -136,7 +143,6 @@ function write(f: Foe): void {
 /** Shot: shoved about while it flies, and once it is dead it leaves on the last bullet like everyone else. */
 export function hurtDrone(c: Ctx, f: Foe, dir: Vector3, amount: number, o: HitOptions, cause: Cause): boolean {
   f.flash = 1;
-  f.aware = true;
   f.hp -= amount;
   f.v.addScaledVector(dir, o.push * CFG.drone.hitPush);
   f.tilt.multiply(T.q.setFromEuler(euler.set(c.rng.range(-0.3, 0.3), 0, c.rng.range(-0.4, 0.4))));

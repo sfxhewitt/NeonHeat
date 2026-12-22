@@ -20,7 +20,8 @@ const THIGH_L = partIndex('thigh_l'), THIGH_R = partIndex('thigh_r');
 /** How much of a panic each part shows: arms most. */
 const PANIC = PARTS.map((p) => (/^[uf]arm/.test(p.name) ? 1 : p.side ? 0.5 : 0));
 /** Launch: the torso is yanked, the limbs follow. */
-const YANK = PARTS.map((p, i) => (i === PELVIS || i === ABDOMEN || i === CHEST ? 1 : p.depth <= 3 ? 0.35 : 0));
+const TORSO = PARTS.map((_, i) => i === PELVIS || i === ABDOMEN || i === CHEST);
+const YANK = PARTS.map((p, i) => (TORSO[i] ? 1 : p.depth <= 3 ? 0.35 : 0));
 
 /** What the contact listener saw this step: the hardest knock. */
 export interface Impact {
@@ -55,7 +56,13 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
 
   // Written by the contact listener.
   touched = false;
-  wallHold = 0;
+  /** Seconds left flat against a wall, then seconds of sliding down it slowly. */
+  private stuck = 0;
+  private wallHold = 0;
+  /** How fast the body was coming at the wall it is meeting, and which way that wall faces. */
+  private coming = 0;
+  private wallX = 0;
+  private wallZ = 0;
   readonly impact: Impact = { speed: 0, pos: new Vector3(), normal: new Vector3(), surface: 'concrete', bone: 0 };
   lastImpact = -1;
   lastImpactSpeed = 0;
@@ -75,6 +82,8 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   private propped = false;
   /** Torso angle to land at (radians from upright, about the axis it is tumbling around); NaN = no plan. */
   private landing = NaN;
+  /** The plan is for a wall in the way, not for the floor. */
+  private wallward = false;
   /** Hurled out of Slowburn: no more hanging about, even while time is still easing back. */
   private launched = false;
   private readonly bankDir = [0, 0, 0];
@@ -91,7 +100,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     for (const r of this.recs) (this.env.reg.recs[r]!.ref as { id: number }).id = id;
     this.live = true;
     this.tone = o.tone ?? ACT.tone;
-    this.stacked = this.hits = this.airTime = this.restTime = this.groundTime = this.slack = this.limp = this.wallHold = this.tipping = 0;
+    this.stacked = this.hits = this.airTime = this.restTime = this.groundTime = this.slack = this.limp = this.stuck = this.wallHold = this.coming = this.tipping = 0;
     this.airborne = this.propped = this.launched = false;
     this.strength = -1;
     this.landing = NaN;
@@ -120,7 +129,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   private ready(): boolean {
     if (!this.live) return false;
     this.rouse();
-    this.restTime = 0;
+    this.restTime = this.stuck = 0; // whatever happens to it next, no wall is holding it any more
     if (!this.load()) return false;
     this.summarise();
     return true;
@@ -278,13 +287,24 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   /**
    * A free body turning at some random rate spikes on its head as often as not; a stunt performer lands on the back, the front
    * or a shoulder. So: predict the time of landing, find the nearest attitude with the torso lying down, and nudge the turn
-   * rate to arrive there. From then on attitude() keeps it roughly on course.
+   * rate to arrive there. From then on attitude() keeps it roughly on course. With a wall in the way it is the wall that gets
+   * the torso: upright if that is anywhere near, else upside down, but never head first like a dart.
    */
   private choreograph(burn: number): void {
     this.landing = NaN;
     if (burn > 0.6) return; // still being shot at: decided when time comes back
     this.summarise();
     const t = this.timeToLand(burn), rate = this.tumble();
+    const wall = this.timeToWall(t);
+    this.wallward = wall < Infinity;
+    if (this.wallward) {
+      // Shoulders first, legs still on their way.
+      const now = this.lean(), tilt = HIT.wallTilt * this.env.rng.range(0.6, 1.4), end = now + Math.max(rate, 1) * wall - tilt, round = 2 * Math.PI;
+      const up = round * Math.round(end / round), over = round * (Math.floor(end / round) + 0.5);
+      this.landing = tilt + (Math.abs(end - up) < Math.abs(end - over) + HIT.wallUpright ? up : over);
+      this.turn((this.landing - now) / Math.max(wall, 0.05), rate, 1);
+      return;
+    }
     if (!(t > 0.12)) return;
     // Shoulders first, legs still in the air: a little past flat.
     const now = this.lean(), end = now + Math.max(rate, 1) * t, flat = Math.PI / 2 + HIT.landPast;
@@ -307,8 +327,9 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       this.addSpin(axis[0]! * d, 0, axis[2]! * d);
       this.store();
     } else if (!Number.isNaN(this.landing) && burn < 0.3) {
-      const t = this.timeToLand(burn);
-      if (t < 0.1 || rate < 0.5) return;
+      const fall = this.timeToLand(burn), t = this.wallward ? this.timeToWall(fall) : fall;
+      if (t === Infinity) this.choreograph(burn); // it is going to miss that wall after all
+      if (t === Infinity || t < (this.wallward ? 0.03 : 0.1) || rate < 0.5) return;
       const round = Math.PI * 2, left = this.landing - this.lean();
       this.turn((left - round * Math.round((left - rate * t) / round)) / t, rate, 1 - Math.exp(-HIT.assist * dt));
       this.store();
@@ -319,6 +340,12 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     const { com, vel, env } = this, g = WORLD.gravity * WORLD.gravityScale * (1 - (1 - WORLD.gravityBurn) * burn);
     const first = Math.min(1.2, dropTime(com[1]! - env.floorBelow(com[0]!, com[1]!, com[2]!), vel[1]!, g));
     return dropTime(com[1]! - env.floorBelow(com[0]! + vel[0]! * first, com[1]! + 0.4, com[2]! + vel[2]! * first), vel[1]!, g);
+  }
+  /** Seconds until the body meets a wall or a column on its way, or Infinity if it comes down within `fall` first. */
+  private timeToWall(fall: number): number {
+    const { com, vel, env } = this, v = len2(vel[0]!, vel[2]!);
+    if (v < HIT.wallSpeed) return Infinity;
+    return Math.max(0, env.wallAhead(com[0]!, com[1]!, com[2]!, vel[0]! / v, vel[2]! / v, v * fall) - 0.2) / v;
   }
   /** Turn rate about the horizontal axis the body is tumbling around; leaves that axis in `axis`. */
   private tumble(): number {
@@ -335,7 +362,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   }
   /** Moves the turn rate about `axis` towards `want`, within what still looks natural. */
   private turn(want: number, rate: number, gain: number): void {
-    const base = Math.max(rate, HIT.minTumble), d = (Math.min(T.maxTumble, Math.max(base * HIT.assistLeast, Math.min(base * HIT.assistMost, want))) - rate) * gain;
+    const base = Math.max(rate, HIT.minTumble), least = this.wallward ? HIT.wallLeast : HIT.assistLeast, d = (Math.min(T.maxTumble, Math.max(base * least, Math.min(base * HIT.assistMost, want))) - rate) * gain;
     this.addSpin(axis[0]! * d, 0, axis[2]! * d);
   }
 
@@ -459,7 +486,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     this.narrowLimits(dt);
     this.floorY = env.floorBelow(com[0]!, com[1]!, com[2]!);
     this.propY = this.airborne ? this.floorY : env.floorBelow(com[0]!, com[1]!, com[2]!, true);
-    if (this.airborne) this.attitude(dt);
+    if (this.airborne && this.stuck <= 0) this.attitude(dt);
     // Tone: strong in the air, gone for a moment after every blow, draining away on the ground. What is left there is just
     // enough to open out a body that came down folded.
     const live = this.tone * ACT.toneGain * (1 - smoothstep(0, 1, this.limp)) * (1 - ACT.slackDepth * smoothstep(0, 1, this.slack));
@@ -510,17 +537,58 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     }
   }
 
-  /** Before each sub-step: hang time, wall cling, tumble limit and settling, straight onto the velocities. */
+  /**
+   * Told by the contact listener: a part met something upright and solid at `speed`; (nx, nz) points away from it. A hard
+   * enough slam sticks. Only the torso can: a head or a foot arriving first takes some of the sting out of it, so what
+   * counts is how fast the whole body was coming.
+   */
+  slam(part: number, speed: number, nx: number, nz: number): void {
+    this.coming = Math.max(this.coming, -(this.vel[0]! * nx + this.vel[2]! * nz));
+    if (this.wallward) this.landing = NaN; // met: the rest is up to gravity
+    if (!TORSO[part] || this.stuck > 0) return;
+    const v = Math.max(speed, this.coming);
+    if (v < HIT.clingSpeed) return;
+    this.wallHold = HIT.clingTime;
+    if (v < HIT.stickSpeed) return;
+    this.stuck = HIT.stickTime[0]! + (HIT.stickTime[1]! - HIT.stickTime[0]!) * smoothstep(HIT.stickSpeed, HIT.stickHard, v);
+    this.wallHold = HIT.clingTime * 0.4; // it has had its moment: let it slide
+    this.coming = 0;
+    this.wallX = nx;
+    this.wallZ = nz;
+  }
+  /** Flat against the wall for a heartbeat: the torso is caught and held there, the limbs are still arriving. */
+  private stick(h: number, gravity: number): void {
+    const { V, W } = this, torso = Math.exp(-HIT.stickDrag * h), limb = Math.exp(-HIT.stickDrag * HIT.stickLimbs * h);
+    this.stuck -= h;
+    this.groundTime = 0;
+    for (let i = 0; i < N; i++) {
+      const k = i * 3, a = TORSO[i] ? torso : limb, press = TORSO[i] ? HIT.stickPress * h : 0;
+      V[k] = V[k]! * a - this.wallX * press;
+      V[k + 1] = V[k + 1]! * a + gravity * h;
+      V[k + 2] = V[k + 2]! * a - this.wallZ * press;
+      for (let c = 0; c < 3; c++) W[k + c] = W[k + c]! * a;
+    }
+  }
+
+  /** Before each sub-step: hang time, walls, tumble limit and settling, straight onto the velocities. */
   before(h: number, gravity: number): void {
     const { vel, spin, V, W, burn } = this;
     let rise = 0, dirty = false;
+    this.coming *= Math.exp(-HIT.stickMemory * h);
+    if (this.stuck > 0) {
+      this.stick(h, gravity);
+      this.store();
+      this.touched = false;
+      this.beginStep();
+      return;
+    }
     if (this.airborne && burn > 0) {
       rise += gravity * h * (1 - WORLD.gravityBurn) * burn;
       const drag = vel[1]! < 0 ? HIT.hangDrag : HIT.ceilingDrag * smoothstep(HIT.hover[0]!, HIT.hover[1]!, this.com[1]! - this.floorY);
       rise -= vel[1]! * (1 - Math.exp(-drag * burn * h));
     }
     if (this.wallHold > 0) {
-      // Slammed into a wall: stuck there for a heartbeat before sliding down.
+      // Sliding down a wall, slowly to begin with.
       this.wallHold -= h;
       rise += gravity * h * 0.75 - vel[1]! * Math.min(1, 6 * h);
     }
@@ -613,7 +681,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       }
     }
     this.airborne = this.airTime > T.coastTime;
-    this.restTime = !this.airborne && !this.propped && speed < 0.12 ? this.restTime + h : 0;
+    this.restTime = !this.airborne && !this.propped && this.stuck <= 0 && speed < 0.12 ? this.restTime + h : 0;
     this.endStep(h);
   }
   /** A sub-step slept through. */

@@ -103,8 +103,9 @@ void main() {
     return;
   }
   float tone = m.z;
-  vec3 alb = tone < 0.5 ? vCol.rgb * (tone * 2.0) : mix(vCol.rgb, vec3(0.62, 0.61, 0.60) * 0.5 + vCol.rgb * 0.8, tone * 2.0 - 1.0);
+  vec3 alb = tone < 0.5 ? vCol.rgb * (tone * 2.0) : mix(vCol.rgb, vec3(0.20) + vCol.rgb * 0.85, tone * 2.0 - 1.0);
   float hollow = sat(0.25 + tone * 1.6);
+  a *= mix(0.16, 1.0, smoothstep(0.06, 0.34, abs(tone - 0.5) * 2.0 + bright * 0.35 + length(n2) * 0.25));
   vec3 e = (shine(l, n) + ke * max(dot(n, kd), 0.0) * 0.8) * hollow;
   col = alb * e * (1.0 + bright * 0.5);
   col += hot(vec3(1.0, 0.30, 0.06), vGlow * sat(1.2 - length(q) * 2.2)) * 7.0;

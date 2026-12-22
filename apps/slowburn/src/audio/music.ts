@@ -86,30 +86,26 @@ export function pulseAt(score: Score, pos: number, decay: number): number {
   return best;
 }
 
-/** Added pulse strength in one bar: under about 2.2 the drums are resting. */
-function weight(score: Score, bar: number): number {
-  const len = score.step * 16;
-  const a = bar * len, b = a + len;
+/** Added pulse strength over the bar that starts at sample `from`, round the loop. Under about 2.2 the drums are resting. */
+function weight(score: Score, from: number): number {
+  const bar = score.step * 16, slack = RATE / 200;
   let sum = 0;
-  for (let i = 0; i < score.pulses.length; i += 2) if (score.pulses[i]! >= a && score.pulses[i]! < b) sum += score.pulses[i + 1]! / 100;
+  for (let i = 0; i < score.pulses.length; i += 2) {
+    let d = score.pulses[i]! - from;
+    if (d < -slack) d += score.length;
+    if (d < bar - slack) sum += score.pulses[i + 1]! / 100;
+  }
   return sum;
 }
 
 /**
- * Where to drop the needle so that something lands: the next strong pulse, preferring the start of a bar. If the track is
- * in a breakdown, skip to where the drums come back, so time returns with the drop. Seconds into the loop.
+ * Where to drop the needle so that something lands: the next strong pulse, preferring the start of a bar. If what follows
+ * is a breakdown, skip to where the drums come back, so time returns with the drop. Seconds into the loop.
  */
 export function landing(score: Score, pos: number): number {
   const len = score.length / RATE;
   const bar = (score.step * 16) / RATE;
   const x = ((pos % len) + len) % len;
-  const here = Math.floor(x / bar) % score.bars;
-  if (weight(score, here) < 2.2) {
-    for (let k = 1; k <= score.bars; k++) {
-      const b = (here + k) % score.bars;
-      if (weight(score, b) >= 2.2) return b * bar;
-    }
-  }
   const p = score.pulses;
   let best = Math.ceil(x / bar - 1e-6) * bar, cost = best - x > bar * 0.5 ? 1.2 : 0;
   for (let i = 0; i < p.length; i += 2) {
@@ -122,7 +118,13 @@ export function landing(score: Score, pos: number): number {
       best = x + a;
     }
   }
-  return ((best % len) + len) % len;
+  const at = ((best % len) + len) % len;
+  if (weight(score, at * RATE) >= 2.2) return at;
+  for (let k = 1; k <= score.bars; k++) {
+    const b = ((Math.floor(at / bar + 1e-6) + k) % score.bars) * bar;
+    if (weight(score, b * RATE) >= 2.2) return b;
+  }
+  return at;
 }
 
 export class Music {

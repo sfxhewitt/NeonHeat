@@ -147,6 +147,7 @@ export class Contacts {
   }
   private knockBody(r: Rec, surface: Surface, speed: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, other: Rec): void {
     const d = r.ragdoll!, i = d.impact, heavy = HEAVY_PARTS.has(r.part);
+    if (other.kind === Kind.Static && Math.abs(ny) < 0.45) d.slam(r.part, speed, nx, nz);
     const weight = heavy ? speed : speed * 0.7; // a slapped hand should not drown out a landing back
     if (weight <= i.speed) return;
     i.speed = weight;
@@ -154,7 +155,6 @@ export class Contacts {
     i.normal.set(nx, ny, nz);
     i.surface = surface;
     i.bone = PARTS[r.part]!.bone;
-    if (heavy && other.kind === Kind.Static && Math.abs(ny) < 0.45 && speed > tuning.hit.clingSpeed) d.wallHold = tuning.hit.clingTime;
   }
   private knockProp(r: Rec, other: Rec, speed: number, x: number, y: number, z: number): void {
     const p = r.prop!;

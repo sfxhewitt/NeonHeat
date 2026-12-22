@@ -4,7 +4,7 @@ from nhf import body, cloth, geo, mats as M, rig, sdf as S, shared as K
 from nhf.geo import slab, on, ang, flat, soften, lathe, sweep
 from nhf.model import Model
 
-PAD, PAINT, PAINT2, GUN, RUB, INK, BRASS = '#2f3036', '#26272c', '#3c3d44', '#565a62', '#151518', '#b9bcc4', '#8f7440'
+PAD, PAINT, PAINT2, GUN, RUB, INK, BRASS = '#4b4c55', '#1e1f24', '#3a3b42', '#565a62', '#151518', '#b9bcc4', '#8f7440'
 
 
 def padded(c0=PAD, *extra, q=.062):

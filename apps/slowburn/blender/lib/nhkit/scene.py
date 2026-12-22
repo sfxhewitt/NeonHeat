@@ -2,6 +2,7 @@
 import json
 import math
 import os
+from functools import lru_cache
 import numpy as np
 from . import geo as G
 from . import mats
@@ -53,7 +54,7 @@ def tile_uv(p):
 
 
 def mesh_object(name, v, n, t, uvs=None, cols=None, materials=(), mat_index=None):
-    """Build a mesh from arrays. uvs {name: (N,2)}, cols {name: (N,4)} per vertex."""
+    """Build a mesh from arrays. uvs {name: (N,2) per vertex or (T,3,2) per corner}, cols {name: (N,4)} per vertex."""
     import bpy
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(v))
@@ -64,7 +65,8 @@ def mesh_object(name, v, n, t, uvs=None, cols=None, materials=(), mat_index=None
     me.polygons.add(len(t))
     me.polygons.foreach_set('loop_start', np.arange(len(t), dtype=np.int32) * 3)
     for k, uv in (uvs or {}).items():
-        me.uv_layers.new(name=k, do_init=False).data.foreach_set('uv', np.asarray(uv, np.float32)[li].ravel())
+        uv = np.asarray(uv, np.float32)
+        me.uv_layers.new(name=k, do_init=False).data.foreach_set('uv', (uv if uv.ndim == 3 else uv[li]).ravel())
     for k, c in (cols or {}).items():
         me.color_attributes.new(k, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.asarray(c, np.float32).ravel())
     for m in materials:
@@ -175,6 +177,7 @@ def lamp(sc, kind, pos, d, c, light, cone, size):
 
 
 # ---------------------------------------------------------------- stand-ins for what other people make
+@lru_cache(1)
 def prop_defs():
     try:
         with open(os.path.join(mats.ASSETS, 'props', 'props.json')) as f:
@@ -182,6 +185,20 @@ def prop_defs():
         return d.get('props', d)
     except (OSError, ValueError):
         return {}
+
+
+# built into the game (src/assets/greybox.ts), used when props.json has nothing better
+_GREY = {'crate': (0.35, 0.35, 0.35), 'barrel': (0.29, 0.45, 0.29), 'chair': (0.22, 0.45, 0.22)}
+
+
+def prop_types():
+    return sorted({*prop_defs(), *_GREY})
+
+
+def prop_half(type):
+    """Half size in the game's axes: across, up, deep."""
+    d = prop_defs().get(type)
+    return tuple(d['half']) if d else _GREY.get(type, (0.25, 0.25, 0.25))
 
 
 def prop_geos(type):
@@ -219,12 +236,12 @@ def hero_geos():
 
 
 # ---------------------------------------------------------------- the whole level
-def populate(level, hero=None, plain=False, loose=False):
+def populate(level, hero=None, plain=False, loose=None):
     """Everything the player would see, with preview materials. plain = no materials, colours baked into the vertices (Workbench).
-    loose = only what is not in the lightmap; those things are lit by the nearest light probe."""
+    loose = function (points, normals) -> light: only what is not in the lightmap, lit by that."""
     import bpy
     st = level.store
-    solid = [p for p in st.parts if (p.kind == 'static' and not loose) or p.kind.startswith('gate_')]
+    solid = [p for p in st.parts if (p.kind == 'static' and loose is None) or p.kind.startswith('gate_')]
     used = sorted({p.mat for p in solid})
     groups = [(p.geo, p.mat, tile_uv(p)) for p in solid]
     extra = []
@@ -255,7 +272,8 @@ def populate(level, hero=None, plain=False, loose=False):
             c = np.c_[np.clip(mean[vm] * g.c[:, :3] * 1.6 + 0.02, 0, 1), np.ones(len(g.v))]
             mesh_object('nh_solid', g.v, g.n, g.t, None, {'col': c})
         else:
-            mesh_object('nh_solid', g.v, g.n, g.t, {'tile': uv}, {'col': g.c}, [mats.surface_material(m) for m in used], idx)
+            cols = {'col': g.c} if loose is None else {'col': g.c, 'lit': np.c_[loose(g.v, g.n), np.ones(len(g.v))]}
+            mesh_object('nh_solid', g.v, g.n, g.t, {'tile': uv}, cols, [mats.surface_material(m, None if loose is None else 'probes') for m in used], idx)
     if plain:
         ps = [p for p in st.parts if p.kind in ('emit', 'decal', 'glass')]
         if ps:

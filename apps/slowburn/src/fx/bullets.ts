@@ -1,7 +1,7 @@
 /**
  * Every round in the air. At full speed a tracer; in Slowburn a small comet with a white-hot slug, a tapering tail and a
  * corkscrew of vapour that stays where it was made and lingers after the hit. The Runner's are cyan-white and slim, theirs
- * fat, orange-red, with a pulsing ring and a faint line of where they are going, so they can be dodged. One draw call.
+ * fat, orange-red, with a beating glow and a faint line of where they are going, so they can be dodged. One draw call.
  */
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, GLSL3, OneFactor, ShaderMaterial } from 'three';
 import type { BulletView } from '../core/contracts';
@@ -85,7 +85,7 @@ void main() {
     for (int k = 0; k < 2; k++) {
       float a = turns + float(k) * PI, xh = sin(a) * reach, front = 0.62 + 0.38 * cos(a);
       float th = 0.0022 + 0.0035 * back + 0.004 * (1.0 - left);
-      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * (0.35 + 0.9 * g.g) * 0.55;
+      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * smoothstep(0.30, 0.75, g.g) * 0.42;
     }
     extra += vCol.rgb * air * exp(-x * x / (reach * reach + 1e-5) * 1.6) * 0.055 * (0.4 + g.r);
   } else if (vK.x < 1.5) {
@@ -94,9 +94,9 @@ void main() {
     i = ball * 1.5 + halo;
     h = sat(0.15 + ball * 1.3);
     if (vK.y > 0.5) {
-      /* theirs: a hard bright ring that beats, readable against anything */
-      float R = vL.y * (0.62 + 0.10 * sin(uNow * 60.0 + vK.w * 20.0)), d = (r - R) / (vL.y * 0.075);
-      extra += vCol.rgb * exp(-d * d) * mix(0.10, 0.34, uBurn);
+      /* theirs: a fat ember with a broad glow that beats, so it reads against anything and never looks like ours */
+      float R = vL.y * (0.40 + 0.05 * sin(uNow * 60.0 + vK.w * 20.0));
+      extra += vCol.rgb * exp(-r * r / (R * R)) * mix(0.05, 0.13, uBurn);
     }
     i *= smoothstep(1.0, 0.55, length(vQ));
     extra *= smoothstep(1.0, 0.85, length(vQ));

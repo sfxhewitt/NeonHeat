@@ -45,8 +45,9 @@ class Noise:
 
 
 class Canvas:
-    def __init__(self, model, dense, size=2048):
-        self.model, self.d, self.size = model, dense, size
+    def __init__(self, model, dense, size=2048, keep=None):
+        """keep: names of the per-vertex tags the painter uses (each costs 12 MB at 2048)."""
+        self.model, self.size = model, size
         self.r = Raster(dense['UV'], dense['T'], size)
         r = self.r
         self.zone = r.face(dense['zone']).astype(np.int16)
@@ -54,8 +55,8 @@ class Canvas:
         self.P = r.attr(dense['V'])
         self.Q = r.attr(dense['Q'])
         n = r.attr(dense['N'])
-        self.N = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
-        self.tag = {k: r.attr(v) for k, v in dense['tags'].items()}
+        self.N = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)).astype(np.float32)
+        self.tag = {k: r.attr(v) for k, v in dense['tags'].items() if keep is None or k in keep}
         self.ao = r.attr(dense['ao']) if 'ao' in dense else np.ones(len(r.idx), np.float32)
         self.n = len(r.idx)
         self.names = {p.name: k for k, p in enumerate(model.parts)}
@@ -63,16 +64,14 @@ class Canvas:
         self.rho = self.density[self.part]                # texels per metre
         # low-poly frames through the runtime triangles
         low = Raster(model.UV, model.T, size)
-        want = np.zeros(size * size, bool)
-        want[r.idx] = True
-        self.low = low
         fr = lambda A: low.image(low.attr(A)).reshape(size * size, -1)[r.idx]
         nl, tl = fr(model.N), fr(model.Tan)
         nl = nl / np.maximum(np.linalg.norm(nl, axis=1, keepdims=True), 1e-6)
         t = tl[:, :3] - np.sum(tl[:, :3] * nl, 1, keepdims=True) * nl
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
         s = np.where(tl[:, 3] < 0, -1, 1).astype(np.float32)
-        self.Nl, self.Tl, self.Bl = nl, t, np.cross(nl, t) * s[:, None]
+        self.Nl, self.Tl, self.Bl = (a.astype(np.float32) for a in (nl, t, np.cross(nl, t) * s[:, None]))
+        del low, tl
         z = lambda *c: np.tile(np.array(c, np.float32), (self.n, 1))
         self.albedo = z(.5, .5, .5)
         self.rough = np.full(self.n, .5, np.float32)
@@ -253,22 +252,25 @@ class Canvas:
     def compose(self, detail=1.0, cavity=.6):
         """Returns uint8 images albedo (sRGB), nrm (x, y, roughness), mask (metal, glow, occlusion)."""
         r, size = self.r, self.size
-        H = r.image(self.h)
-        rho = r.image(self.rho)
-        gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * .5 * rho
-        gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * .5 * rho          # down the image = +v = against B
-        sl = self.base_slopes()
-        sx = sl[:, 0] + detail * np.clip(r.take(gx), -1.6, 1.6)
-        sy = sl[:, 1] - detail * np.clip(r.take(gy), -1.6, 1.6)
+        H = r.image(self.h.astype(np.float32))
+        rho = r.image(self.rho.astype(np.float32))
+        sl = self.base_slopes().astype(np.float32)
+        g = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * .5 * rho
+        sx = sl[:, 0] + detail * np.clip(r.take(g), -1.6, 1.6)
+        g = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * .5 * rho           # down the image = +v = against B
+        sy = sl[:, 1] - detail * np.clip(r.take(g), -1.6, 1.6)
+        del sl, g, rho
         l = 1 / np.sqrt(1 + sx * sx + sy * sy)
         nx, ny = -sx * l, -sy * l
+        del sx, sy, l
         # fine occlusion from the height field at two scales
-        occ = 0
+        occ = np.zeros(self.n, np.float32)
         for px, k in ((1.6, 900.0), (5.0, 330.0)):
-            occ = occ + np.clip((gaussian_filter(H, px) - H) * k, -.25, .6)
-        ao = np.clip(self.ao * (1 - cavity * np.clip(r.take(occ), 0, .7)) * (1 - .8 * np.clip(self.cav, 0, .8)), .03, 1)
+            occ += r.take(np.clip((gaussian_filter(H, px) - H) * k, -.25, .6)).astype(np.float32)
+        del H
+        ao = np.clip(self.ao * (1 - cavity * np.clip(occ, 0, .7)) * (1 - .8 * np.clip(self.cav, 0, .8)), .03, 1)
         q = lambda x: np.clip(np.round(np.asarray(x) * 255), 0, 255).astype(np.uint8)
-        A = r.image(q(to_srgb(self.albedo)))
+        A = r.image(np.stack([q(to_srgb(self.albedo[:, i])) for i in range(3)], 1))
         Nn = r.image(np.stack([q(nx * .5 + .5), q(ny * .5 + .5), q(self.rough)], 1))
         Mm = r.image(np.stack([q(self.metal), q(self.glow), q(ao)], 1))
         # nothing glows outside its island

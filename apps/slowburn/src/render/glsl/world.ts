@@ -152,8 +152,14 @@ void main() {
   vec3 ng = normalize(vNor);
 #ifdef ATLAS
   Mat m;
-  m.albedo = texture(tBase, vUv).rgb;
-  vec3 nr = texture(tNr, vUv).rgb, mask = texture(tMask, vUv).rgb;
+  vec4 paint = texture(tBase, vUv);
+  m.albedo = paint.rgb;
+#ifdef PACKED
+  vec3 nr = vec3(texture(tNr, vUv).PACKED, paint.a);
+#else
+  vec3 nr = texture(tNr, vUv).rgb;
+#endif
+  vec3 mask = texture(tMask, vUv).rgb;
   m.tn = vec3(nr.xy * 2.0 - 1.0, 0.0);
   m.rough = nr.z;
   float metal = mask.r, ao = mask.b;
@@ -214,7 +220,9 @@ void main() {
     lightOne(s, kl, ke, 0.0, diff, spec);
   }
   lightDynamic(s, 0.0, diff, spec);
+#ifndef LEAN
   spec += bakedGlint(s, pb, min(level, 1.6) * open) * uSpec.z;
+#endif
 #if defined(LAMP_COUNT) && !defined(LIGHTMAP)
   vec3 lamp = vec3(0.0);
   for (int i = 0; i < LAMP_COUNT; i++) lampGlint(s, pb, uLamps[i * 2], uLamps[i * 2 + 1], lamp);

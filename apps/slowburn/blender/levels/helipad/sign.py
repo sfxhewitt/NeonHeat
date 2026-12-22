@@ -1,7 +1,5 @@
 """KUROGANE in letters seven metres tall, on the roof of the next block, lit from behind and from within. You can read it from
 the harbour. One of the letters is not well."""
-import math
-
 import numpy as np
 from nhkit import glyphs
 from nhkit.level import _thin
@@ -40,7 +38,7 @@ def letter(outer, holes, fx, nid):
     c = (lo + hi) / 2
     # what it throws on us, and on the slats behind it
     from nhkit.level import _quad
-    L._shine(_quad(w * 0.8, h * 0.8).moved((c[0], Y - 0.75, c[1] + Z)), 'red', 27.0, None, w * h * 0.64, nid)
+    L._shine(_quad(w * 0.8, h * 0.8).moved((c[0], Y - 0.75, c[1] + Z)), 'red', 19.0, None, w * h * 0.64, nid)
     L._shine(_quad(w * 0.9, h * 0.9).moved((c[0], Y + 0.12, c[1] + Z), 180), 'red', 5.0, None, w * h * 0.81, nid)
 
 
@@ -75,7 +73,7 @@ def build():
         L.box((sx, Y - 0.27, sz), (s, 0.55, s), tint=COAL, collide=None, bevel=0.03)
         with L.at((sx, 0, 0)):
             lit_mark(Y - 0.56, sz + 0.1, s - 0.2, red=3.4, eye=9.0, neon=nid)
-        L._shine(_quad(s, s).moved((sx, Y - 0.75, sz + s / 2)), 'red', 24.0, None, s * s, nid)
+        L._shine(_quad(s, s).moved((sx, Y - 0.75, sz + s / 2)), 'red', 17.0, None, s * s, nid)
         L._shine(_quad(s, s).moved((sx, Y + 0.12, sz + s / 2), 180), 'red', 5.0, None, s * s, nid)
         left = sx - s / 2
         # slats behind, posts, stays, roof edge
@@ -99,5 +97,5 @@ def build():
         for x in (-15, -6.5, 7, 16):  # rooftop plant between the feet
             L.box((x, Y + 4.5, BLOCK), (3.2, 2.2, 1.9), tint=STEEL, collide=None, bevel=0.05)
         # its glow in the air: a long red tube of haze, wide enough to stain the clouds
-        L._level_light('tube', ((left + x1) / 2, Y - 0.8, Z + H * 0.55), 'red', 230.0, None, dir=((x1 - left) / 2, 0, 0), reach=46, name='sign')
+        L._level_light('tube', ((left + x1) / 2, Y - 0.8, Z + H * 0.55), 'red', 105.0, None, dir=((x1 - left) / 2, 0, 0), reach=40, name='sign')
     city.Tower(0, Y + 9.0, 45, 20, BLOCK - 1.0, near=3, mode='office', tone=city.COOL, lit=0.30)

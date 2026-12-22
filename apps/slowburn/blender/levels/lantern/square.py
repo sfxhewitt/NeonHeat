@@ -89,7 +89,7 @@ def shrine(L):
         for py in (-.65, 1.15):
             L.box((0, py, z + 2.058), (2.7, .12, .2), collide=None, bevel=.012, **W)
         for px in (-1.05, 1.05):
-            L.box((px, .25, z + 2.05), (.12, 2.4, .2), collide=None, bevel=.012, **W)
+            L.box((px, .25, z + 2.035), (.12, 2.4, .2), collide=None, bevel=.012, **W)
         # lattice walls, back and sides
         L.span((-1.0, 1.12, z), (1.0, 1.2, z + 2.05), 0, mat='wood_dark', tint='#8a6a5a', collide='box', lm=.8)
         for s in (-1, 1):
@@ -164,7 +164,7 @@ def east(L):
         S.facade(L, 10.4, 8.4, 'tiles', '#6f8290', [(3.8, 2.4, 2.5, BZ), (-.3, 1.8, 2.6, 0)], grime=.6, trim='#2c3a44')
         L.shutter((-3.4, 0, 0), 2.5, 2.5, tint='#4f6470', wet=.5)
         L.awning((-3.4, -.02, 3.1), 3.0, 1.1, .38, stripes=('#1f5a5a', '#c8d8d0'))
-        L.box((3.9, -.06, 0), (2.4, .12, 2.9), mat='metal_plate', wet=.5, collide=None, bevel=.01)
+        L.box((3.9, -.075, 0), (2.4, .13, 2.9), mat='metal_plate', wet=.5, collide=None, bevel=.01)
         P.win(L, (1.75, 0, 4.4), 1.3, 1.4, None)
         P.win(L, (-1.0, 0, 4.4), 1.3, 1.4, '#ffcf96', 1.0, who='plant')
         P.win(L, (-3.4, 0, 4.4), 1.3, 1.4, None)
@@ -213,14 +213,14 @@ def bridge(L):
     L.railing([(-10.98, BY0 + .05, BZ), (9.0, BY0 + .05, BZ)], **r)
     L.railing([(-9.0, BY1 - .05, BZ), (10.98, BY1 - .05, BZ)], **r)
     # two boards on the rail to crouch behind
-    for x, t in ((-3.4, 'MIND THE DROP'), (4.3, 'NO RUNNING, NO FALLING')):
+    for x, t in ((-5.4, 'MIND THE DROP'), (7.6, 'NO RUNNING, NO FALLING')):
         L.box((x, BY0 + .0, BZ + .04), (2.3, .05, 1.06), mat='metal_painted', tint='#1c2430', wet=.5, bevel=.01)
         P.letters(L, t, (x, BY0 - .026, BZ + .44), .26 if len(t) < 15 else .19, tint='#f0d23a', depth=.006)
         L.cover((x, BY0 + .5, BZ), (x, BY0 - 5))
     # the news, for people with nowhere to be
-    P.screen(L, 'ticker', (-1.1, BY0 - .1, BZ - .315), 7.2, part=1.0, intensity=3.2, light=2.4, tint_light='#9fdcff', fx='ticker', frame=.03, depth=.08)
+    P.screen(L, 'ticker', (-2.6, BY0 - .1, BZ - .315), 7.2, part=1.0, intensity=3.2, light=2.4, tint_light='#9fdcff', fx='ticker', frame=.03, depth=.08)
     # cloth hung from the girder, for the light to cut through
-    for x, t in ((-8.6, '#a8242f'), (-7.5, '#a8242f'), (3.4, '#a8242f'), (8.0, '#a8242f')):
+    for x, t in ((-9.3, '#a8242f'), (-8.4, '#a8242f'), (-7.5, '#a8242f'), (8.6, '#a8242f')):
         P.cloth(L, (x, BY0 - .06, BZ - .06), .62, 1.25, None, t, .05, 4, 4, wet=.8, shadow=True)
         L.tube([(x - .34, BY0 - .06, BZ - .05), (x + .34, BY0 - .06, BZ - .05)], .014, 5, mat='metal_brushed', lm=.2)
     for x in (-8.7, -3.75, 1.25, 8.75):
@@ -240,14 +240,18 @@ def bridge(L):
     L.tube([(8.95, 37.45, 0), (8.95, 37.45, 2.5)], .03, 6, mat='metal_brushed', lm=.3)
 
 
-FLOOD = (5.2, 45.28, 8.25)
-AIM = (-3.0, 35.9, 0)
+FLOOD = (6.9, 45.42, 8.0)
+AIM = (-1.6, 36.6, 0)
+_d = G.unit(np.array(AIM) - np.array(FLOOD))
+LENS = tuple(np.array(FLOOD) + (0, -.18, .06) + _d * .24)  # the light starts in front of the glass, or its own housing would shade it
 
 
 def flood(L):
     """The one cold light: on a mast on the bridge, over everyone's heads, raking the water."""
     x, y, z = FLOOD
     L.lathe([(.13, BZ - .5), (.13, BZ + .3), (.085, BZ + .4), (.07, z + .1), (0, z + .1)], (x, y, 0), seg=10, mat='metal_painted', tint='#c9ced6', wet=.4, lm=.5)
+    L.collider((x, y, BZ), (.2, .2, 3))
+    L.box((x, y - .12, BZ + .3), (.12, .3, .12), mat='metal_painted', tint=P.STEEL, collide=None, lm=.2)
     L.box((x, y, z - .02), (1.5, .09, .09), mat='metal_painted', tint=P.STEEL, collide=None)
     d = G.unit(np.array(AIM) - np.array(FLOOD))
     for i, dx in enumerate((-.52, 0, .52)):
@@ -257,7 +261,7 @@ def flood(L):
         with L.at(m):
             L.box((0, 0, -.13), (.44, .34, .16), mat='metal_painted', tint=P.DARK, collide=None, bevel=.015, lm=.4)
             g = G.box((.38, .28, .01), 0).moved((0, 0, .036))
-            L._emit(g, 'cold', 30)
+            L._emit(g, 'cold', 31)
             P.boxes(L, [(0, .165, .03, .44, .012, .14), (-.215, 0, .03, .012, .32, .1), (.215, 0, .03, .012, .32, .1)], mat='metal_painted', tint=P.DARK, lm=.2)
     L.cables((x, y, z), (11.0, 46.5, 7.2), 3, sag=.4)
     L.box((x + .2, y, BZ + .9), (.3, .2, .5), mat='metal_painted', tint='#5a656c', collide=None, lm=.4)

@@ -67,19 +67,19 @@ def things(L):
     # loose furniture: what bodies go through
     F = lambda items: [L.prop(t, (x, y, z), a) for t, x, y, z, a in items]
     F([  # fruit stall and pawnbroker, left
-        ('crate', -3.55, 7.55, 0, 8), ('crate_plastic', -3.6, 6.9, 0, 84), ('crate_plastic', -3.58, 6.9, .3, 95), ('cardbox', -4.6, 7.55, PAVE, 12),
+        ('crate', -3.42, 7.55, 0, 8), ('crate_plastic', -3.5, 6.74, 0, 84), ('crate_plastic', -3.48, 6.74, .3, 95), ('cardbox', -4.6, 7.55, PAVE, 12),
         # lantern seller, right
-        ('crate', 3.55, 7.75, 0, -10), ('crate', 3.6, 7.7, .7, 14), ('lantern', 3.5, 5.1, 0, 0), ('lantern', 3.3, 4.75, 0, 40), ('sign_board', 3.1, 3.9, 0, 200),
+        ('crate', 3.42, 7.75, 0, -10), ('crate', 3.46, 7.72, .7, 14), ('lantern', 3.5, 5.1, 0, 0), ('lantern', 3.12, 4.7, 0, 40), ('sign_board', 3.1, 3.9, 0, 200),
         # tea house bench corner and capsule door
         ('sign_board', -3.5, 8.9, 0, 175), ('umbrella', -4.7, 10.7, PAVE, 0),
         # karaoke corner
         ('barrel', 4.7, 15.0, PAVE, 0), ('crate_plastic', 3.5, 12.4, 0, 20), ('crate_plastic', 3.5, 12.4, .3, 32),
         # a table made of two crates and a plank, full of glass: one in front of the splat wall, one by the laundry
-        ('crate', 3.55, 23.55, 0, 90), ('crate', 3.55, 24.7, 0, 84), ('plank', 3.55, 24.12, .7, 90), ('bottle', 3.5, 23.8, .74, 0), ('bottle', 3.6, 24.0, .74, 30), ('bottle', 3.52, 24.25, .74, 60), ('bowl', 3.58, 24.5, .74, 0),
-        ('crate', -3.55, 24.4, 0, 6), ('crate', -3.55, 25.4, 0, -5), ('plank', -3.55, 24.9, .7, 88), ('bottle', -3.5, 24.6, .74, 0), ('bottle', -3.6, 24.85, .74, 50), ('bottle', -3.52, 25.15, .74, 80),
+        ('crate', 3.40, 23.55, 0, 90), ('crate', 3.40, 24.7, 0, 84), ('plank', 3.40, 24.12, .7, 90), ('bottle', 3.35, 23.8, .74, 0), ('bottle', 3.45, 24.0, .74, 30), ('bottle', 3.37, 24.25, .74, 60), ('bowl', 3.43, 24.5, .74, 0),
+        ('crate', -3.40, 24.4, 0, 6), ('crate', -3.40, 25.42, 0, -5), ('plank', -3.40, 24.9, .7, 88), ('bottle', -3.35, 24.6, .74, 0), ('bottle', -3.45, 24.85, .74, 50), ('bottle', -3.37, 25.15, .74, 80),
         ('barrel', 4.3, 19.6, PAVE, 0), ('cardbox', 4.75, 26.9, PAVE, 30), ('cardbox', -4.6, 31.6, PAVE, -12), ('trash_bag', 4.8, 31.0, PAVE, 0),
         # the square
-        ('crate', 4.6, 36.1, 0, 14), ('crate', 5.35, 36.0, 0, -8), ('crate', 4.95, 36.05, .7, 5), ('barrel', 8.2, 45.6, 0, 0), ('barrel', -4.6, 50.6, 0, 0), ('crate_plastic', 7.0, 34.7, 0, 5),
+        ('crate', 4.52, 36.1, 0, 14), ('crate', 5.42, 36.0, 0, -8), ('crate', 4.98, 36.05, .7, 5), ('barrel', 8.2, 45.6, 0, 0), ('barrel', -4.6, 50.6, 0, 0), ('crate_plastic', 7.0, 34.7, 0, 5),
         ('noodle_stool', 7.2, 35.7, 0, 10), ('noodle_stool', 9.6, 35.8, 0, 50), ('crate', -6.0, 51.4, 0, 20), ('umbrella', -3.7, 41.9, 0, 0),
         # the station
         ('barrel', 9.2, 54.6, 0, 0), ('crate', -2.2, 54.4, 0, 12), ('crate_plastic', .9, 60.6, 0, 40)])
@@ -108,13 +108,14 @@ def views(L):
     walk('04_row', .4, 5.6, -.3, 22, 2.5)
     walk('05_chemist', -.8, 9.8, 5.0, 16.5, 2.4)
     walk('06_glass', 1.9, 18.2, -9.0, 19.3, 1.75)       # hero shot 2: the bar through its window
-    walk('07_counter', -7.0, 15.7, -8.4, 23.0, 1.7, PAVE)
+    walk('07_counter', -7.1, 17.75, -8.9, 23.4, 1.65, PAVE)
     walk('08_out', -6.6, 21.6, 3.5, 24.0, 1.8, PAVE)
     walk('09_far_end', .2, 25.4, .3, 40, 2.9)
     walk('10_square', 2.3, 37.3, -.6, 46, 3.7, up=1.65)  # hero shot 3: the bridge, the cold light, the flood
     walk('11_shrine', -2.6, 36.6, -8.2, 40.4, 1.9)
-    walk('12_bridge', 4.6, 44.1, -2.5, 36.0, 3.6, BZ)
+    walk('12_bridge', 2.6, 44.0, -3.0, 36.0, 3.7, BZ)
     walk('13_back', -6.0, 44.0, 1.5, 26.0, 3.2, BZ)
     walk('14_gate', 2.6, 47.6, 3.6, 58, 2.9)
     walk('15_tram', 3.4, 55.0, 3.5, 63, 2.0)
+    L.view('17_flood', (3.0, 38.6, 1.7), (4.4, 45.4, 5.6))
     walk('16_home', .3, 30.0, .2, 6.0, 2.6)

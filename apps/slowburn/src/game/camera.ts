@@ -59,6 +59,11 @@ export class CameraRig {
     this.kick = Math.min(0.05, this.kick + amount * 0.0085);
   }
 
+  /** Seconds into the current cinematic. */
+  get watched(): number {
+    return this.t;
+  }
+
   /** Circle whoever `subject` returns. */
   cinematic(subject: () => Vector3, mode: 'last' | 'down'): void {
     this.mode = mode;

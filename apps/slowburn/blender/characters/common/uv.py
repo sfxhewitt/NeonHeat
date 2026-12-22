@@ -194,10 +194,11 @@ def pack(F, UV, isl, scale, size=2048, margin_px=5, rotate='ANY'):
     return out, float(np.sqrt(ar(out) / ar(U))) * size, float(ar(out))
 
 
-def pack_tight(F, UV, isl, scale, size=2048, margin_px=5, cell=6, start=.88, verbose=False):
+def pack_tight(F, UV, isl, scale, size=2048, margin_px=5, cell=6, start=.80, verbose=False, hint=None):
     """Raster packer: islands as bitmaps, largest first, each dropped where it nestles best (four right-angle turns), at the
     largest common scale that fits. Slower than Blender's (some seconds) and usually 10 to 15 points tighter.
-    Returns UV 0..1, pixels per metre, share of the square used."""
+    `hint` = the last item of an earlier result: when the islands have hardly changed their old places are kept (no search).
+    Returns UV 0..1, pixels per metre, share of the square used, layout."""
     import cv2
     from scipy.fft import irfft2, next_fast_len, rfft2
     T = M.tris(F)
@@ -261,6 +262,25 @@ def pack_tight(F, UV, isl, scale, size=2048, margin_px=5, cell=6, start=.88, ver
             occ[y:y + m.shape[0], x:x + m.shape[1]] = np.maximum(occ[y:y + m.shape[0], x:x + m.shape[1]], m)
             out[i] = (r, x, y)
         return out
+    def result(got, lo):
+        out = np.zeros_like(UV)
+        for q, (r, x, y) in zip(shapes, got):
+            P = q['P'] @ turn[r].T
+            out[q['vs']] = ((P - P.min(0)) * lo + margin_px + np.array([x, y]) * cell) / size
+        return out, float(lo), float(total * lo * lo / size / size), (got, float(lo), cell, size)
+    if hint is not None and len(hint[0]) == len(shapes) and hint[2:] == (cell, size):
+        for f in (1.0, .994, .988, .980):
+            out = result(hint[0], hint[1] * f)
+            occ = np.zeros((size // 2, size // 2), np.uint8)
+            clash = 0
+            for q in shapes:
+                m = np.zeros_like(occ)
+                for t in np.round(out[0][q['vs']][q['t']] * (size // 2) * 16).astype(np.int32):
+                    cv2.fillConvexPoly(m, t, 1, lineType=8, shift=4)
+                clash += int((cv2.dilate(m, np.ones((3, 3), np.uint8)) & occ).sum())
+                occ |= m
+            if clash == 0 and out[0].max() < 1 - 1 / size and out[0].min() > 0:
+                return out
     k = np.sqrt(start * size * size / total)
     got = None
     lo, hi = None, k
@@ -273,20 +293,14 @@ def pack_tight(F, UV, isl, scale, size=2048, margin_px=5, cell=6, start=.88, ver
             k *= 1 - step
         else:
             lo = k
-    for _ in range(3):
+    for _ in range(2):
         mid = (lo + hi) / 2
         g = attempt(mid)
         if g is None:
             hi = mid
         else:
             got, lo = g, mid
-    out = np.zeros_like(UV)
-    for q, (r, x, y) in zip(shapes, got):
-        P = q['P'] @ turn[r].T
-        out[q['vs']] = ((P - P.min(0)) * lo + margin_px + np.array([x, y]) * cell) / size
-    if verbose:
-        print('packed', len(shapes), 'islands', round(total * lo * lo / size / size, 3))
-    return out, float(lo), float(total * lo * lo / size / size)
+    return result(got, lo)
 
 
 # ---------------------------------------------------------------- rasteriser

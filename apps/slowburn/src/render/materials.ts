@@ -25,8 +25,12 @@ export interface SkinTextures {
   base: Texture;
   nr: Texture;
   mask: Texture;
+  /** The pictures these were squeezed from, if they were (squeeze.ts). */
+  from?: SkinTextures;
+  /** Shared by every material that wears them, so they can be swapped after a lost context. */
+  uniforms?: { tBase: IUniform; tNr: IUniform; tMask: IUniform };
 }
-const texturesOf = (t: SkinTextures): Record<string, IUniform> => ({ tBase: { value: t.base }, tNr: { value: t.nr }, tMask: { value: t.mask } });
+const texturesOf = (t: SkinTextures): Record<string, IUniform> => (t.uniforms ??= { tBase: { value: t.base }, tNr: { value: t.nr }, tMask: { value: t.mask } });
 
 export class Materials {
   private readonly base: Defines;
@@ -34,7 +38,8 @@ export class Materials {
   private readonly lite: Defines;
   private readonly all: RawShaderMaterial[] = [];
 
-  constructor(private readonly s: Shared, q: Quality, f: Features) {
+  /** `packed`: defines for textures that were squeezed, empty when nothing is. */
+  constructor(private readonly s: Shared, q: Quality, f: Features, private readonly packed: Record<string, string>) {
     this.base = {
       DYN_LIGHTS: q.dynamicLights,
       ENV_MAX,
@@ -46,7 +51,7 @@ export class Materials {
       ...this.base,
       SHADOW_TAPS: f.shadowTaps, SHADOW_SEARCH: f.shadowSearch, GROUND_STEPS: f.groundSteps,
       ...on('HDR_LINEAR', q.msaa === 0), ...on('TILE_BREAK', f.tileBreak), ...on('ENV_GROUPS', f.envGroups), ...on('LM_SMOOTH', f.lmSmooth),
-      ...on('WET_COAT', f.wetCoat), ...(f.lampGlints > 0 ? { LAMP_COUNT: f.lampGlints } : {}), ...on('RIPPLES', f.ripples),
+      ...on('WET_COAT', f.wetCoat), ...on('LEAN', f.lean), ...(f.lampGlints > 0 ? { LAMP_COUNT: f.lampGlints } : {}), ...on('RIPPLES', f.ripples),
       ...(q.reflections > 0 && f.planarTaps > 0 ? { PLANAR_TAPS: f.planarTaps } : {}),
       ...on('DEBUG_VIEW', !!(globalThis as { __renderDebug?: boolean }).__renderDebug),
     };
@@ -75,7 +80,7 @@ export class Materials {
   level(): PassMaterials {
     const d = { LIGHTMAP: 1 };
     return {
-      main: this.make('level', W.WORLD_VERTEX, W.WORLD_FRAGMENT, { ...this.heavy, ...d }),
+      main: this.make('level', W.WORLD_VERTEX, W.WORLD_FRAGMENT, { ...this.heavy, ...d, ...this.packed }),
       mirror: this.make('level-mirror', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }),
       capture: this.make('level-capture', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d, CAPTURE: 1 }),
       depth: this.depth('level', W.WORLD_VERTEX, {}),
@@ -89,7 +94,7 @@ export class Materials {
     const d: Defines = { ...(instanced ? { INSTANCED: 1 } : {}), ...(atlas ? { ATLAS: 1 } : {}) };
     const n = `${instanced ? 'props' : 'solid'}${atlas ? '-atlas' : ''}`;
     const own = atlas ? texturesOf(atlas) : {};
-    const heavy = { ...this.heavy, ...d } as Defines;
+    const heavy = { ...this.heavy, ...d, ...(!atlas || atlas.from ? this.packed : {}) } as Defines;
     delete heavy.PLANAR_TAPS;
     delete heavy.GROUND_STEPS;
     return {
@@ -103,7 +108,7 @@ export class Materials {
     const own = texturesOf(t);
     const d: Defines = { TAME: 1, ...(o.standin ? { STANDIN: 1 } : {}), ...(o.rigid ? { RIGID: 1 } : {}), ...(o.tangents ? { TANGENTS: 1 } : {}) };
     return {
-      main: this.make('body', K.SKIN_VERTEX, K.SKIN_FRAGMENT, { ...this.heavy, ...d }, own, { side: DoubleSide }),
+      main: this.make('body', K.SKIN_VERTEX, K.SKIN_FRAGMENT, { ...this.heavy, ...d, ...(t.from ? this.packed : {}) }, own, { side: DoubleSide }),
       mirror: this.make('body-mirror', K.SKIN_VERTEX, K.SKIN_LITE_FRAGMENT, { ...this.lite, ...d }, own, { side: DoubleSide }),
       depth: this.depth('body', K.SKIN_VERTEX, d),
       ground: this.groundMap('body', K.SKIN_VERTEX, d),
@@ -166,6 +171,7 @@ interface Entry {
   mats: PassMaterials;
   own: BufferGeometry;
   shapes: PassShapes | null;
+  culled: boolean;
 }
 /** Meshes the renderer owns, with the material each wears in each pass. Layers decide who shows up where. */
 export class Registry {
@@ -179,7 +185,7 @@ export class Registry {
     if (o.noShadow) mask &= ~BIT.depth;
     mesh.layers.mask = mask;
     mesh.material = mats[this.current] ?? mats.main!;
-    this.items.push({ mesh, mats, own: mesh.geometry, shapes: o.shapes ?? null });
+    this.items.push({ mesh, mats, own: mesh.geometry, shapes: o.shapes ?? null, culled: mesh.frustumCulled });
   }
   remove(mesh: Mesh): void {
     const i = this.items.findIndex((e) => e.mesh === mesh);
@@ -197,6 +203,10 @@ export class Registry {
       if (m) e.mesh.material = m;
       if (e.shapes) e.mesh.geometry = e.shapes[pass] ?? e.own;
     }
+  }
+  /** Turn frustum culling off for one frame, and back to what each mesh had. */
+  cull(on: boolean): void {
+    for (const e of this.items) e.mesh.frustumCulled = on && e.culled;
   }
   get entries(): readonly Entry[] {
     return this.items;

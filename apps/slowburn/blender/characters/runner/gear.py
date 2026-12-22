@@ -211,24 +211,28 @@ def hood_kit(rig, sim):
     kit = []
     from .hood import CINCH
     one = lambda V: np.tile(head, (len(V), 1))
-    # drawcord across the back, gathered by a barrel toggle with two free tails
-    u = np.linspace(-CINCH[0] - .045, CINCH[0] + .045, 9)
-    P, Nn = at(u, np.full(9, CINCH[1]), .0030)
-    P[:, 1] = P[:, 1].mean() - .004 * (1 - (u / u[-1]) ** 2)
+    # drawcord across the back between the two seams, gathered by a barrel toggle that sits against the right-hand one.
+    # (Centred, with an eyelet either side, it looks like a face.)
+    n = 11
+    u = np.linspace(-CINCH[0] - .012, CINCH[0] + .012, n)
+    P, Nn = at(u, np.full(n, CINCH[1]), .0030)
+    sag = 1 - (u / u[-1]) ** 2
+    P[:, 1] = P[:, 1].mean() - .0065 * sag + .0035 * (u / u[-1])
     c = np.polynomial.polynomial.polyfit(P[:, 0], P[:, 2], 2)
-    P[:, 2] = np.minimum(np.polynomial.polynomial.polyval(P[:, 0], c) - .0010, P[:, 2] + .001)
-    V, Fc, _, _ = ribbon(P, Nn, .0038, .0034, bevel=.0012)           # half round is enough: it lies on the cloth
+    P[:, 2] = np.minimum(np.polynomial.polynomial.polyval(P[:, 0], c) - .0008, P[:, 2] + .001)
+    P[0] -= Nn[0] * .0065
+    P[-1] -= Nn[-1] * .0065                                 # both ends dive into the seams
+    V, Fc, _, _ = ribbon(P, Nn, .0040, .0036, bevel=.0013)
     kit.append(hard('k', V, Fc, Z.CORD, rig, one(V)))
-    for q in (0, -1):                                       # eyelet patches
-        V, F3 = chamfer_box((.0085, .0095, .0016), .0012, open_back=True)
-        kit.append(hard('k', place(V, P[q] + Nn[q] * .0004, y=(0, 1, 0), z=Nn[q]), F3, Z.PLASTIC, rig, one(V)))
-    m = P[4] + np.array([0, -.004, -.0050])
-    V, F3 = chamfer_box((.0088, .0135, .0072), .0034, open_back=True)
-    kit.append(hard('k', place(V, m, x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, one(V)))
-    V, F3 = chamfer_box((.0062, .0030, .0052), .0014, open_back=True)
-    kit.append(hard('k', place(V, m + np.array([0, .0155, 0]), x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, one(V)))
-    for x in (1, -1):
-        q = M.catmull([m + np.array([x * .003, -.010, 0]), m + np.array([x * .008, -.034, -.006]), m + np.array([x * .0065, -.062, -.004])], 5)
+    i = int(np.argmin(np.abs(P[:, 0] + .0215)))              # as seen from behind: right of the middle
+    nn = Nn[i] * np.array([.6, .3, 1])
+    m = P[i] + nn / np.linalg.norm(nn) * .0050 + np.array([0, -.003, 0])
+    ax = dict(y=(.10, 1, 0), z=nn)
+    for half, o, r in (((.0080, .0120, .0066), (0, 0, 0), .0032), ((.0056, .0028, .0048), (0, .0138, 0), .0013)):
+        V, F3 = chamfer_box(half, r, open_back=True)
+        kit.append(hard('k', place(V + np.array(o), m, **ax), F3, Z.PLASTIC, rig, one(V)))
+    for x, L in ((1, .050), (-1, .041)):
+        q = M.catmull([m + np.array([x * .0028, -.009, 0]), m + np.array([x * .0050 - .002, -.009 - L * .5, -.0045]), m + np.array([x * .0030 - .006, -.009 - L, -.0030])], 5)
         V, Fc, _, _ = ribbon(q, (0, 0, -1.0), .0034, .0030, bevel=.0011)
         kit.append(hard('k', V, Fc, Z.CORD, rig, one(V)))
         V, F3 = chamfer_box((.0032, .0070, .0034), .0012, open_back=True)

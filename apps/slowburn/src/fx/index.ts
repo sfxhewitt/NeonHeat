@@ -502,16 +502,17 @@ export class Fx implements FxApi {
     this.pickups.push({ p, slots });
   }
 
+  /** Vents and manholes breathe; anything weaker than 0.4 is a hot bowl and gives a thread instead. */
   private steam(dt: number): void {
-    const s = cfg.puffs.steam!;
     for (const v of this.vents) {
-      v.next -= dt * v.power;
+      const small = v.power < 0.4;
+      v.next -= dt * (small ? 1 : v.power);
       if (v.next > 0) continue;
-      const d = v.p.distanceTo(this.env.eye);
-      v.next = 0.55 + this.rng.next() * 0.35;
-      if (d > 30) continue;
-      _d.copy(v.d);
-      this.puffs.emit(s, v.p.x + (this.rng.next() - 0.5) * 0.1, v.p.y, v.p.z + (this.rng.next() - 0.5) * 0.1, _d.x * 0.5, _d.y * 0.5, _d.z * 0.5, 0.8 + 0.4 * clamp01(v.power));
+      v.next = small ? 1.1 + this.rng.next() * 0.7 : 0.55 + this.rng.next() * 0.35;
+      if (v.p.distanceTo(this.env.eye) > (small ? 11 : 30)) continue;
+      const j = small ? 0.02 : 0.1;
+      const k = small ? 0.12 : 0.5;
+      this.puffs.emit(small ? cfg.puffs.thread! : cfg.puffs.steam!, v.p.x + (this.rng.next() - 0.5) * j, v.p.y, v.p.z + (this.rng.next() - 0.5) * j, v.d.x * k, v.d.y * k, v.d.z * k, small ? 0.8 : 0.5 + 0.75 * clamp01(v.power));
     }
   }
 }

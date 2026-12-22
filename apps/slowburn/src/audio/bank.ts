@@ -41,8 +41,15 @@ export class Bank {
   private readonly loaded = new Set<string>();
   private readonly pending = new Map<string, Promise<void>>();
   private indexing: Promise<AudioIndex> | null = null;
+  /** Resolves at the first touch. */
+  private touch: () => void = () => undefined;
+  private readonly touched = new Promise<void>((r) => (this.touch = r));
 
   constructor(private readonly base: string) {}
+
+  awake(): void {
+    this.touch();
+  }
 
   private async get(file: string, onBytes?: (n: number) => void): Promise<ArrayBuffer> {
     const r = await fetch(this.base + file);
@@ -91,8 +98,11 @@ export class Bank {
   /** Decoding at a fixed rate keeps every position in the index exact, whatever the phone's output runs at. */
   private async decode(info: PackInfo, onBytes?: (n: number) => void): Promise<Map<string, Clip[]>> {
     const bytes = await this.get(info.file, onBytes);
-    const off = new OfflineAudioContext(1, 1, RATE);
-    const buf = await off.decodeAudioData(bytes);
+    // Phones may leave a decode hanging until the first touch, so whatever has not answered by then is asked again.
+    const go = (): Promise<AudioBuffer> => new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes.slice(0));
+    let done = false;
+    const first = go().finally(() => (done = true));
+    const buf = await Promise.race([first, this.touched.then(() => (done ? first : go()))]);
     const data = Array.from({ length: Math.min(info.channels, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c));
     return clipsOf(info, data, findClick(data[0]!, info.marker));
   }

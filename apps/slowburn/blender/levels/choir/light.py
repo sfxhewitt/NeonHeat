@@ -30,7 +30,7 @@ def beam(L, loc, target, col, light, angle, group):
 
 
 def build(L):
-    for (x, y, tx, ty, tz, c, g), li, an in zip(HEADS[:6], (46, 46, 60, 60, 34, 34), (17, 17, 15, 15, 17, 17)):
+    for (x, y, tx, ty, tz, c, g), li, an in zip(HEADS[:6], (110, 110, 60, 60, 95, 95), (19, 19, 15, 15, 19, 19)):
         beam(L, (x, y, 6.6), (tx, ty, tz), c, li, an, g)
     # haze round the other big sources (the game draws at most sixteen)
     halo(L, 'point', (0, -14.6, 3.0), MAG, 2.2, 0)
@@ -44,16 +44,26 @@ def build(L):
     halo(L, 'tube', (*DRUM, 2.7), KEY, 12.0, None, dir=(0, 0, 2.2))
     halo(L, 'point', (-LX - 1.6, DOCK_Y, 2.5), STEEL_BLUE, 3.0)
     # steady base: a dim violet ceiling, and just enough under the galleries to tell a wall from a man
-    dim = '#8468ff'
-    L.area_light((-4.5, 12, LH - 0.45), (7, 18), None, dim, 2.6, tilt=90)
-    L.area_light((6.5, 15, LH - 0.45), (4, 14), None, dim, 1.6, tilt=90)
-    for x, y in ((-6.0, 1.6), (0, 1.9), (6.0, 1.6)):
-        L.area_light((x, y, UNDER - 0.03), (2.4, 0.5), None, '#b48cff', 0.55, tilt=90)
+    dim = '#9a84ff'
+    L.area_light((-4.5, 12, LH - 0.45), (7, 18), None, dim, 9.0, tilt=90)
+    L.area_light((6.5, 15, LH - 0.45), (4, 14), None, dim, 6.0, tilt=90)
     for s in (-1, 1):
-        L.area_light((s * 11.2, 16.0, UNDER - 0.03), (1.6, 1.0), None, WARM, 0.5, tilt=90)
-        L.area_light((s * 11.2, 11.0, LH - 0.5), (2.0, 16), None, dim, 1.2, tilt=90)
-    L.area_light((0, -3.0, GZ + VH - 0.05), (8, 3), None, '#b48cff', 0.8, tilt=90)
-    L.area_light((0, 28.5, KH - 0.6), (20, 5), None, '#6f7cff', 1.6, tilt=90)
+        L.area_light((s * 11.2, 11.0, LH - 0.5), (2.0, 16), None, dim, 4.0, tilt=90)
+    slots(L)
+    L.area_light((0, -3.0, GZ + VH - 0.02), (9, 3.4), None, '#c49cff', 4.6, tilt=90)
+    L.area_light((0, 28.5, KH - 0.6), (20, 5), None, '#8f9cff', 7.0, tilt=90)
+
+
+def slots(L):
+    """Recessed slots under the galleries: just enough to tell a wall from a man."""
+    with L.chunk('gallery'):
+        for s in (-1, 1):
+            for x in (5.9, 11.0):
+                slot(L, (s * x, 1.7, UNDER), 1.9, '#c0a2ff', 1.1)
+            slot(L, (s * 11.2, 16.0, UNDER), 1.7, WARM, 0.9)
+            slot(L, (s * 9.85, 6.9 if s < 0 else 7.3, UNDER), 2.2, '#c0a2ff', 0.8, rot=90)
+            slot(L, (s * 9.85, 12.2 if s < 0 else 13.0, UNDER), 2.2, '#c0a2ff', 0.8, rot=90)
+        slot(L, (0, 1.2, UNDER), 3.0, '#c0a2ff', 1.3)
 
 
 def finish(L):

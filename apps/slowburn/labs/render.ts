@@ -1,5 +1,5 @@
 /**
- * RENDER lab. ?level=room|greybox|testroom|lantern|...  &rain=0..1  &tier=max|high|mid|low  &still  &plain (skip POST)  &debug (then lab.debug(1..8))  &foes=5  &view=hall
+ * RENDER lab. ?level=room|greybox|testroom|lantern|...  &rain=0..1  &tier=max|high|mid|low  &still  &plain (skip POST)  &debug (then lab.debug(1..8))  &bc (squeeze textures the desktop way)  &foes=5  &view=hall
  * Drag to look, WASD to move, F flashes a gun, N shoots out sign 0.
  * window.__lab: ready, step(sec), render(), cam(px,py,pz, tx,ty,tz, fov?), view(name), flash(x,y,z,...), r (the renderer), poses.
  */
@@ -14,6 +14,7 @@ import { room } from './render.room';
 const params = new URLSearchParams(location.search);
 const still = params.has('still');
 if (params.has('debug')) (globalThis as { __renderDebug?: boolean }).__renderDebug = true;
+if (params.has('bc')) (globalThis as { __squeeze?: string }).__squeeze = 'bc';
 if (params.has('plain')) (globalThis as { __plainPost?: boolean }).__plainPost = true;
 const levelId = params.get('level') ?? 'room';
 const tier = (params.get('tier') ?? 'max') as Tier;
@@ -140,7 +141,7 @@ const lab = {
   debug(k: number): void {
     r.tune.uDebug!.value = k;
   },
-  report: () => ({ ...r.report(), passes: r.passes, stats: r.stats, size: [r.gl.domElement.width, r.gl.domElement.height] }),
+  report: () => ({ codec: r.squeeze.codec, squeezeError: r.squeeze.error, ...r.report(), passes: r.passes, stats: r.stats, size: [r.gl.domElement.width, r.gl.domElement.height] }),
   Vector3,
 };
 export type RenderLab = typeof lab;

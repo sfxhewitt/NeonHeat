@@ -185,7 +185,7 @@ class _N:
 def surface_material(i, light=None):
     """Material of a layer in previews: attributes `col` (tint, wetness) and UV map `tile`, with the water model of the game's shader.
     light = (lightmap image, group image, three group colours): read the baked light instead of tracing it; only mirrors and the
-    key light are traced then."""
+    key light are traced then. light = 'probes': the same for loose things, whose light sits in the vertex colour `lit`."""
     m = table()[i]
     mt, n = _tree(('nh_game_' if light else 'nh_') + m['name'])
     out = n.add('ShaderNodeOutputMaterial')
@@ -240,7 +240,7 @@ def surface_material(i, light=None):
         return mt
     glow, df, gl, fr = (n.add(k) for k in ('ShaderNodeEmission', 'ShaderNodeBsdfDiffuse', 'ShaderNodeBsdfGlossy', 'ShaderNodeFresnel'))
     mu = n.add('ShaderNodeVectorMath', operation='MULTIPLY')
-    n.link(baked_light(n, *light), mu.inputs[0]), n.link(base, mu.inputs[1])
+    n.link(n.attr('lit').outputs['Color'] if light == 'probes' else baked_light(n, *light), mu.inputs[0]), n.link(base, mu.inputs[1])
     n.link(mu.outputs[0], glow.inputs[0]), n.link(base, df.inputs[0]), n.link(rough, gl.inputs['Roughness'])
     fr.inputs[0].default_value = 1.45
     if normal:

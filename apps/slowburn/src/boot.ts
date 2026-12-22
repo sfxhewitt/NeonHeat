@@ -13,6 +13,7 @@ import { createRenderer, pickTier, qualityFor } from './render';
 import { createUi } from './ui';
 import { createBot } from './game/bot';
 import { Game } from './game/game';
+import { setStory } from './game/progress';
 import { appSize } from './ui/screen';
 import story from '../content/story.json';
 
@@ -41,6 +42,11 @@ class Governor {
   }
 }
 
+/** Where start-up has got to, for tests and for bug reports from real phones. */
+const mark = (step: string): void => {
+  (window as unknown as { __boot: string }).__boot = step;
+};
+
 export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<void> {
   const params = new URLSearchParams(location.search);
   const base = `${import.meta.env.BASE_URL}assets/`;
@@ -50,27 +56,33 @@ export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<
   const bus = createBus();
   const input = createInput();
   const ui = createUi();
+  mark('ui');
   await ui.init(overlay, input, bus);
   ui.show('loading');
   ui.setLoading(0.02, '');
   input.attach(document.getElementById('app') as HTMLElement);
 
   const forced = (params.get('tier') ?? (ui.settings.quality === 'auto' ? null : ui.settings.quality)) as Tier | null;
+  mark('tier');
   const tier: Tier = forced ?? (await pickTier());
   const quality: Quality = qualityFor(tier);
   const render = createRenderer(canvas, quality) as Scalable;
   const physics = createPhysics(bus);
   const audio = createAudio(`${base}audio/`);
-  const [bank, propFile, runnerExtra] = await Promise.all([
+  mark('assets');
+  const [bank, propFile, runnerExtra, index] = await Promise.all([
     loadClips(`${base}anim/`),
     loadJson<Record<string, PropDef>>(`${base}props/props.json`).catch(() => greyProps),
     loadJson<ExtraBones>(`${base}characters/runner.json`).catch(() => undefined),
+    loadJson<{ levels: LevelId[] }>(`${base}levels/index.json`).catch(() => ({ levels: [] as LevelId[] })),
     render.init(),
     physics.init(),
   ]);
   // Sound can only decode after the first tap on a phone, so nothing ever waits for it.
   void audio.load('title').catch(() => undefined);
   const fx = createFx(render, bus);
+  setStory(index.levels);
+  mark('fx');
   await fx.init();
   ui.setLoading(0.1, '');
 
@@ -89,6 +101,7 @@ export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<
       return l;
     },
   });
+  mark('game');
   await game.start();
 
   const resize = (): void => {
@@ -100,12 +113,14 @@ export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
   if (params.has('bot')) game.pilot = createBot({ god: params.has('god'), slow: params.get('bot') !== 'plain' });
+  mark('level');
   const want = params.get('level') as LevelId | null;
   if (want) {
     await game.load((want as string) === 'greybox' ? 'testroom' : want, '');
     if (params.has('play')) game.jumpIn(params.has('heatwave'));
   } else await game.title();
 
+  mark('ready');
   const gov = new Governor(render);
   let last = 0;
   let script: ((i: InputFrame, t: number) => void) | null = null;

@@ -18,7 +18,7 @@ type Device = InputFrame['device'];
 export interface SlowburnInput extends InputApi {
   readonly touch: TouchView & { lastDevice: Device };
   /** What the player has done since the start, whatever the device: the first-run hints watch these. */
-  readonly did: { moved: number; turned: number; shots: number; swaps: number };
+  readonly did: { moved: number; turned: number; shots: number; touched: number; swaps: number };
   configure(o: { sensitivity: number; invertY: boolean; leftHanded: boolean }): void;
   /** Place an on-screen button (centre and hit radius in app pixels). */
   setRegion(id: ButtonId, x: number, y: number, r: number, on: boolean, corner?: number): void;
@@ -49,7 +49,7 @@ export function createInput(): SlowburnInput {
   const glass = new Float32Array(24);
   const p = { x: 0, y: 0 };
   let mute = 0;
-  const did = { moved: 0, turned: 0, shots: 0, swaps: 0 };
+  const did = { moved: 0, turned: 0, shots: 0, touched: 0, swaps: 0 };
 
   g.onPress = (b) => haptic(b === 'slowburn' ? 0.8 : b === 'slot' ? 0.15 : 0.35);
 
@@ -118,6 +118,8 @@ export function createInput(): SlowburnInput {
       if (Math.hypot(f.moveX, f.moveY) > 0.5) did.moved += realDt;
       did.turned += Math.abs(f.lookYaw) + Math.abs(f.lookPitch);
       if (f.fire || f.paint || f.taps.length > 0) did.shots++;
+      // On glass the lesson is touching someone; on a desk it is the trigger.
+      if (f.paint || f.taps.length > 0 || (f.fire && touch.lastDevice !== 'touch')) did.touched++;
       if (f.nextWeapon || f.slot > 0) did.swaps++;
       if (mute > 0) {
         mute -= realDt;

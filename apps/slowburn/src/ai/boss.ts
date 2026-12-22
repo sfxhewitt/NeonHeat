@@ -42,8 +42,8 @@ export function thinkBoss(c: Ctx, f: Foe, dt: number): void {
   if (f.cool > 0) { prowl(c, f); return; }
   const { rng } = c, near = f.heroDist < B.swipeRange && f.sees;
   if (near && f.lastMove !== 'swipe') { begin(c, f, 'swipe'); f.anim?.play('melee', { speed: 0.8 }); return; }
-  const drones = c.foes.reduce((n, o) => n + (o.present && o.alive && o.type === 'drone' ? 1 : 0), 0);
-  if (f.phase >= 2 && f.callT <= 0 && drones === 0) { begin(c, f, 'call'); f.anim?.play('throw', { speed: 0.7 }); return; }
+  const company = c.foes.reduce((n, o) => n + (o !== f && o.present && o.alive ? 1 : 0), 0);
+  if (f.phase >= 2 && f.callT <= 0 && company <= 1) { begin(c, f, 'call'); f.anim?.play('throw', { speed: 0.7 }); return; }
   const canLeap = f.phase >= 2 && f.heroDist > B.leapRange[0] && f.heroDist < B.leapRange[1];
   const leap = canLeap && (f.lastMove === 'sweep' ? rng.next() < 0.75 : rng.next() < 0.3);
   if (leap) { begin(c, f, 'coil'); return; }

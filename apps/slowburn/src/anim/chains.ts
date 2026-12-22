@@ -85,7 +85,7 @@ export class Chains {
     }
     // The ripple also runs round the hem, so neighbouring panels move together instead of crumpling.
     ang.forEach((e, k) => { this.list[e.i]!.phase = k * 0.8; });
-    for (const c of this.list) if ((c.left < 0) !== (c.right < 0)) c.edge = Math.sign(this.rest[c.at * 3]!);
+    for (const c of this.list) if ((c.left < 0) !== (c.right < 0) && this.rest[c.at * 3 + 2]! > 0.02) c.edge = Math.sign(this.rest[c.at * 3]!); // open at the front only: tails at the back just hang
     for (const c of this.list) for (let k = 0; k < c.n; k++) {
       const i = c.at + k;
       const gap = (j: number): number => Math.hypot(...[0, 1, 2].map((d) => this.rest[i * 3 + d]! - this.rest[j * 3 + d]!));
@@ -146,7 +146,7 @@ export class Chains {
           C[o + 3] = p[b3]! - p[a3]!; C[o + 4] = p[b3 + 1]! - p[a3 + 1]!; C[o + 5] = p[b3 + 2]! - p[a3 + 2]!;
           C[o + 6] = 1 / Math.max(1e-6, C[o + 3]! * C[o + 3]! + C[o + 4]! * C[o + 4]! + C[o + 5]! * C[o + 5]!); C[o + 7] = c[2] + T.skin; C[o + 8] = c[3] - c[2];
         }
-        const g1 = 1 + T.gust * Math.sin(t * 1.31) * Math.sin(t * 0.47 + 1), damp = Math.exp(-T.airDamp * h);
+        const g1 = 1 + T.gust * Math.sin(t * 1.31) * Math.sin(t * 0.47 + 1), damp = Math.exp(-(T.airDamp + T.restDamp * Math.max(0, 1 - body / 2.5)) * h);
         for (let ci = 0; ci < L.length; ci++) {
           const c = L[ci]!;
           // Pinned joint, moving smoothly over the frame.

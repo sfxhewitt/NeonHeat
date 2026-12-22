@@ -75,7 +75,7 @@ def briefcase():
 def cash_box():
     m = P('cash_box', 'box', 3.2, 'metal', .5, .2, 0, 'none', dens=1.2)
     m.add(box(30, 7.6, 22, .5, at=(0, 3.8, 0), axis='y', mat='enamel_g', tag='base')); m.add(box(30.6, 4, 22.6, .8, at=(0, 9.6, 0), axis='y', mat='enamel_g', tag='lid')); m.add(sweep([(-6, 11.4, 0), (-5.4, 13.2, 0), (5.4, 13.2, 0), (6, 11.4, 0)], (.55, 5), mat='chrome', tag='handle', smooth=65)); m.add(plate(rrect(4.4, 4.8, .8, 1, 0, 7.6), (11, 12), .3, axis='z', mat='chrome', tag='lock', back=False))
-    m.stamp('circle', on='lock', dir='F', at=(0, 8.2), r=.8, d=2, col='#0b0c10'); m.stamp('rect', on='lock', dir='F', at=(0, 7.2), w=.5, h=1.6, d=2, col='#0b0c10'); m.stamp('text', on='lid', dir='T', s='TIPS', at=(-7.5, 5), h=4.4, font='anton', col='#e8e2d2'); m.stamp('text', on='base', dir='F', s='IOU', at=(9.4, 4), h=2.6, font='anton', col='#e8e2d2'); return m
+    m.stamp('circle', on='lock', dir='F', at=(0, 8.2), r=.8, d=2, col='#0b0c10'); m.stamp('rect', on='lock', dir='F', at=(0, 7.2), w=.5, h=1.6, d=2, col='#0b0c10'); m.stamp('text', on='lid', dir='T', s='TIPS', at=(-7.5, 5), rot=180, h=4.4, font='anton', col='#e8e2d2'); m.stamp('text', on='base', dir='F', s='IOU', at=(9.4, 4), h=2.6, font='anton', col='#e8e2d2'); return m
 
 
 def desk_lamp():
@@ -86,7 +86,7 @@ def desk_lamp():
 
 def vase():
     m = P('vase', 'cylinder', 2.4, 'tile', .45, .15, 3, 'glass', dens=1.2)
-    m.add(lathe([(0, 0), (0, 6.4), (.8, 6.8), (4, 8.6), (11, 12.2), (18, 12.9), (24, 10.6), (29, 6), (32.4, 4.6), (35.6, 6.2), (36, 5.4), (31, 3.6), (31, 0)], 14, axis='y', rep=2, smooth=55, mats=['celadon'] * 11 + ['void'], tag='vase')); m.stamp('fn', on='vase', dir='Y', tol=.05, fn=kintsugi()); m.stamp('fn', on='vase', dir='Y', tol=.1, fn=ring_paint(33.8, 36.2, '#c99a45', .25, 0)); return m
+    m.add(lathe([(0, 0), (0, 6.4), (.8, 6.8), (4, 8.6), (11, 12.2), (18, 12.9), (24, 10.6), (29, 6), (32.4, 4.6), (35.6, 6.2), (36, 5.4), (31, 3.6), (31, 0)], 16, axis='y', rep=2, smooth=55, mats=['celadon'] * 11 + ['void'], tag='vase')); m.stamp('fn', on='vase', dir='Y', tol=.05, fn=kintsugi()); m.stamp('fn', on='vase', dir='Y', tol=.1, fn=ring_paint(33.8, 36.2, '#c99a45', .25, 0)); return m
 
 
 def sculpture():
@@ -94,17 +94,18 @@ def sculpture():
     m = P('sculpture', 'box', 150, 'marble', .7, .08, 90, 'stone')
     side = plate([(-22, 6), (22, 6), (22, 58), (-22, 58)], (20.4, 22), 1.6, axis='z', mat='plinth', tag='plinth', share=False, back=False).drop(lambda n, c: abs(n[2]) < .3); m.add(side, R('y', 180)); m.inst(side, *[R('y', a) for a in (0, 90, 270)]); m.add(quad([(-20.4, 58, 20.4), (20.4, 58, 20.4), (20.4, 58, -20.4), (-20.4, 58, -20.4)], mat='plinth', tag='plinth_top')); m.add(plate(rrect(48, 48, 1.5, 1), (0, 6), 1.2, axis='y', mat='plinth', tag='foot').share(0, 1, 2)); m.add(plate(rrect(26, 11, .6, 1, 0, 39), (21.6, 22.8), .4, axis='z', mat='gold', tag='plaque', back=False))
     Y = 58
+    turn = R('y', -58)                                # best side towards the plaque
     def solid(rings, tag, **k):
-        p = loft(rings, smooth=12, mat='marble', tag=tag, **k); return p
+        return loft(rings, smooth=12, mat='marble', tag=tag, **k)
     # folded body: a kite in plan, ridge on top, keel below
-    m.add(solid([[(0, Y + 1, 15.6), (.3, Y + 6, 15.4), (0, Y + 12, 15), (-.3, Y + 6, 15.4)], [(0, Y - .5, 5), (9.5, Y + 9, 4), (0, Y + 21, 3), (-9.5, Y + 9, 4)], [(0, Y - .5, -5), (9.5, Y + 9, -4), (0, Y + 21, -3), (-9.5, Y + 9, -4)], [(0, Y + 1, -15.6), (.3, Y + 6, -15.4), (0, Y + 12, -15), (-.3, Y + 6, -15.4)]], 'body', share=True))
+    m.add(solid([[(0, Y + 1, 15.6), (.3, Y + 6, 15.4), (0, Y + 12, 15), (-.3, Y + 6, 15.4)], [(0, Y - .5, 5), (9.5, Y + 9, 4), (0, Y + 21, 3), (-9.5, Y + 9, 4)], [(0, Y - .5, -5), (9.5, Y + 9, -4), (0, Y + 21, -3), (-9.5, Y + 9, -4)], [(0, Y + 1, -15.6), (.3, Y + 6, -15.4), (0, Y + 12, -15), (-.3, Y + 6, -15.4)]], 'body', share=True), turn)
     # broad wings with a crease, swept up and back
     def wing(k):
         a = np.array([(2.5, Y + 15, 12), (16, Y + 29, 13.5), (31, Y + 45, 7), (44, Y + 58, -5)]); b_ = np.array([(2.5, Y + 15, -12), (15, Y + 28, -15), (29, Y + 43, -17), (43.4, Y + 57.6, -9)]); mid = (a + b_) / 2 + np.array([(0, 2.0, 0), (-.6, 3.6, 0), (-.8, 2.8, 0), (0, .3, 0)]); t = np.array([1.5, 1.2, .9, .35])[:, None]; n = np.array([(-.72, .69, 0)]); return [[a[i] + n[0] * t[i], mid[i] + n[0] * t[i], b_[i] + n[0] * t[i], b_[i] - n[0] * t[i], mid[i] - n[0] * t[i], a[i] - n[0] * t[i]] for i in range(4)]
-    m.add(solid(wing(1), 'wing'), mirror=True)
+    w_ = solid(wing(1), 'wing'); m.add(w_, turn); m.inst(w_, turn @ MIRROR)
     # neck rises forward and folds into a beak; the tail answers it behind
-    m.add(solid([[(0, Y + 3, 13), (3.4, Y + 9, 10), (0, Y + 17, 6), (-3.4, Y + 9, 10)], [(0, Y + 38, 32), (2.0, Y + 40.4, 29.6), (0, Y + 43.6, 26.8), (-2.0, Y + 40.4, 29.6)], [(0, Y + 53, 38.6), (1.5, Y + 54.6, 36.6), (0, Y + 56.8, 34.4), (-1.5, Y + 54.6, 36.6)]], 'neck', share=True)); m.add(solid([[(0, Y + 50.6, 37.4), (1.7, Y + 53, 37), (0, Y + 57.4, 34.6), (-1.7, Y + 53, 37)], [(0, Y + 43.6, 47.4), (.35, Y + 44.2, 47.2), (0, Y + 44.9, 46.9), (-.35, Y + 44.2, 47.2)]], 'beak', share=True))
-    m.add(solid([[(0, Y + 17, -6), (-3.4, Y + 9, -10), (0, Y + 3, -13), (3.4, Y + 9, -10)], [(0, Y + 40, -29), (-1.7, Y + 37, -32), (0, Y + 34, -35), (1.7, Y + 37, -32)], [(0, Y + 57, -42), (-.4, Y + 56.4, -42.6), (0, Y + 55.8, -43.2), (.4, Y + 56.4, -42.6)]], 'tail', share=True))
+    m.add(solid([[(0, Y + 3, 13), (3.4, Y + 9, 10), (0, Y + 17, 6), (-3.4, Y + 9, 10)], [(0, Y + 38, 32), (2.0, Y + 40.4, 29.6), (0, Y + 43.6, 26.8), (-2.0, Y + 40.4, 29.6)], [(0, Y + 53, 38.6), (1.5, Y + 54.6, 36.6), (0, Y + 56.8, 34.4), (-1.5, Y + 54.6, 36.6)]], 'neck', share=True), turn); m.add(solid([[(0, Y + 50.6, 37.4), (1.7, Y + 53, 37), (0, Y + 57.4, 34.6), (-1.7, Y + 53, 37)], [(0, Y + 43.6, 47.4), (.35, Y + 44.2, 47.2), (0, Y + 44.9, 46.9), (-.35, Y + 44.2, 47.2)]], 'beak', share=True), turn)
+    m.add(solid([[(0, Y + 17, -6), (-3.4, Y + 9, -10), (0, Y + 3, -13), (3.4, Y + 9, -10)], [(0, Y + 40, -29), (-1.7, Y + 37, -32), (0, Y + 34, -35), (1.7, Y + 37, -32)], [(0, Y + 57, -42), (-.4, Y + 56.4, -42.6), (0, Y + 55.8, -43.2), (.4, Y + 56.4, -42.6)]], 'tail', share=True), turn)
     m.stamp('text', on='plaque', dir='F', s='HUMILITY', at=(0, 40.8), h=3.6, font='serif', col='#1a120a', d=1.0); m.stamp('text', on='plaque', dir='F', s='LARGEST IN THE CITY', at=(0, 36.4), h=1.7, font='serif', col='#1a120a', d=.6); return m
 
 

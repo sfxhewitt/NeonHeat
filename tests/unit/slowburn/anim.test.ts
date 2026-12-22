@@ -177,8 +177,8 @@ describe('feet', () => {
 describe('twenty thousand frames of anything at all', () => {
   const ACTS: AnimAction[] = ['none', 'dive', 'diveland', 'roll', 'getup', 'knockdown', 'stagger', 'melee', 'throw', 'slide', 'dance', 'talk', 'crouch', 'cower', 'vault'];
   /** Random orders to a body for `frames`; reports the worst joint speeds and any broken number. */
-  function thrash(style: StyleId, seed: number, frames: number): { bad: number; trunk: number; joint: number; step: number; stretch: number; low: number } {
-    const r = new Rng(seed), d = new Puppet(style), { a, i } = d, p = a.pose.p, q = a.pose.q, wp = p.slice(), wq = q.slice(), vel = new Vector3(), go = new Vector3(), out = { bad: 0, trunk: 0, joint: 0, step: 0, stretch: 0, low: 0 };
+  function thrash(style: StyleId, seed: number, frames: number): { bad: number; trunk: number; joint: number; step: number; stretch: number; low: number; what: string } {
+    const r = new Rng(seed), d = new Puppet(style), { a, i } = d, p = a.pose.p, q = a.pose.q, wp = p.slice(), wq = q.slice(), vel = new Vector3(), go = new Vector3(), out = { bad: 0, trunk: 0, joint: 0, step: 0, stretch: 0, low: 0, what: '' };
     let ty = 0, tp = 0, vy = 0, fly = -1;
     const ground = (k: number): number => { const own = q.subarray(k * 4, k * 4 + 4); return own[0]! ** 2 + own[1]! ** 2 + own[2]! ** 2 + own[3]! ** 2; };
     const local = (qq: Float32Array, b: number): Quaternion => { const o = new Quaternion().fromArray(qq, b * 4), u = PARENT[b]!; return u < 0 ? o : new Quaternion().fromArray(qq, u * 4).invert().multiply(o); };
@@ -212,7 +212,7 @@ describe('twenty thousand frames of anything at all', () => {
       if (f < 3) continue;
       for (let b = 0; b < N; b++) {
         const turn = local(q, b).angleTo(local(wq, b)) * DEG, now = d.at(b), step = now.clone().sub(new Vector3().fromArray(wp, b * 3)).sub(shift).length();
-        if (b <= B.head) out.trunk = Math.max(out.trunk, turn); else out.joint = Math.max(out.joint, turn);
+        if (b <= B.head) out.trunk = Math.max(out.trunk, turn); else if (turn > out.joint) { out.joint = turn; out.what = `${BONES[b]} in frame ${f}, ${a.action} ${a.actionTime.toFixed(2)} s, ${i.weapon} ${i.aiming}`; }
         out.step = Math.max(out.step, step);
         out.low = Math.min(out.low, now.y - i.pos.y);
         if (b > 0) out.stretch = Math.max(out.stretch, Math.abs(now.distanceTo(d.at(PARENT[b]!)) - Math.hypot(OFF[b * 3]!, OFF[b * 3 + 1]!, OFF[b * 3 + 2]!)));
@@ -226,7 +226,7 @@ describe('twenty thousand frames of anything at all', () => {
     expect(w.stretch).toBeLessThan(2e-3);
     // Per 60 Hz frame. The clips themselves swing a knee or a punching elbow by up to 48 degrees.
     expect(w.trunk).toBeLessThan(26);
-    expect(w.joint).toBeLessThan(75);
+    expect(w.joint, w.what).toBeLessThan(75);
     expect(w.step).toBeLessThan(0.75);
     expect(w.low).toBeGreaterThan(-0.45);
   });
@@ -258,8 +258,15 @@ describe('coat', () => {
   const tips = [0, 1, 2, 3, 4, 5, 6].map((c) => N + c * 3 + 2);
   it('hangs still when the Runner stands still, clear of the legs', () => {
     const d = new Puppet(); d.a.setWind(new Vector3()); d.run(4);
-    const was = tips.map((b) => d.at(b)); d.run(0.5);
-    tips.forEach((b, k) => { expect(d.at(b).distanceTo(was[k]!)).toBeLessThan(0.01); expect(d.at(b).y).toBeLessThan(0.62); });
+    // It follows the slow shift of the hips, a millimetre or two a frame, without a shiver.
+    let last = tips.map((b) => d.at(b)), pace = tips.map(() => new Vector3());
+    for (let f = 0; f < 60; f++) {
+      d.run(1 / 60);
+      const now = tips.map((b) => d.at(b)), v = now.map((x, k) => x.clone().sub(last[k]!));
+      v.forEach((x, k) => { expect(x.length()).toBeLessThan(0.004); if (f) expect(x.distanceTo(pace[k]!)).toBeLessThan(0.0012); });
+      last = now; pace = v;
+    }
+    for (const x of last) expect(x.y).toBeLessThan(0.62);
     for (let b = N; b < N + 21; b++) for (const m of LEG) {
       const a = d.at(m.a), k = d.at(m.b), x = d.at(b), t = Math.min(1, Math.max(0, x.clone().sub(a).dot(k.clone().sub(a)) / k.distanceToSquared(a)));
       if ((b - N) % 3) expect(x.distanceTo(a.lerp(k, t))).toBeGreaterThan(0.07);

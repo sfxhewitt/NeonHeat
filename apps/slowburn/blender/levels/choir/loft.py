@@ -21,7 +21,7 @@ def shell(L):
     with L.chunk('hall'), L.style(mat='plaster', tint=PLUM, grime=0.0):
         walls = L.room((-LX, 0), (LX, LY), LH, T, doors=doors, lm=0.85)
         hole = [(ROSE[0] + math.cos(a) * ROSE_R, ROSE[1] + math.sin(a) * ROSE_R) for a in np.linspace(0, math.tau, 40, endpoint=False)]
-        L.prism([(-LX - T, -T), (LX + T, -T), (LX + T, LY + T), (-LX - T, LY + T)], 0.3, (0, 0, LH), holes=[hole], bevel=0.01, tint=DUSK, lm=0.55, collide='box')
+        L.prism([(-LX - T, -T), (LX + T, -T), (LX + T, LY + T), (-LX - T, LY + T)], 0.3, (0, 0, LH), holes=[hole], bevel=0.01, tint=DUSK, lm=0.42, collide='box')
         # ribs springing from the walls, pale so that they take every colour
         for y in COLS[1:]:
             for s in (-1, 1):
@@ -46,22 +46,22 @@ def shell(L):
 
 def lancet(L, w=2.3, h=2.95, spring=1.45):
     """Pointed window of light with three lights and a ring in its head."""
-    o = gothic(w, h, spring)
+    o = gothic(w, h, spring, 6)
     path = [(x, -0.05, z) for x, z in o]
     L.sweep([(-0.07, -0.09), (0.09, -0.09), (0.09, 0.07), (-0.07, 0.07)], path, 0.012, closed=True, mat='plaster', tint=BONE, smooth=30, up=(0, 1, 0), lm=0.8)
-    pane_of_light(L, gothic(w - 0.1, h - 0.07, spring), VIO, 1.5, 3.6, 1, loc=(0, -0.025, 0.03))
+    pane_of_light(L, gothic(w - 0.1, h - 0.07, spring, 6), VIO, 1.7, 6.0, 1, loc=(0, -0.025, 0.03))
     dark = dict(mat='metal_painted', tint=INK, lm=0.3)
     for x in (-w / 6, w / 6):
         L.box((x, -0.07, 0), (0.05, 0.08, spring + 0.32), collide=None, bevel=0.008, **dark)
     for x in (-w / 3, 0, w / 3):
-        L.tube([(x + a, -0.07, b + spring - 0.12) for a, b in gothic(w / 3 - 0.02, 0.62, 0.06, 5)[1:]] + [(x - w / 6 + 0.01, -0.07, spring - 0.12)], 0.022, 5, **dark)
-    L.tube([(a, -0.07, spring + 0.78 + b) for a, b, _ in ring(0.36, 18)], 0.026, 5, closed=True, **dark)
+        L.tube([(x + a, -0.07, b + spring - 0.12) for a, b in gothic(w / 3 - 0.02, 0.62, 0.06, 4)[1:]] + [(x - w / 6 + 0.01, -0.07, spring - 0.12)], 0.022, 4, **dark)
+    L.tube([(a, -0.07, spring + 0.78 + b) for a, b, _ in ring(0.36, 14)], 0.026, 4, closed=True, **dark)
     L.box((0, -0.13, -0.09), (w + 0.34, 0.26, 0.09), mat='plaster', tint=BONE, collide=None, bevel=0.02)
 
 
 def floors(L):
     with L.chunk('floor'):
-        o = dict(mat='marble_black', wet=0.75, lm=0.6)
+        o = dict(mat='marble_black', wet=0.75, lm=0.38)  # so dark that baked light hardly shows: spend the texels elsewhere
         L.floor((-LX, 0), (LX, EY0), **o)
         L.floor((-LX, EY1), (LX, LY), **o)
         L.floor((-LX, EY0), (-EDGE, EY1), **o)
@@ -74,14 +74,15 @@ def floors(L):
         loop = lambda d, z: [(-e + d, EY0 + d, z), (e - d, EY0 + d, z), (e - d, EY1 - d, z), (-e + d, EY1 - d, z)]
         for d, z in ((0, 0), (STEP, -0.17)):  # brass nosings with a line of light under each
             L.sweep([(-0.045, -0.02), (0.012, -0.02), (0.012, 0.004), (-0.045, 0.004)], loop(d, z), 0.003, closed=True, mat='brass', up=(0, 0, 1), lm=0.3, shadow=False)
-        line(L, loop(0.02, -0.05), VIO, 0.16, 1, 7, 0.009, closed=True, bend=0)
+        line(L, loop(0.02, -0.05), VIO, 0.3, 1, 7, 0.009, closed=True, bend=0)
         line(L, loop(STEP + 0.02, -0.22), MAG, 0.16, 0, 7, 0.009, closed=True, bend=0)
         L.floor((-m, EY0 + STEP), (m, EY1 - STEP), DZ - 0.006, mat='metal_painted', tint='#b3a6d0', wet=0.3, lm=0.3)
-        # the light floor: a magenta burst in a violet frame
+        # the light floor: rings of magenta and violet-blue
         cells = [(i, j) for i in range(11) for j in range(11)]
-        far = [c for c in cells if math.hypot(c[0] - 5, c[1] - 5) > 5.2]
-        led(L, [c for c in cells if c not in far], (-DX, DY0), DZ, MAG, 3.4, 0, 21)
-        led(L, far, (-DX, DY0), DZ, VIO, 3.4, 1, 8)
+        dist = lambda c: math.hypot(c[0] - 5, c[1] - 5)
+        far = [c for c in cells if 2.5 < dist(c) < 3.7 or dist(c) > 5.2]  # the orbits overhead, drawn in tiles
+        led(L, [c for c in cells if c not in far], (-DX, DY0), DZ, MAG, 2.9, 0, 20)
+        led(L, far, (-DX, DY0), DZ, VIO, 3.4, 1, 18)
         L.sweep([(-0.03, -0.03), (0.03, -0.03), (0.03, 0.004), (-0.03, 0.004)], [(-DX - 0.03, DY0 - 0.03, DZ), (DX + 0.03, DY0 - 0.03, DZ), (DX + 0.03, DY1 + 0.03, DZ), (-DX - 0.03, DY1 + 0.03, DZ)], 0, closed=True, mat='brass', up=(0, 0, 1), lm=0.2, shadow=False)
         # inlay that draws the eye from the throat to the floor
         for s in (-1, 1):
@@ -94,10 +95,12 @@ def floors(L):
 def columns(L):
     with L.chunk('floor'):
         for s in (-1, 1):
-            for y in COLS:
-                L.column((s * CX, y, 0), UNDER, 0.54, 'fluted', mat='marble_white', tint=BONE, trim_mat='brass', lm=1.2)
-            L.column((s * 3.5, COLS[0], 0), UNDER, 0.54, 'fluted', mat='marble_white', tint=BONE, trim_mat='brass', lm=1.2)
-        for x, y in [(s * CX, y) for s in (-1, 1) for y in COLS[1:3]]:
+            for y in COLS_W if s < 0 else COLS_E:
+                column(L, (s * CX, y, 0), UNDER)
+                uplight(L, (s * (CX - 0.95), y, 0), (s * (CX - 0.1), y, 2.4), GOLD, 3.4, 2)
+            column(L, (s * 3.5, COLS[0], 0), UNDER)
+            uplight(L, (s * 3.5, COLS[0] + 0.95, 0), (s * 3.5, COLS[0] + 0.1, 2.4), GOLD, 3.4, 2)
+        for x, y in [(-CX, y) for y in COLS_W[1:]] + [(CX, y) for y in COLS_E[1:]]:
             L.cover((x, y - 0.75, 0), (x, y + 9), 'high')
             L.cover((x, y + 0.75, 0), (x, y - 9), 'high')
         for s in (-1, 1):
@@ -107,15 +110,15 @@ def columns(L):
 
 def rose(L):
     """A plate with eight petals cut out of it. The key light stands high above and throws one shaft through each."""
-    with L.chunk('rig'), L.at((*ROSE, 0)):
+    with L.chunk('hall'), L.at((*ROSE, 0)):
         def petal(k):
             a = math.radians(45 * k + 11)
             pts = [(0.6, 0), (0.95, 0.2), (1.3, 0.285), (1.6, 0.25), (1.84, 0.0), (1.6, -0.25), (1.3, -0.285), (0.95, -0.2)]
-            q = G.spline([(r * math.cos(a + b), r * math.sin(a + b), 0) for r, b in pts], 3, True)
+            q = G.spline([(r * math.cos(a + b), r * math.sin(a + b), 0) for r, b in pts], 2, True)
             return q[:, :2]
-        holes = [petal(k) for k in range(8)] + [G.circle(0.4, 16)]
-        holes += [G.circle(0.12, 8) + (1.73 * math.cos(math.radians(45 * k + 33.5)), 1.73 * math.sin(math.radians(45 * k + 33.5))) for k in range(8)]
-        L.prism(G.circle(ROSE_R + 0.06, 40), 0.07, (0, 0, LH - 0.1), holes=holes, bevel=0.012, mat='metal_painted', tint=INK, lm=0.4)
+        holes = [petal(k) for k in range(8)] + [G.circle(0.4, 12)]
+        holes += [G.circle(0.12, 6) + (1.73 * math.cos(math.radians(45 * k + 33.5)), 1.73 * math.sin(math.radians(45 * k + 33.5))) for k in range(8)]
+        L.prism(G.circle(ROSE_R + 0.06, 32), 0.07, (0, 0, LH - 0.1), holes=holes, bevel=0.012, mat='metal_painted', tint=INK, lm=0.4)
         for r, s in ((ROSE_R + 0.06, 0.1), (0.5, 0.05)):
             L.sweep(G.rect(s, s * 1.6), ring(r, 40, LH - 0.12), 0.012, closed=True, mat='brass', smooth=30, up=(0, 0, 1), lm=0.4)
         # what you see through it: the lamp room, a white-violet sky. It throws no shadow of its own.
@@ -125,8 +128,8 @@ def rose(L):
 
 def orrery(L):
     """Mother Lune's orrery: a mirrored moon inside three orbits of light, 45 m of tube."""
-    with L.chunk('rig'), L.at(ORB):
-        for r, tilt, c, g, li in ((3.35, (-15, 6, 0), VIO, 1, 0.55), (2.4, (19, 13, 0), MAG, 0, 0.7), (1.45, (-30, -24, 0), GOLD, 2, 0.8)):
+    with L.chunk('hall'), L.at(ORB):
+        for r, tilt, c, g, li in ((3.35, (-15, 6, 0), VIO, 1, 1.1), (2.4, (19, 13, 0), MAG, 0, 0.8), (1.45, (-30, -24, 0), GOLD, 2, 2.2)):
             with L.at((0, 0, 0), tilt):
                 n = int(26 + r * 9)
                 tube(L, ring(r, n), c, li, g, 12, 0.02, closed=True, bend=0)
@@ -146,25 +149,24 @@ def orrery(L):
 
 
 def rig(L):
-    with L.chunk('rig'):
+    with L.chunk('hall'):
         for s in (-1, 1):
-            L.truss((s * 6.3, 3.9, 7.2), (s * 6.3, 18.6, 7.2), 0.34, tint='#8b88a0')
+            L.truss((s * 6.3, 3.9, 7.2), (s * 6.3, 18.6, 7.2), 0.42, tint='#8b88a0')
             for y in (5.0, 9.4, 14.0, 17.6):
                 L.tube([(s * 6.3, y, 7.36), (s * 6.3, y, LH)], 0.012, 5, mat='metal_brushed', lm=0.1, shadow=False)
-        L.truss((-6.3, 17.9, 7.2), (6.3, 17.9, 7.2), 0.34, tint='#8b88a0')
+        L.truss((-6.3, 17.9, 7.2), (6.3, 17.9, 7.2), 0.42, tint='#8b88a0')
         for i, (x, y, tx, ty, tz, c, g) in enumerate(HEADS):
             head(L, (x, y, 7.02), (tx, ty, tz), c, g)
 
 
 # position on the rig, what it is aimed at, colour, group. light.py hangs the beams of the first six.
 HEADS = [(-6.3, 6.2, -12.4, 13.0, 1.0, VIO, 1), (6.3, 6.2, 12.4, 13.6, 4.4, VIO, 1), (-3.0, 17.9, -5.2, 23.6, 1.2, MAG, 0), (3.0, 17.9, 5.2, 23.6, 1.2, MAG, 0),
-         (-6.3, 15.2, -8.0, 19.6, 2.0, GOLD, 2), (6.3, 15.2, 8.0, 19.6, 2.0, GOLD, 2), (-6.3, 10.6, 3.0, 2.0, 4.0, MAG, 0), (6.3, 10.6, -3.0, 2.0, 4.0, VIO, 1),
-         (-1.2, 17.9, 1.0, 9.0, 0, KEY, None), (1.2, 17.9, -1.0, 9.0, 0, KEY, None), (-5.2, 17.9, 2.0, 12.0, 0, VIO, 1), (5.2, 17.9, -2.0, 12.0, 0, VIO, 1)]
+         (-6.3, 14.2, 5.0, 23.5, 3.6, GOLD, 2), (6.3, 14.2, -5.0, 23.5, 3.6, GOLD, 2), (-6.3, 10.6, 3.0, 2.0, 4.0, MAG, 0), (6.3, 10.6, -3.0, 2.0, 4.0, VIO, 1)]
 
 
 def lasers(L):
     """Two fans of hair-thin beams over everyone's heads, from the stage to the far gallery."""
-    with L.chunk('rig'):
+    with L.chunk('hall'):
         for s in (-1, 1):
             o = (s * 6.7, 19.1, 6.75)
             for k in range(7):

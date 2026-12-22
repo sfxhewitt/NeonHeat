@@ -9,7 +9,7 @@ import {
 import { loadProps, loadWeapons, type PropPack, type WeaponPack } from '../assets/load';
 import type { CharacterView, FrameLook, LevelData, LevelLight, LoadedLevel, ModelId, PostApi, PostInputs, PropBody, PropDef, Quality, RenderApi, WeaponView } from '../core/contracts';
 import { clamp } from '../core/math';
-import { Bodies, type BodyId } from './characters';
+import { Bodies, modelsOf, type BodyId } from './characters';
 import { CFG, featuresFor, type Features } from './config';
 import { EnvMaps } from './env';
 import { PlainPost, type PostModule } from './fallback-post';
@@ -25,6 +25,7 @@ import { Mirror } from './mirror';
 import { PropViews } from './props';
 import { KeyShadow } from './shadow';
 import { asUniforms, createShared } from './shared';
+import { Squeezer } from './squeeze';
 import { TextureBank } from './textures';
 import { Weapons } from './weapons';
 
@@ -58,6 +59,7 @@ export class SlowburnRenderer implements RenderApi {
   readonly passes: Record<string, { calls: number; triangles: number }> = {};
 
   readonly gfx: Gfx;
+  readonly squeeze: Squeezer;
   private readonly s;
   private readonly f: Features;
   private readonly reg = new Registry();
@@ -101,7 +103,9 @@ export class SlowburnRenderer implements RenderApi {
   private readonly inputs: PostInputs;
   private readonly keyInput: NonNullable<PostInputs['key']>;
   private lost = false;
-  private readonly compiled = new WeakSet<Material>();
+  /** Where the last loadLevel spent its time, ms. */
+  loadMs = { materials: 0, shaders: 0, reflections: 0, firstFrame: 0 };
+  private compiled = new WeakSet<Material>();
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
     const q = quality;
@@ -114,17 +118,19 @@ export class SlowburnRenderer implements RenderApi {
     this.f = featuresFor(q.tier);
     this.s = createShared(q.dynamicLights);
     this.shared = this.s;
-    this.mats = new Materials(this.s, q, this.f);
+    this.squeeze = new Squeezer(this.gfx);
+    this.squeeze.init((globalThis as { __squeeze?: 'bc' | 'off' }).__squeeze ?? 'auto');
+    this.mats = new Materials(this.s, q, this.f, this.squeeze.defines);
     const m = this.mats;
     this.sets = { level: m.level(), solid: m.solid(false), props: m.solid(true), emit: m.emitter(false), emitProps: m.emitter(true), decal: m.decal(), glass: m.glass(), sky: m.sky() };
-    this.bank = new TextureBank(this.gfx, this.s, this.f);
+    this.bank = new TextureBank(this.gfx, this.s, this.f, this.squeeze);
     this.lights = new LightPool(q.dynamicLights);
     this.key = new KeyShadow(this.gfx, this.s, q.shadowSize);
     this.ground = new GroundMap(this.gfx, this.s, this.f.groundSize);
-    this.mirror = new Mirror(this.gfx, this.s, q.reflections, Math.min(q.msaa, gl.capabilities.maxSamples));
+    this.mirror = new Mirror(this.gfx, this.s, q.reflections, Math.min(q.msaa, 2, gl.capabilities.maxSamples));
     this.env = new EnvMaps(this.gfx, this.s, this.f.envGroups);
-    this.bodies = new Bodies(this.scene, this.reg, m, this.s);
-    this.bodies.onModel = (meshes) => this.compile(meshes);
+    this.bodies = new Bodies(this.scene, this.reg, m, this.s, this.squeeze);
+    this.bodies.onModel = () => this.compile();
     this.props = new PropViews(this.scene, this.reg, () => ({ solid: this.sets.props, glow: this.sets.emitProps, painted: this.propPaint }), () => this.propPack, this.lights);
     this.guns = new Weapons(this.scene, this.reg, () => ({ solid: this.sets.solid, glow: this.sets.emit, painted: this.gunPaint }), () => this.gunPack);
     this.decode = this.gfx.pass('decode', DECODE, { tSrc: { value: null } });
@@ -157,8 +163,8 @@ export class SlowburnRenderer implements RenderApi {
     this.ground.init();
     this.allocate();
     [this.propPack, this.gunPack] = await Promise.all([loadProps(), loadWeapons()]);
-    if (this.propPack?.atlas) this.propPaint = this.mats.solid(true, this.propPack.atlas);
-    if (this.gunPack?.atlas) this.gunPaint = this.mats.solid(false, this.gunPack.atlas);
+    if (this.propPack?.atlas) this.propPaint = this.mats.solid(true, (this.propPack.atlas = this.squeeze.adopt(this.propPack.atlas)));
+    if (this.gunPack?.atlas) this.gunPaint = this.mats.solid(false, (this.gunPack.atlas = this.squeeze.adopt(this.gunPack.atlas)));
     await this.bank.loadSignage();
     // The POST module is optional at run time: without it, or if it throws, the plain tone map stays.
     const found = import.meta.glob<PostModule>('./post/index.ts');
@@ -175,7 +181,7 @@ export class SlowburnRenderer implements RenderApi {
   }
 
   /** Build every shader now, off the main thread where the browser can, so nothing hitches in a fight. */
-  private async compile(_meshes?: readonly Mesh[]): Promise<void> {
+  private async compile(): Promise<void> {
     const warm = new Scene();
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
@@ -184,8 +190,14 @@ export class SlowburnRenderer implements RenderApi {
       this.compiled.add(m);
       warm.add(new Mesh(g, m));
     }
-    if (warm.children.length) await this.gl.compileAsync(warm, this.camera);
+    // Other modules' materials (glass, casings, sparks) hang in the two scenes by now: theirs as well, on their own objects.
+    const jobs: Promise<unknown>[] = [this.gl.compileAsync(this.scene, this.camera), this.gl.compileAsync(this.fxScene, this.camera)];
+    if (warm.children.length) jobs.push(this.gl.compileAsync(warm, this.camera));
+    await Promise.all(jobs);
+    this.cold = true;
   }
+  /** Set after new materials or models: the next frame skips culling, so the driver builds every pipeline before play. */
+  private cold = false;
 
   /* ---------------------------------------------------------------- levels */
   async loadLevel(l: LoadedLevel, onProgress?: (f: number) => void): Promise<void> {
@@ -198,22 +210,33 @@ export class SlowburnRenderer implements RenderApi {
     this.scene.add(this.view.root);
     this.scene.updateMatrixWorld(true);
 
+    const took = (this.loadMs = { materials: 0, shaders: 0, reflections: 0, firstFrame: 0 });
+    let t = performance.now();
+    const lap = (k: keyof typeof took): void => {
+      const now = performance.now();
+      took[k] = Math.round(now - t);
+      t = now;
+    };
     const used = new Set(this.view.layers);
     this.props.layers(new Set(d.props.map((p) => p.type)), this.propPack?.defs ?? {}, used);
     this.guns.layers(used);
     say(0.05);
-    await this.bank.materials([...used].sort((a, b) => a - b), (f) => say(0.05 + f * 0.45));
+    await Promise.all([this.bank.materials([...used].sort((a, b) => a - b), (f) => say(0.05 + f * 0.45)), this.bodies.keep(modelsOf(d))]);
 
+    lap('materials');
     this.bindLevel();
     await this.compile();
+    lap('shaders');
     say(0.7);
     this.key.setLight(d.keyLight, d);
     this.look.exposure = d.exposure;
     this.updateFrame();
     this.key.render(this.scene, this.reg);
     this.env.capture(this.scene, this.reg, l, (f) => say(0.7 + f * 0.25));
+    lap('reflections');
     // One frame for real: drivers finish their pipelines on first use.
     this.render();
+    lap('firstFrame');
     say(1);
   }
 
@@ -376,7 +399,7 @@ export class SlowburnRenderer implements RenderApi {
       field.describe(_p.copy(this.camera.position).addScaledVector(_v, 3.2), this.lampData, 0);
       for (let k = 0; k < 6; k++) s.uLamps.value[k]!.fromArray(this.lampData, 12 + k * 4);
     }
-    this.bodies.update(this.camera);
+    this.bodies.update(this.camera, this.cold);
     this.props.update(this.camera.position, t.realDt);
     s.uDlCount.value = this.lights.write(this.camera.position, _v, s.uDlPos.value, s.uDlColor.value);
     this.scene.updateMatrixWorld();
@@ -402,6 +425,8 @@ export class SlowburnRenderer implements RenderApi {
     this.seenCalls = this.seenTris = 0;
     this.updateFrame();
     const level = this.loaded?.data ?? null;
+    const cold = this.cold;
+    if (cold) this.reg.cull(false);
 
     if (level) {
       this.key.render(scene, reg);
@@ -452,6 +477,10 @@ export class SlowburnRenderer implements RenderApi {
     this.mark('fx');
     this.post.finish(i);
     this.mark('post');
+    if (cold) {
+      this.reg.cull(true);
+      this.cold = false;
+    }
     this.stats.calls = gl.info.render.calls;
     this.stats.triangles = gl.info.render.triangles;
     this.stats.ms = performance.now() - t0;
@@ -471,6 +500,7 @@ export class SlowburnRenderer implements RenderApi {
   /** The GPU forgot everything: make our own textures and targets again; three.js looks after the rest. */
   private async restore(): Promise<void> {
     this.gfx.forget();
+    this.squeeze.forget();
     this.key.forget();
     this.ground.forget();
     this.mirror.forget();
@@ -480,10 +510,13 @@ export class SlowburnRenderer implements RenderApi {
     this.packed = this.color = this.depth = this.bent = null;
     await this.bank.restore();
     await this.bodies.restore();
-    for (const a of [this.propPack?.atlas, this.gunPack?.atlas]) for (const t of a ? [a.base, a.nr, a.mask] : []) await (t.userData.reload as (() => Promise<void>) | undefined)?.();
+    for (const a of [this.propPack?.atlas, this.gunPack?.atlas]) if (a?.from) await this.squeeze.renew(a);
+    for (const a of [this.propPack?.atlas, this.gunPack?.atlas]) for (const t of a && !a.from ? [a.base, a.nr, a.mask] : []) await (t.userData.reload as (() => Promise<void>) | undefined)?.();
     this.key.init();
     this.ground.init();
     this.allocate();
+    this.compiled = new WeakSet();
+    await this.compile();
     this.lost = false;
     const l = this.loaded;
     if (!l) return;
@@ -493,10 +526,11 @@ export class SlowburnRenderer implements RenderApi {
     this.updateFrame();
     this.key.render(this.scene, this.reg);
     this.env.capture(this.scene, this.reg, l);
+    this.cold = true;
   }
 
   /** GPU memory this module holds, in MB, and the most textures any of its shaders reads. */
-  report(): { ownMB: number; samplers: Record<string, number>; maxSamplers: number; level: Record<string, number> | null; levelTriangles: number; textures: number; realLayers: number } {
+  report(): { ownMB: number; artMB: number; loadMs: Record<string, number>; samplers: Record<string, number>; maxSamplers: number; level: Record<string, number> | null; levelTriangles: number; textures: number; realLayers: number } {
     const g = this.gfx.gl;
     const samplers: Record<string, number> = {};
     let most = 0;
@@ -512,7 +546,17 @@ export class SlowburnRenderer implements RenderApi {
       samplers[p.name] = Math.max(samplers[p.name] ?? 0, n);
       most = Math.max(most, n);
     }
-    return { ownMB: this.gfx.bytes / 1048576, samplers, maxSamplers: most, level: this.view?.counts ?? null, levelTriangles: this.view?.triangles ?? 0, textures: this.gl.info.memory.textures, realLayers: this.bank.real };
+    // Pictures three.js uploaded for us: guns, props, bodies, signage, lightmaps.
+    const pics = new Set<Texture | null | undefined>([this.s.tSign.value, this.s.tLightmap.value, this.s.tGroupmap.value, ...this.bodies.textures()]);
+    for (const a of [this.propPack?.atlas, this.gunPack?.atlas]) if (a && !a.from) for (const x of [a.base, a.nr, a.mask]) pics.add(x);
+    let art = 0;
+    for (const x of pics) {
+      const i = x?.image as { width?: number; height?: number } | undefined;
+      const w = (x?.userData.width as number | undefined) ?? i?.width ?? 0;
+      const h = (x?.userData.height as number | undefined) ?? i?.height ?? 0;
+      art += w * h * 4 * (x?.generateMipmaps ? 4 / 3 : 1);
+    }
+    return { ownMB: this.gfx.bytes / 1048576, artMB: art / 1048576, loadMs: { ...this.loadMs }, samplers, maxSamplers: most, level: this.view?.counts ?? null, levelTriangles: this.view?.triangles ?? 0, textures: this.gl.info.memory.textures, realLayers: this.bank.real };
   }
   /** Live tuning in the lab: the shared uniforms by name. */
   get tune(): ReturnType<typeof asUniforms> {

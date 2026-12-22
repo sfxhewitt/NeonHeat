@@ -123,7 +123,7 @@ class Engine implements PhysicsImpl {
       timeToSleep: W.timeToSleep, sleepSpeed: W.sleepSpeed, minBounceSpeed: W.minBounceSpeed,
     });
     this.reg = new Registry();
-    this.env = { w: this.w, reg: this.reg, rng: this.rng, time: 0, burn: 0, floorBelow: (x, y, z, props) => this.floorBelow(x, y, z, props) };
+    this.env = { w: this.w, reg: this.reg, rng: this.rng, time: 0, burn: 0, floorBelow: (x, y, z, props) => this.floorBelow(x, y, z, props), wallAhead: (x, y, z, dx, dz, far) => this.wallAhead(x, y, z, dx, dz, far) };
     this.contacts = new Contacts(this.w, this.reg, this.env);
     this.filter = selfFilter(this.w);
     this.ray = new j.RRayCast(this.w.r, this.w.v);
@@ -381,6 +381,10 @@ class Engine implements PhysicsImpl {
   private floorBelow(x: number, y: number, z: number, props = false): number {
     return this.raycast(this.rayB.set(x, y, z), this.rayA2.set(0, -1, 0), 30, props ? 3 : 1, this.rayHit) ? this.rayHit.point.y : y - 30;
   }
+  private wallAhead(x: number, y: number, z: number, dx: number, dz: number, far: number): number {
+    const h = this.rayHit;
+    return this.raycast(this.rayB.set(x, y, z), this.rayA2.set(dx, 0, dz), far, 1, h) && Math.abs(h.normal.y) < 0.45 ? h.dist : Infinity;
+  }
   clearLine(a: Vector3, b: Vector3): boolean {
     const { w } = this, layer = Layer.Query + 5; // static and glass
     w.r.Set(a.x, a.y, a.z);
@@ -482,7 +486,7 @@ class Engine implements PhysicsImpl {
   }
   spawnProp(type: string, pos: Vector3, quat: Quaternion, vel: Vector3): PropBody {
     const p = this.addProp(type, pos.x, pos.y, pos.z, quat.x, quat.y, quat.z, quat.w, true);
-    const { rng } = this, s = Math.min(9, 1 + vel.length() * 0.8);
+    const { rng } = this, v = vel.length(), s = v < 0.2 ? 0 : Math.min(9, 1 + v * 0.8); // put down, not thrown: no spin
     p.shove(vel.x, vel.y, vel.z, rng.range(-s, s), rng.range(-s, s), rng.range(-s, s));
     p.load();
     return p;

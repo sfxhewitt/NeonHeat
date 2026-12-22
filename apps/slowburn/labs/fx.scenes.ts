@@ -145,6 +145,11 @@ export function attach(lab: Lab) {
       scenes[name]!();
       api.tick(1e-4);
     },
+    /** The same room with its roof off and rain coming in: what an outdoor level gets. The balcony still keeps you dry. */
+    rain(amount: number, wind: [number, number] = [0.5, 0.2]): void {
+      const l = game.level as { weather: unknown; colliders: { c: number[] }[] };
+      game.d.fx.loadLevel({ ...l, weather: { rain: amount, wind }, colliders: l.colliders.filter((c) => c.c[1]! < 6.5) });
+    },
     /** Everything whole again. */
     clear(): void {
       for (const b of game.guns.bullets) b.active = false;

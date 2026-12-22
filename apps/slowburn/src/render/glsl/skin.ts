@@ -172,7 +172,11 @@ void main() {
   vec3 ng = normalize(vNor);
   if (dot(ng, v) < -0.15) ng = -ng; /* inside of a coat */
   vec4 base = texture(tBase, vUv);
+#ifdef PACKED
+  vec3 nr = vec3(texture(tNr, vUv).PACKED, base.a);
+#else
   vec3 nr = texture(tNr, vUv).rgb;
+#endif
   vec3 mask = texture(tMask, vUv).rgb;
 #ifdef STANDIN
   mask = vec3(0.0, standinGlow(), 1.0);

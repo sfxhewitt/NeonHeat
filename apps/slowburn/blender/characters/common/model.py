@@ -65,13 +65,16 @@ class Model:
         F, uv, isl = np.concatenate(Fs), np.concatenate(UVs), np.concatenate(isl)
         scale = np.array(scale)
         import hashlib, pickle, tempfile
-        key = hashlib.md5(np.round(uv, 5).tobytes() + F.tobytes() + scale.tobytes() + bytes(str((size, margin)), 'ascii')).hexdigest()[:16]
-        fn = os.path.join(tempfile.gettempdir(), f'nh_pack_{key}.pkl')
-        if os.path.exists(fn):
-            packed, ppm, fill = pickle.load(open(fn, 'rb'))
+        # one layout for every output size, remembered between runs
+        full, key = 2048, hashlib.md5(np.round(uv, 5).tobytes() + F.tobytes() + scale.tobytes()).hexdigest()[:16]
+        base = os.path.join(tempfile.gettempdir(), f'nh_pack_{len(self.parts)}_{len(scale)}')
+        last = pickle.load(open(base + '.pkl', 'rb')) if os.path.exists(base + '.pkl') else None
+        if last and last[0] == key:
+            packed, ppm, fill, layout = last[1]
         else:
-            packed, ppm, fill = U.pack_tight(F, uv, isl, scale, size, margin, cell=max(2, size // 340))
-            pickle.dump((packed, ppm, fill), open(fn, 'wb'))
+            packed, ppm, fill, layout = U.pack_tight(F, uv, isl, scale, full, margin, cell=6, hint=last[1][3] if last else None)
+            pickle.dump((key, (packed, ppm, fill, layout)), open(base + '.pkl', 'wb'))
+        ppm = ppm * size / full
         self.ppm, self.fill = ppm, fill
         for p in self.parts:
             if not p.share:

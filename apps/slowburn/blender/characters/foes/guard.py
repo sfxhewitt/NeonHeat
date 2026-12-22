@@ -4,13 +4,13 @@ from nhf import body, cloth, geo, mats as M, rig, sdf as S, shared as K
 from nhf.geo import slab, on, ang, flat, soften, lathe, sweep
 from nhf.model import Model
 
-BLACK, GUN, SUIT, RED, INK = '#1a1b1f', '#53575e', '#43464c', '#c3202e', '#d9dde2'
+BLACK, GUN, SUIT, RED, INK = '#141519', '#5a5e66', '#5e626b', '#c3202e', '#dfe3e8'
 LAMP = 1.0
 
 
 # ------------------------------------------------------------------ painters
 def armour(*extra, c0=BLACK, wear=1.0):
-    return [M.base(c0, .50, .0, .10, .07), *extra, M.edges('#8b9099', .34, 1.0, .0032, .85 * wear), M.scratches('#767b84', .35, .36, 1.0, 3, .35), M.grime('#0b0a0b', .55, .72, .12), M.beads(.0005, 105, .10)]
+    return [M.base(c0, .50, .0, .10, .07), *extra, M.edges('#a3a8b1', .30, 1.0, .0038, .95 * wear, 60, .04), M.scratches('#767b84', .35, .36, 1.0, 3, .35), M.grime('#0b0a0b', .55, .72, .12), M.beads(.0005, 105, .10)]
 def gun(*extra): return [M.base(GUN, .38, .85, .10, .10, 20), *extra, M.edges('#b9bec6', .24, 1.0, .003, .8), M.scratches('#a7acb5', .4, .28, 1.0, 5, .5), M.grime('#0c0b0c', .6, .7, .1)]
 def suit(rib=None):
     def ribs(c):
@@ -26,7 +26,7 @@ def visor_grid(c): g = np.maximum(np.exp(-((abs(abs(c.u) - .0112)) / .0008) ** 2
 
 
 def build():
-    m = Model('guard', 2048)
+    m = Model('guard', 1024)
     # ---------------------------------------------------------- undersuit
     tb = cloth.table(body.torso, .86, 1.525, .008, [cloth.creases(.006, 4, 20, 2, lambda a, l: .35 + .65 * np.exp(-((l - 1.12) / .07) ** 2))]); t = cloth.cloth('suit_torso', tb, 18, [0, .12, .24, .36, .5, .66, .82, .94, 1], None if False else 'spine2', suit(lambda c: M.sm(1.0, 1.04, c.P[:, 1]) * M.sm(1.24, 1.2, c.P[:, 1])), dens=.8); m.add(cloth.fit(t, cloth.TORSO, 3))
     bend = lambda l0, w, b=.25: (lambda a, l: b + (1 - b) * np.exp(-((l - l0) / w) ** 2))

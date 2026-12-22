@@ -5,6 +5,7 @@ import { CFG, LAYER_COUNT, type Features, type LayerDef } from './config';
 import type { Gfx, GpuTexture, Pass, Target } from './gfx';
 import * as P from './glsl/passes';
 import type { Shared } from './shared';
+import type { Squeezer } from './squeeze';
 
 interface MaterialFile {
   layers: (LayerDef & { albedo: string; nrm: string; metres: number })[];
@@ -30,7 +31,7 @@ export class TextureBank {
   /** Which layers came from files; the rest are stand-ins. */
   real = 0;
 
-  constructor(private readonly gfx: Gfx, private readonly s: Shared, private readonly f: Features) {
+  constructor(private readonly gfx: Gfx, private readonly s: Shared, private readonly f: Features, private readonly squeeze: Squeezer) {
     this.setLayers(CFG.layers);
   }
 
@@ -84,8 +85,9 @@ export class TextureBank {
     const size = this.f.textureSize;
     const levels = Math.log2(size) + 1;
     const o = { levels, filter: 'mip', repeat: true, aniso: this.f.aniso } as const;
-    const albedo = (this.albedo = g.texArray(size, size, used.length, 'srgba8', o));
-    const nrm = (this.nrm = g.texArray(size, size, used.length, 'rgba8', o));
+    const small = this.squeeze.codec !== null;
+    const albedo = (this.albedo = small ? this.squeeze.room(0, size, used.length, true, this.f.aniso) : g.texArray(size, size, used.length, 'srgba8', o));
+    const nrm = (this.nrm = small ? this.squeeze.room(1, size, used.length, true, this.f.aniso) : g.texArray(size, size, used.length, 'rgba8', o));
     this.s.uSlots.value.fill(0);
     used.forEach((l, i) => (this.s.uSlots.value[l] = i));
     this.s.tAlbedo.value = albedo.handle;
@@ -103,8 +105,18 @@ export class TextureBank {
           const [a, n] = await Promise.all([loadBitmap(dir + d.albedo, resize), loadBitmap(dir + d.nrm, resize)]);
           if (a.width !== size || n.width !== size) throw new Error(`size ${a.width}`);
           if (this.albedo !== albedo) return; // another level was asked for meanwhile
-          g.uploadImage(albedo, slot, a, size, size);
-          g.uploadImage(nrm, slot, n, size, size);
+          if (small) {
+            const ta = g.tex2D(size, size, 'srgba8'), tn = g.tex2D(size, size, 'rgba8', { levels, filter: 'mip' });
+            g.uploadImage(ta, 0, a, size, size);
+            g.uploadImage(tn, 0, n, size, size);
+            g.mips(tn);
+            this.squeeze.surface(ta.handle, tn.handle, size, albedo, nrm, slot);
+            g.free(ta);
+            g.free(tn);
+          } else {
+            g.uploadImage(albedo, slot, a, size, size);
+            g.uploadImage(nrm, slot, n, size, size);
+          }
           a.close();
           n.close();
           this.real++;
@@ -116,6 +128,7 @@ export class TextureBank {
     );
     if (this.albedo !== albedo) return;
     if (missing.length) this.standins(missing);
+    if (small) return;
     g.mips(albedo);
     g.mips(nrm);
   }
@@ -127,6 +140,21 @@ export class TextureBank {
     const p = g.pass('standin', P.STANDIN, u);
     for (const slot of slots) {
       u.uLayer.value = this.slots[slot]!;
+      if (this.squeeze.codec) {
+        const levels = Math.log2(size) + 1;
+        const pair = [g.tex2D(size, size, 'srgba8'), g.tex2D(size, size, 'rgba8', { levels, filter: 'mip' })] as const;
+        pair.forEach((tex, what) => {
+          u.uWhat.value = what;
+          const t = g.target(size, size, { color: tex });
+          g.run(p, t);
+          g.freeTarget(t);
+        });
+        g.mips(pair[1]);
+        this.squeeze.surface(pair[0].handle, pair[1].handle, size, this.albedo!, this.nrm!, slot);
+        g.free(pair[0]);
+        g.free(pair[1]);
+        continue;
+      }
       for (const [what, tex] of [[0, this.albedo!], [1, this.nrm!]] as const) {
         u.uWhat.value = what;
         const t = g.target(size, size, { color: tex, layer: slot });

@@ -85,15 +85,15 @@ def barrel():
 
 def bottle():
     m = P('bottle', 'cylinder', .5, 'glass', .35, .25, 1, 'glass', dens=1.7)
-    m.add(lathe([(0, 0), (0, 2.9), (.5, 3.4), (14, 3.4), (16.6, 2.6), (18.4, 1.5), (22, 1.35), (22.2, 1.6), (23.4, 1.6), (24, 1.2), (24, 0)], 10, axis='y', rep=2, mir=False, smooth=50, mats=['gl_amber'] * 7 + ['cap_red'] * 3, tag='glass'))
+    m.add(lathe([(0, 0), (0, 2.9), (.5, 3.4), (14, 3.4), (16.6, 2.6), (18.4, 1.5), (22, 1.35), (22.2, 1.6), (23.4, 1.6), (24, 1.2), (24, 0)], 12, axis='y', rep=2, mir=False, smooth=50, mats=['gl_amber'] * 7 + ['cap_red'] * 3, tag='glass'))
     m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(4.6, 11.6, '#e9dfc4', .5)); m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(4.6, 5.2, '#b3261c', .5)); m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(11, 11.6, '#b3261c', .5)); m.stamp('fn', on='glass', dir='Y', tol=.2, fn=ring_paint(18.8, 20.6, '#e9dfc4', .5))
     m.stamp('text', on='glass', dir=cyl_frame(3.4, 90), s='OLD', at=(0, 9.4), h=1.5, font='archivo', col='#b3261c', quiet=True); m.stamp('text', on='glass', dir=cyl_frame(3.4, 90), s='ODGE', at=(0, 7), h=2.0, font='anton', col='#1b1c20', quiet=True); return m
 
 
 def bowl():
     m = P('bowl', 'cylinder', .45, 'tile', .45, .2, 2, 'glass', dens=1.5)
-    m.add(lathe([(0, 0), (0, 3.6), (1.1, 3.9), (1.4, 4.6), (4.2, 7.6), (7.3, 8.5), (7.5, 8.2), (4.6, 7.1), (3.4, 6.4), (3.4, 0)], 12, axis='y', rep=2, smooth=52, mats=['ceramic'] * 8 + ['broth'], tag='bowl'))
-    m.stamp('fn', on='bowl', dir='Y', tol=-2, fn=ring_paint(5.7, 6.7, '#1f4e8c', .16)); m.stamp('circle', on='bowl', dir='T', at=[(2.4, 1.6), (.6, 3.2)], r=1.4, col='#f0d9a8', d=-2, tol=.8, y=(6, 6.6)); m.stamp('circle', on='bowl', dir='T', at=[(2.2, -1.9)], r=1.7, col='#e9e4dc', d=-2, tol=.8, y=(6, 6.6)); m.stamp('circle', on='bowl', dir='T', at=[(2.2, -1.9)], r=.8, col='#f29a1c', d=-1, tol=.8, y=(6, 6.6)); return m
+    m.add(thin(lathe([(0, 0), (0, 3.6), (1.1, 3.9), (1.4, 4.6), (4.2, 7.6), (7.3, 8.5), (7.5, 8.2), (4.6, 7.1), (3.4, 6.4), (3.4, 0)], 14, axis='y', rep=2, smooth=52, mats=['ceramic'] * 8 + ['broth'], tag='bowl')))
+    m.stamp('fn', on='bowl', dir='Y', tol=-2, fn=ring_paint(5.7, 6.7, '#1f4e8c', .16)); m.stamp('circle', on='bowl', dir='T', at=[(2.4, 1.6), (.6, 3.2)], r=1.4, col='#f0d9a8', d=-2, tol=.8, y=(3.1, 3.7)); m.stamp('circle', on='bowl', dir='T', at=[(2.2, -1.9)], r=1.7, col='#e9e4dc', d=-2, tol=.8, y=(3.1, 3.7)); m.stamp('circle', on='bowl', dir='T', at=[(2.2, -1.9)], r=.8, col='#f29a1c', d=-1, tol=.8, y=(3.1, 3.7)); return m
 
 
 def noodle_stool():
@@ -111,7 +111,7 @@ def noodle_stool():
 
 def lantern():
     m = P('lantern', 'cylinder', .9, 'fabric', .5, .15, 6, 'card', glow=(1, .42, .12))
-    n = 14; ys = np.linspace(4, 44, 9); prof = [(0, 0), (0, 8.4), (3.4, 8.8), (3.4, 9.4)] + [(y, 9.6 + 9.4 * math.sin(math.pi * (y - 4) / 40) ** .62) for y in ys] + [(44.6, 9.4), (44.6, 8.8), (48, 8.4), (48, 0)]
+    n = 16; ys = np.linspace(4, 44, 9); prof = [(0, 0), (0, 8.4), (3.4, 8.8), (3.4, 9.4)] + [(y, 9.6 + 9.4 * math.sin(math.pi * (y - 4) / 40) ** .62) for y in ys] + [(44.6, 9.4), (44.6, 8.8), (48, 8.4), (48, 0)]
     m.add(lathe(prof, n, axis='y', rep=2, mir=False, phase=-90, smooth=60, mats=['lac'] * 3 + ['paper'] * 9 + ['lac'] * 4, tag='paper')); m.add(sweep([(-6, 47, 0), (-5, 53, 0), (0, 55, 0), (5, 53, 0), (6, 47, 0)], (.5, 4), mat='steel_d', tag='hook', caps=(False, False)))
     m.add(plate([(-1.2, -7), (1.2, -7), (.7, 0.5), (-.7, .5)], 2, .2, axis='z', mat='tassel', tag='tassel'))
     m.stamp('fn', on='paper', dir='Y', tol=-2, fn=paper_glow(4, 44, 9.6)); m.stamp('text', on='paper', dir=cyl_frame(18.4), s='麺', at=(0, 24), h=19, font='cjk', col='#120807', tol=.2, chips=0, quiet=True); return m
@@ -136,6 +136,14 @@ def sign_board():
         m.stamp('text', on='board', dir=fr, s=s, at=(k.pop('x', 0), y), h=h, col=col, font=font, chips=0, a=.92, **k)
     tx('NOODLES', 83, 11, '#ffd166'); tx('HOT. WET. OPEN.', 71.5, 4.4, '#f3efe6'); tx('BROTH OF REGRET', 58, 4.6, '#ff7ac8'); tx('8.50', 51.5, 4.4, '#f3efe6'); tx('MYSTERY DUMPLING', 42, 4.6, '#7fe9ff'); tx('YOU PAY AFTER', 35.5, 3.6, '#f3efe6'); tx('NO GUNS AT THE COUNTER', 22, 3.6, '#ffd166')
     m.stamp('line', on='board', dir=fr, pts=[(-20, 65.5), (20, 65.5)], w=.5, col='#f3efe6', d=0); m.stamp('line', on='board', dir=fr, pts=[(-20, 28.5), (20, 28.5)], w=.5, col='#f3efe6', d=0); return m
+
+
+def table():
+    """Square cafe table: slatted top, four splayed legs."""
+    m = P('table', 'box', 13, 'wood', .5, .15, 70, 'planks')
+    sl = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat', share=False); s2 = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat2', share=False); m.add(sl, T(0, 0, -25.8)); m.inst(sl, T(0, 0, 8.6)); m.add(s2, T(0, 0, -8.6)); m.inst(s2, T(0, 0, 25.8) @ R('y', 180))
+    leg = sweep([(33, .4, 33), (27.5, 70, 27.5)], rrect(3.6, 3.6, .6, 1), mat='enamel_t', tag='leg', smooth=35); m.add(leg); m.inst(leg, R('y', 90), R('y', 180), R('y', 270)); ap = box(54, 5, 2, .4, at=(0, 68, 27), axis='z', mat='enamel_t', tag='apron'); m.add(ap); m.inst(ap, R('y', 90), R('y', 180), R('y', 270)); br = tube((30.6, 30, 30.6), (-30.6, 30, -30.6), .8, 5, mat='steel_d', tag='brace'); m.add(br); m.inst(br, R('y', 90))
+    m.stamp('screw', on='slat*', dir='T', at=[(a, b) for a in (-28.4, 28.4) for b in (-31, -20.6, -13.8, -3.4)], r=.75, dark=True); m.stamp('circle', on='slat', dir='T', at=[(12, -24)], r=3.9, ring=.4, col='#2c1a10', rough=.4, a=.7, d=0); m.stamp('text', on='apron', dir='F', s='WIPE YOUR OWN', at=(0, 68), h=2.2, font='anton', col='#e8e2d2', chips=1); return m
 
 
 def plank():
@@ -167,4 +175,4 @@ def umbrella():
     m.stamp('fn', on='canopy*', dir='Y', tol=-2, fn=brolly_panels(n)); return m
 
 
-MARKET = [crate, crate_plastic, cardbox, barrel, bottle, bowl, noodle_stool, lantern, trash_bag, sign_board, plank, brick_chunk, umbrella]
+MARKET = [crate, crate_plastic, cardbox, barrel, bottle, bowl, noodle_stool, lantern, trash_bag, sign_board, table, plank, brick_chunk, umbrella]

@@ -3,7 +3,11 @@ import upgradesJson from '../../content/upgrades.json';
 import type { LevelId, UpgradeCard, WeaponId } from '../core/contracts';
 import type { Rng } from '../core/math';
 
+/** The story in order. Trimmed at start-up to the levels this build really has. */
 export const STORY: LevelId[] = ['lantern', 'choir', 'tower', 'helipad'];
+export function setStory(ids: readonly LevelId[]): void {
+  if (ids.length > 0) STORY.splice(0, STORY.length, ...ids);
+}
 const KEY = 'neonheat.slowburn.save.v1';
 
 export interface SaveData {
@@ -27,6 +31,9 @@ export class Progress {
       if (raw) {
         const d = JSON.parse(raw) as SaveData;
         if (d && d.v === 1 && Array.isArray(d.unlocked)) this.data = { ...fresh(), ...d };
+        // A save from a build with more levels than this one.
+        this.data.unlocked = this.data.unlocked.filter((l) => STORY.includes(l));
+        if (!STORY.includes(this.data.level)) this.data.level = this.data.unlocked[this.data.unlocked.length - 1] ?? 'lantern';
       }
     } catch {
       /* private mode or a damaged save: start fresh */
@@ -71,7 +78,7 @@ export class Progress {
     if (next) {
       if (!this.data.unlocked.includes(next)) this.data.unlocked.push(next);
       this.data.level = next;
-    } else this.data.finished = true;
+    } else if (level === 'helipad') this.data.finished = true;
     this.save();
     return next;
   }

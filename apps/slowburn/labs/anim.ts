@@ -1,13 +1,13 @@
 /**
- * Animation lab: the mannequin (or any model id) skinned with src/anim's pose on a plain floor, box guns in the sockets and
- * the stand-in coat. By hand: WASD or arrows run, mouse orbits and aims, left button fires, Space dives where you are
+ * Animation lab: the mannequin (or ?model=runner, guard...) skinned with src/anim's pose on a plain floor, the real guns in
+ * the sockets (boxes until they load, or with ?boxes) and, on the mannequin, the stand-in coat. By hand: WASD or arrows run, mouse orbits and aims, left button fires, Space dives where you are
  * running, Shift = Slowburn, 1-5 weapons, R reload; buttons for the rest. From a script (?still):
  *   __lab.set({ weapon, style, aiming, yaw, pitch, coat }); __lab.run(dirDeg, speed); __lab.dive(dirDeg); __lab.play('roll');
  *   __lab.cam(yawDeg, dist, height, fov, lookY) or __lab.gameCam(); __lab.slow(0.36); __lab.step(sec); __lab.render()
  */
 import {
   AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Bone, DirectionalLight, DoubleSide, GridHelper, Group, HemisphereLight, Matrix4, Mesh, MeshStandardMaterial,
-  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Skeleton, SkinnedMesh, Vector3, WebGLRenderer, type Object3D,
+  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer, type Object3D, type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AnimAction, AnimInput, WeaponId } from '../src/core/contracts';
@@ -54,24 +54,25 @@ class Body {
   private readonly p = new Vector3();
   private readonly r = new Quaternion();
   private readonly one = new Vector3(1, 1, 1);
-  constructor(model: Object3D, heads: number[][]) {
-    let src: SkinnedMesh | null = null;
-    model.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) src ??= o as SkinnedMesh; });
-    if (!src) throw new Error('no skinned mesh');
-    const s = src as SkinnedMesh;
+  constructor(model: Object3D, heads: number[][], skin: Texture | null) {
+    const parts: SkinnedMesh[] = [];
+    model.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh && !/^kit[2-9]/.test(o.name)) parts.push(o as SkinnedMesh); });
+    if (!parts.length) throw new Error('no skinned mesh');
     this.bones = heads.map(() => { const b = new Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
+    const skeleton = new Skeleton(this.bones, heads.map((h) => new Matrix4().makeTranslation(-h[0]!, -h[1]!, -h[2]!)));
+    const mat = new MeshStandardMaterial({ color: skin ? 0xffffff : 0xb9bccb, map: skin, roughness: 0.62, metalness: 0.05 });
     // Joints are matched by name; the order in the file does not matter.
     const names = [...rig.bones.map((b) => b.name), ...((extra?.extraBones ?? []).map((b) => b.name))];
-    const map = s.skeleton.bones.map((b) => Math.max(0, names.indexOf(b.name)));
-    const g = s.geometry.clone(), ji = g.getAttribute('skinIndex');
-    const fixed = new Uint16Array(ji.count * 4);
-    for (let i = 0; i < ji.count; i++) for (let k = 0; k < 4; k++) fixed[i * 4 + k] = map[ji.getComponent(i, k)]!;
-    g.setAttribute('skinIndex', new BufferAttribute(fixed, 4));
-    const mesh = new SkinnedMesh(g, new MeshStandardMaterial({ color: 0xb9bccb, roughness: 0.62, metalness: 0.05 }));
-    mesh.bind(new Skeleton(this.bones, heads.map((h) => new Matrix4().makeTranslation(-h[0]!, -h[1]!, -h[2]!))), new Matrix4());
-    mesh.frustumCulled = false;
-    mesh.castShadow = true;
-    this.mesh.add(mesh);
+    for (const s of parts) {
+      const map = s.skeleton.bones.map((b) => Math.max(0, names.indexOf(b.name))), g = s.geometry.clone(), ji = g.getAttribute('skinIndex'), fixed = new Uint16Array(ji.count * 4);
+      for (let n = 0; n < ji.count; n++) for (let k = 0; k < 4; k++) fixed[n * 4 + k] = map[ji.getComponent(n, k)]!;
+      g.setAttribute('skinIndex', new BufferAttribute(fixed, 4));
+      const mesh = new SkinnedMesh(g, mat);
+      mesh.bind(skeleton, new Matrix4());
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      this.mesh.add(mesh);
+    }
   }
   set(p: Float32Array, r: Float32Array): void {
     this.bones.forEach((b, i) => b.matrixWorld.copy(this.m.compose(this.p.fromArray(p, i * 3), this.r.fromArray(r, i * 4), this.one)));
@@ -94,6 +95,17 @@ function gun(id: string): Group {
   return g;
 }
 const guns = new Map(Object.keys(GUNS).map((k) => [k, [gun(k), gun(k)] as const]));
+/** What a foe carries when its hold is asked for by the Runner's weapon names. */
+const FOE: Record<string, string> = { twins: 'enemy_pistol', hornet: 'enemy_smg', loudhailer: 'enemy_shotgun', longshot: 'enemy_rifle', shunt: 'enemy_cannon' };
+async function realGuns(base: string): Promise<void> {
+  const [g, map] = await Promise.all([new GLTFLoader().loadAsync(`${base}weapons/weapons.glb`), new TextureLoader().loadAsync(`${base}weapons/weapons_albedo.avif`).catch(() => null)]);
+  if (map) { map.flipY = false; map.colorSpace = SRGBColorSpace; }
+  const mat = new MeshStandardMaterial({ map, color: map ? 0xffffff : 0xd8c878, roughness: 0.45, metalness: 0.4 });
+  for (const [k, pair] of guns) for (const holder of pair) {
+    const parts = [['mine', k], ['theirs', FOE[k]!]].map(([who, id]) => { const o = g.scene.getObjectByName(`wpn_${id}`)?.clone(); if (o) { o.name = who!; o.traverse((m) => { if ((m as Mesh).isMesh) { (m as Mesh).material = mat; m.castShadow = true; } }); } return o; });
+    if (parts.every(Boolean)) { holder.clear(); holder.add(...(parts as Object3D[])); }
+  }
+}
 const ribbon = new BufferGeometry();
 const ribbonP = new Float32Array(COAT_COLS * COAT_ROWS * 3);
 ribbon.setAttribute('position', new BufferAttribute(ribbonP, 3));
@@ -111,11 +123,10 @@ let body: Body;
 let anim: BodyAnimator;
 const i: AnimInput = { dt: 0, pos: new Vector3(), yaw: 0, vel: new Vector3(), grounded: true, aiming: 1, aimYaw: 0, aimPitch: 0, weapon: 'twins', crouch: 0, diveDir: new Vector3(0, 0, 1), diveT: 0 };
 const want = new Vector3();
-let style: StyleId = 'runner', scale = 1, wearing = true, flight = -1, sliding = 0, view = { yaw: 40, dist: 4.2, height: 1.4, fov: 32, look: 0.85, game: false, aim: false }, side: 'l' | 'r' = 'r', cool = 0, firing = false, ms = 0;
+let style: StyleId = (['scrapper', 'chorister', 'guard', 'heavy', 'boss'] as const).find((s) => s === model) ?? 'runner', scale = 1, wearing = true, flight = -1, sliding = 0, view = { yaw: 40, dist: 4.2, height: 1.4, fov: 32, look: 0.85, game: false, aim: false }, side: 'l' | 'r' = 'r', cool = 0, firing = false, ms = 0;
 
 function rebuild(): void {
-  anim = createAnimator(bank, { style, extra: extra ?? (wearing ? coat : undefined) });
-  anim.setSupport(null);
+  anim = createAnimator(bank, { style, extra: extra ?? (wearing && style === 'runner' ? coat : undefined) });
 }
 function tick(dt: number): void {
   const p = i.pos, v = i.vel;
@@ -150,10 +161,11 @@ function place(): void {
     const on = i.weapon === k, both = k === 'twins' && style === 'runner';
     pair.forEach((g, n) => {
       g.visible = on && (n === 1 || both);
+      for (const o of g.children) if (o.name) o.visible = (o.name === 'mine') === (style === 'runner');
       if (g.visible) { anim.weaponSocket(n ? 'r' : 'l', gp, gq); g.position.copy(gp); g.quaternion.copy(gq); }
     });
   }
-  ribbonMesh.visible = wearing && !extra;
+  ribbonMesh.visible = wearing && !extra && style === 'runner';
   if (ribbonMesh.visible) { coatPoints(anim.pose.p, anim.pose.q, ribbonP); ribbon.getAttribute('position').needsUpdate = true; ribbon.computeVertexNormals(); }
   const p = anim.pose.p, cx = p[0]!, cz = p[2]!;
   if (view.game) {
@@ -261,7 +273,10 @@ async function main(): Promise<void> {
   const [b, gltf, x] = await Promise.all([loadClips(`${base}anim/`), new GLTFLoader().loadAsync(`${base}characters/${model}.glb`), fetch(`${base}characters/${model}.json`).then((r) => r.json() as Promise<ExtraBones>)]);
   bank = b;
   if (x.extraBones.length) extra = x;
-  body = new Body(gltf.scene, [...rig.bones.map((r) => r.head), ...(extra?.extraBones ?? []).map((r) => r.head)]);
+  const skin = model === 'mannequin' ? null : await new TextureLoader().loadAsync(`${base}characters/${model}_albedo.avif`).catch(() => null);
+  if (skin) { skin.flipY = false; skin.colorSpace = SRGBColorSpace; }
+  if (!q.has('boxes')) await realGuns(base).catch(() => undefined);
+  body = new Body(gltf.scene, [...rig.bones.map((r) => r.head), ...(extra?.extraBones ?? []).map((r) => r.head)], skin);
   scene.add(body.mesh);
   rebuild();
   for (let k = 0; k < 30; k++) tick(1 / 60);

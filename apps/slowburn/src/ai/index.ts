@@ -199,6 +199,7 @@ class Ai implements AiApi {
       const f = this.enemies[i]!;
       if (!f.present) continue;
       if (f.lasing && (f.act !== 'aim' || !f.up)) laser(c, f, 0);
+      f.flash = damp(f.flash, 0, 11, time.realDt); // a blink is a blink, however slow the world is
       f.bowlT -= dt;
       if (f.type === 'drone') {
         if (f.alive) { f.dissolve = Math.max(0, f.dissolve - dt / DIR.spawn.fadeIn); if ((f.thinkT -= dt) <= 0) { f.thinkT += step; thinkDrone(c, f, step); } }
@@ -206,7 +207,6 @@ class Ai implements AiApi {
         continue;
       }
       if (!f.alive) { c.bodies.updateDead(c, f); continue; }
-      f.flash = damp(f.flash, 0, 11, dt);
       f.hurt = damp(f.hurt, 0, 3.2, dt);
       f.impact = damp(f.impact, 0, 6, dt);
       f.suppress = Math.max(0, f.suppress - CFG.react.suppressDecay * dt);
@@ -333,10 +333,10 @@ class Ai implements AiApi {
   private hurt(f: Foe, hit: ActorHit, dir: Vector3, amount: number, o: HitOptions, cause: Cause, burn: number): boolean {
     const { c } = this;
     c.burn = burn;
+    if (!f.aware && f.act === 'spawn') { c.director.alarm(c); f.notice = 0; } // that woke them all up, and this one first
     if (f.type === 'drone') return hurtDrone(c, f, dir, amount, o, cause);
     if (f.type === 'boss') return hurtBoss(c, f, hit, dir, amount, o, cause);
     f.flash = 1;
-    if (!f.aware) { f.notice = 0; c.director.alarm(c); }
     if (burn > 0.5) { f.banked += o.stack; f.bankHits++; f.bankDir.addScaledVector(dir, o.stack); }
     if (f.armour > 0) { // plates chip off before anything gets through
       const soak = Math.min(f.armour, amount * (hit.zone === 'head' ? 0.55 : 0.88));
@@ -452,16 +452,19 @@ class Ai implements AiApi {
     this.c.director.startEndless(this.c);
   }
 
-  /** Next point on the walk from one place to another (for objective arrows and robot players). */
+  /** Next point on the walk from one place to another (for objective arrows and robot players). Drones count as the floor below them. */
   nextStep(from: Vector3, to: Vector3, out: Vector3): boolean {
-    const p = this.route;
-    if (!this.c.level || !this.c.nav.path(from, to, p) || p.n < 2) return false;
+    const p = this.route, { nav, level } = this.c;
+    if (!level) return false;
+    if (!nav.nearest(to.x, to.y, to.z, null, 1.2, 1.1) && nav.nearest(to.x, to.y - 3, to.z, this.below, 3, 3.1)) to = this.below;
+    if (!nav.path(from, to, p) || p.n < 2) return false;
     let i = 1;
     while (i < p.n - 1 && Math.hypot(p.pts[i * 3]! - from.x, p.pts[i * 3 + 2]! - from.z) < 0.5) i++;
     out.set(p.pts[i * 3]!, p.pts[i * 3 + 1]!, p.pts[i * 3 + 2]!);
     return true;
   }
   private readonly route = new NavPath();
+  private readonly below = new Vector3();
 
   /** For labs and tests only. */
   get debug(): Ctx {

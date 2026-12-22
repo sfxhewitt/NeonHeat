@@ -88,6 +88,7 @@ export class Hud {
   private fpsT = 0;
   private fpsN = 0;
   private time = 0;
+  private ammo = 1;
 
   constructor(parent: HTMLElement, input: SlowburnInput, bus: EventBus) {
     const chev = '<svg viewBox="0 0 18 13" aria-hidden="true"><path d="M2 11L9 3l7 8"/></svg>';
@@ -170,7 +171,8 @@ export class Hud {
       this.hpCalm = 0;
       haptic(1);
     });
-    bus.on('dryFire', () => this.controls.deny());
+    // Two things say "nothing left": an empty gun, and Slowburn pressed on an empty meter.
+    bus.on('dryFire', () => (this.ammo > 0 ? this.controls.deny() : this.controls.dry()));
     bus.on('pickup', (e) => void (e.kind !== 'health' && e.kind !== 'burn' && this.controls.showName()));
     bus.on('levelStart', (e) => {
       this.reset();
@@ -247,11 +249,12 @@ export class Hud {
     this.pops.pad.l = left;
     this.pops.pad.r = left;
     this.pops.pad.t = s.offsetTop + s.offsetHeight + 34 * u;
-    this.pops.pad.b = 70 * u;
+    this.pops.pad.b = 100 * u; // the hint line and your light live below this
   }
 
   update(s: HudState, dt: number): void {
     this.time += dt;
+    this.ammo = s.ammo;
     const cine = !s.reticle.visible;
     if (s.slowOn !== this.slowWas || cine !== this.cineWas) {
       this.slowWas = s.slowOn;

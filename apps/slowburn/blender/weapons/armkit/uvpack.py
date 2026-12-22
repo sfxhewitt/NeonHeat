@@ -20,7 +20,7 @@ def pack(builds, size, margin_px=4, key='atlas', cell=2):
     if os.path.exists(path):
         res = pickle.load(open(path, 'rb'))
     else:
-        res = _run(builds, size, margin_px, cell)
+        res = _run(builds, size, margin_px, cell, f'{CACHE}/{key}_{size}_{cell}.last')
         os.makedirs(CACHE, exist_ok=True); pickle.dump(res, open(path, 'wb'))
     aff, scale, fill = res
     for b, A in zip(builds, aff):
@@ -30,13 +30,13 @@ def pack(builds, size, margin_px=4, key='atlas', cell=2):
     return scale, fill
 
 
-def _run(builds, size, margin_px, cell):
+def _run(builds, size, margin_px, cell, memo):
     isl = []                                             # triangles per island, metres x density
     for b in builds:
         U = b['U'] * b['dens'][b['isl']][:, None, None]
         m = ~b['slave']; order = np.argsort(b['isl'][m], kind='stable'); ids = b['isl'][m][order]; UU = U[m][order]
         st = np.searchsorted(ids, np.arange(len(b['dens']) + 1))
-        isl += [UU[st[i]:st[i + 1]] for i in range(len(b['dens']))]
+        isl += [UU[st[i]:st[i + 1]] if st[i + 1] > st[i] else np.zeros((1, 3, 2)) for i in range(len(b['dens']))]     # islands of slivers only: a dot
     lo = np.array([t.reshape(-1, 2).min(0) for t in isl]); hi = np.array([t.reshape(-1, 2).max(0) for t in isl]); ext = hi - lo
     ar = sum(float(np.abs((t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0])).sum()) / 2 for t in isl)
     G = size // cell
@@ -48,19 +48,20 @@ def _run(builds, size, margin_px, cell):
         order = sorted(range(len(isl)), key=lambda i: (-max(masks[i].shape), -masks[i].size))
         n, out = native.packmasks([masks[i] for i in order], G)
         return n == len(order), order, out, masks
-    s = np.sqrt(0.86 * size * size / ar); best = None; bad = None
+    # start from the fill reached last time: most edits then need two or three attempts instead of ten
+    last = float(open(memo).read()) if os.path.exists(memo) else 0.0; s = np.sqrt((last * 1.02 if last else 0.86) * size * size / ar); best = None; bad = None
     for _ in range(40):
         ok, order, out, masks = attempt(s)
         if ok:
             best = (s, order, out, masks)
-            if bad and bad / s < 1.012:
+            if bad and bad / s < 1.012 or last and s / np.sqrt(last * size * size / ar) > .985:
                 break
             s = s * 1.03 if not bad else np.sqrt(s * bad)
         else:
             bad = s
             if best and s / best[0] < 1.012:
                 break
-            s = s * 0.965 if not best else np.sqrt(s * best[0])
+            s = s * (0.985 if last else 0.965) if not best else np.sqrt(s * best[0])
     s, order, out, masks = best
     A = np.zeros((len(isl), 2, 3))
     for k, i in enumerate(order):
@@ -74,4 +75,4 @@ def _run(builds, size, margin_px, cell):
     res = []; o = 0
     for b in builds:
         n = len(b['dens']); a = A[o:o + n].copy(); a[:, :, :2] *= b['dens'][:, None, None]; res.append(a); o += n
-    return res, float(s / size), float(ar * s * s / size / size)
+    open(memo, 'w').write(f'{ar * s * s / size / size:.4f}'); return res, float(s / size), float(ar * s * s / size / size)

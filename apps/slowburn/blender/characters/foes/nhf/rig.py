@@ -55,7 +55,7 @@ _poses = None
 
 
 def game_pose(name, extra=None):
-    """World pose dumped from the game's own animator (/tmp/nh/foes/poses.json, see poses.ts there): positions, rotations, rest heads, weapon sockets."""
+    """World pose dumped from the game's own animator (/tmp/nh/foes/poses.json, made by nhf/poses.ts.txt): positions, rotations, rest heads, weapon sockets."""
     global _poses
     if _poses is None: _poses = json.load(open('/tmp/nh/foes/poses.json'))
     d = _poses[name]; P = np.array(d['p'], float).reshape(-1, 3); Q = np.array(d['q'], float).reshape(-1, 4); names = list(NAMES); head = [*HEAD]; P, Q = [*P], [*Q]

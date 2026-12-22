@@ -126,43 +126,57 @@ def earclip(p):
     return tris
 
 
+def _inside(p, loops):
+    """Even-odd test of points (n, 2) against several loops."""
+    c = np.zeros(len(p), bool)
+    for l in loops:
+        a = l; b = np.roll(l, -1, 0)
+        for (ax, ay), (bx, by) in zip(a, b):
+            k = (ay > p[:, 1]) != (by > p[:, 1])
+            with np.errstate(divide='ignore', invalid='ignore'):
+                c ^= k & (p[:, 0] < (bx - ax) * (p[:, 1] - ay) / (by - ay) + ax)
+    return c
+
+
 def tri_holes(outer, holes):
-    """Triangulate a CCW outline with CW holes. Returns (triangles over the stacked points)."""
-    pts = np.concatenate([outer] + list(holes)) if holes else outer
-    loop = list(range(len(outer)))
-    base = len(outer); hs = []
-    for h in holes:
-        hs.append(list(range(base, base + len(h)))); base += len(h)
-    hs.sort(key=lambda h: -pts[h][:, 0].max())
-    for h in hs:
-        best = None
-        for i in h:
-            for j_, j in enumerate(loop):
-                d = np.sum((pts[i] - pts[j]) ** 2)
-                if best is not None and d >= best[0]:
-                    continue
-                if _visible(pts, i, j, [loop] + hs):
-                    best = (d, i, j_)
-        _, i, j_ = best
-        k = h.index(i)
-        loop = loop[:j_ + 1] + h[k:] + h[:k + 1] + loop[j_:]
-    q = pts[loop]
-    return [(loop[a], loop[b], loop[c]) for a, b, c in earclip(q)], pts
-
-
-def _visible(pts, i, j, loops):
-    a, b = pts[i], pts[j]
-    def side(p, q, r):
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    for lp in loops:
-        for k in range(len(lp)):
-            u, v = lp[k], lp[(k + 1) % len(lp)]
-            if u in (i, j) or v in (i, j):
+    """Triangles of a CCW outline with CW holes, by greedy triangulation: outline edges first, then the shortest
+    diagonals that cross nothing. Slow and simple, but it cannot cover a hole. Returns (triangles, stacked points)."""
+    loops = [np.asarray(outer, float)] + [np.asarray(h, float) for h in holes]; pts = np.concatenate(loops); n = len(pts); E = []; base = 0
+    for l in loops:
+        E += [(base + k, base + (k + 1) % len(l)) for k in range(len(l))]; base += len(l)
+    A = [pts[i] for i, _ in E]; B = [pts[j] for _, j in E]; have = {(min(e), max(e)) for e in E}
+    iu, ju = np.triu_indices(n, 1); d = np.linalg.norm(pts[iu] - pts[ju], axis=1); inside = _inside((pts[iu] + pts[ju]) / 2, loops); eps = 1e-9 * max(np.ptp(pts, axis=0).max(), 1) ** 2
+    def side(a, b, c):
+        return (b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1]) - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0])
+    for q in np.argsort(d, kind='stable'):
+        i, j = int(iu[q]), int(ju[q])
+        if (i, j) in have or not inside[q]:
+            continue
+        p, r = pts[i], pts[j]; a, b = np.array(A), np.array(B); s1, s2, s3, s4 = side(p, r, a), side(p, r, b), side(a, b, p), side(a, b, r)
+        if np.any((s1 * s2 < -eps ** 2) & (s3 * s4 < -eps ** 2)):
+            continue
+        t = np.clip((pts - p) @ (r - p) / max(d[q] ** 2, 1e-12), 0, 1); near = np.linalg.norm(p + t[:, None] * (r - p) - pts, axis=1); near[[i, j]] = 1
+        if near.min() < 1e-6 * d[q] + 1e-9:                # would run through another corner
+            continue
+        have.add((i, j)); A.append(p); B.append(r)
+    nb = [set() for _ in range(n)]
+    for i, j in have:
+        nb[i].add(j); nb[j].add(i)
+    out = []
+    for i, j in sorted(have):
+        for k in nb[i] & nb[j]:
+            if k <= j:
                 continue
-            c, d = pts[u], pts[v]
-            if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
-                return False
-    return True
+            t = (i, j, k); a = side(pts[i], pts[j], pts[k])
+            if abs(a) < eps:
+                continue
+            if a < 0:
+                t = (i, k, j)
+            w = np.stack([side(pts[t[x]], pts[t[(x + 1) % 3]], pts) for x in range(3)]).min(0); w[[i, j, k]] = -1
+            if w.max() > eps or not _inside(pts[[i, j, k]].mean(0)[None], loops)[0]:
+                continue
+            out.append(t)
+    return out, pts
 
 
 # ---------------------------------------------------------------- transforms
@@ -637,10 +651,10 @@ class Model:
 
     def build(self):
         """-> dict of flat arrays: V (nv,3) m, tri (nt,3) corner positions, normals, chart uv, island, part, mat, slave."""
-        tp, tn, tu, ti, tpart, tm, ts = [], [], [], [], [], [], []
+        tp, tn, tu, ti, tpart, tm, ts, tit = [], [], [], [], [], [], [], []
         isl = 0; mats = {}; tags = []; seen = {}; flats = []
         islands = []
-        for p, m, slave in self.items:
+        for item, (p, m, slave) in enumerate(self.items):
             if id(p) not in seen:
                 if slave:
                     raise ValueError(f'{self.name}/{p.tag}: instance before its master')
@@ -655,12 +669,14 @@ class Model:
             for fi, f in enumerate(q.F):
                 pts = q.V[list(f)]
                 for t in _tri(pts):
-                    t = list(t)
+                    t = list(t); e = pts[t]
+                    if np.linalg.norm(np.cross(e[1] - e[0], e[2] - e[0])) * self.unit ** 2 < 2e-10:
+                        continue                         # zero-area slivers from collapsed chamfers
                     tp.append(pts[t]); tn.append(nl[fi][t]); tu.append(q.U[fi][t] * self.unit)
                     ti.append(p._base + p._isl[fi]); tpart.append(p._idx); tm.append(mats.setdefault(q.M[fi], len(mats)))
-                    ts.append(slave or p.mst[fi] >= 0)
+                    ts.append(slave or p.mst[fi] >= 0); tit.append(item)
         return dict(name=self.name, P=np.array(tp) * self.unit, N=np.array(tn), U=np.array(tu), isl=np.array(ti), part=np.array(tpart),
-                    mat=np.array(tm), slave=np.array(ts), mats=list(mats), tags=tags, dens=np.array(islands), flat=np.array(flats))
+                    mat=np.array(tm), slave=np.array(ts), item=np.array(tit), mats=list(mats), tags=tags, dens=np.array(islands), flat=np.array(flats))
 
     def tris(self):
         return sum(sum(len(f) - 2 for f in p.F) for p, _, _ in self.items)

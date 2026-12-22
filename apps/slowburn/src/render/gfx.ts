@@ -8,10 +8,10 @@ import {
   type IUniform, type ShaderMaterialParameters, type WebGLRenderer,
 } from 'three';
 
-export type Fmt = 'rgba16f' | 'rg16f' | 'r11g11b10f' | 'rgba8' | 'srgba8' | 'rg8' | 'r8' | 'depth24' | 'depth16' | 'depth32f';
+export type Fmt = 'rgba16f' | 'rg16f' | 'r11g11b10f' | 'rgba8' | 'srgba8' | 'rg8' | 'r8' | 'depth24' | 'depth16' | 'depth32f' | 'block';
 export type Filter = 'nearest' | 'linear' | 'mip';
 
-const BYTES: Record<Fmt, number> = { rgba16f: 8, rg16f: 4, r11g11b10f: 4, rgba8: 4, srgba8: 4, rg8: 2, r8: 1, depth24: 4, depth16: 2, depth32f: 4 };
+const BYTES: Record<Fmt, number> = { rgba16f: 8, rg16f: 4, r11g11b10f: 4, rgba8: 4, srgba8: 4, rg8: 2, r8: 1, depth24: 4, depth16: 2, depth32f: 4, block: 1 };
 
 /** One GPU texture and the three.js handle that lets materials sample it. */
 export interface GpuTexture {
@@ -72,15 +72,16 @@ export class Gfx {
       case 'depth24': return [g.DEPTH_COMPONENT24, g.DEPTH_COMPONENT, g.UNSIGNED_INT];
       case 'depth16': return [g.DEPTH_COMPONENT16, g.DEPTH_COMPONENT, g.UNSIGNED_SHORT];
       case 'depth32f': return [g.DEPTH_COMPONENT32F, g.DEPTH_COMPONENT, g.FLOAT];
+      case 'block': return [0, 0, 0];
     }
   }
 
-  private make(kind: number, w: number, h: number, layers: number, fmt: Fmt, levels: number, filter: Filter, repeat: boolean, aniso: number): GpuTexture {
+  private make(kind: number, w: number, h: number, layers: number, fmt: Fmt, levels: number, filter: Filter, repeat: boolean, aniso: number, internalFormat = 0): GpuTexture {
     const g = this.gl;
     const tex = g.createTexture()!;
     this.three.state.activeTexture(g.TEXTURE0);
     this.three.state.bindTexture(kind, tex);
-    const [internal] = this.formats(fmt);
+    const internal = internalFormat || this.formats(fmt)[0];
     if (kind === g.TEXTURE_2D || kind === g.TEXTURE_CUBE_MAP) g.texStorage2D(kind, levels, internal, w, h);
     else g.texStorage3D(kind, levels, internal, w, h, layers);
     const wrap = repeat ? g.REPEAT : g.CLAMP_TO_EDGE;
@@ -129,6 +130,11 @@ export class Gfx {
     return this.make(this.gl.TEXTURE_CUBE_MAP, size, size, 1, fmt, levels, 'mip', false, 1);
   }
 
+  /** Storage for 4 x 4 blocks of 128 bits: one byte a pixel. layers 0 = a plain 2D texture. */
+  texCompressed(size: number, layers: number, internal: number, o: { levels: number; filter: Filter; repeat: boolean; aniso: number }): GpuTexture {
+    return this.make(layers > 0 ? this.gl.TEXTURE_2D_ARRAY : this.gl.TEXTURE_2D, size, size, Math.max(1, layers), 'block', o.levels, o.filter, o.repeat, o.aniso, internal);
+  }
+
   /** Neutral pixel-store state: three.js sets what it needs before each of its own uploads. */
   private unpack(alignment: number): void {
     const g = this.gl;
@@ -169,7 +175,7 @@ export class Gfx {
   }
 
   /** A framebuffer over existing textures. `samples` > 0 makes multisampled buffers instead (resolve with `resolve`). */
-  target(w: number, h: number, o: { color?: GpuTexture | null; level?: number; layer?: number; depth?: GpuTexture | null; depthBuffer?: 'depth24' | 'depth16' | 'depth32f'; samples?: number; msColor?: Fmt }): Target {
+  target(w: number, h: number, o: { color?: GpuTexture | null; level?: number; layer?: number; depth?: GpuTexture | null; depthBuffer?: 'depth24' | 'depth16' | 'depth32f' | 'block'; samples?: number; msColor?: Fmt }): Target {
     const g = this.gl;
     const st = this.three.state;
     const fbo = g.createFramebuffer()!;

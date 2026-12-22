@@ -14,10 +14,10 @@ from .bake import _nearest
 
 FONTS = {'anton': '/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf',
          'archivo': '/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf',
-         'mono': '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
+         'mono': '/usr/share/fonts/truetype/google-fonts/ofl/anonymouspro/AnonymousPro-Bold.ttf',
          'sans': '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf',
          'medium': '/usr/share/fonts/truetype/google-fonts/Poppins-Medium.ttf',
-         'narrow': '/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf',
+         'narrow': '/usr/share/fonts/truetype/google-fonts/ofl/firasans/FiraSans-Bold.ttf',
          'cjk': '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc',
          'serif': '/usr/share/fonts/truetype/google-fonts/ofl/crimsontext/CrimsonText-Bold.ttf'}
 
@@ -164,10 +164,11 @@ class Painter:
         self.core = core; self.P = (P[t, 0] * w0 + P[t, 1] * w1 + P[t, 2] * w2).astype(np.float32)
         n = N[t, 0] * w0 + N[t, 1] * w1 + N[t, 2] * w2; self.N = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)).astype(np.float32)
         self.mod = mod[t]; self.part = part[t]; self.mat = mat[t]; self.mpp = (1 / (scale * S * dens[t])).astype(np.float32)
-        g = lambda k: maps[k][self.tex]
-        self.ao = _smooth(maps['ao'], ids >= 0, S)[self.tex]; self.cav = _smooth(maps['cav'], ids >= 0, S, 0.6)[self.tex]; self.edge = _smooth(maps['edge'], ids >= 0, S, 0.6)[self.tex]; self.bev = g('nrm')
+        self.ao = _smooth(maps['ao'], ids >= 0, S)[self.tex]; self.cav = _smooth(maps['cav'], ids >= 0, S, 0.6)[self.tex]; self.edge = _smooth(maps['edge'], ids >= 0, S, 0.6)[self.tex]
         flat = np.concatenate([b['flat'] for b in builds])[self.part]; self.edge[flat] = 0
         k = len(self.tex); z = lambda v=0.0: np.full(k, v, np.float32)
+        # rounded normals: average out the sampling noise, and leave open curved faces exactly as modelled
+        ok2 = ids >= 0; bx = _smooth(maps['nrm'][:, 0], ok2, S, .7)[self.tex]; by = _smooth(maps['nrm'][:, 1], ok2, S, .7)[self.tex]; l = np.hypot(bx, by); f = ss(.05, .20, l); self.bev = np.stack([bx * f, by * f, np.sqrt(np.clip(1 - (l * f) ** 2, .04, 1))], 1).astype(np.float32)
         self.col = np.zeros((k, 3), np.float32); self.rough = z(.5); self.metal = z(); self.emis = z(); self.h = z(); self.occ = z(1); self.chip = z()
         self.scr = _scratches(S)
         self.units = [m.unit for m in models]

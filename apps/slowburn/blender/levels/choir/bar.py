@@ -41,7 +41,7 @@ def build(L):
         for b in range(5):
             x0 = (b - 2) * bay
             mid = b == 2
-            L.glow_panel((x0, -0.03, 2.1), bay - 0.12, 2.12, col=GOLD, intensity=1.15, light=1.5, group=2)
+            L.glow_panel((x0, -0.03, 2.1), bay - 0.12, 2.12, col=GOLD, intensity=1.15, light=1.7, group=2)
             for r in range(5):
                 z = 1.02 + r * 0.44
                 if r and not (mid and r < 3):

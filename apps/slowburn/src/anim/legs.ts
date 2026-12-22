@@ -260,7 +260,9 @@ export class Legs {
       if (landed) { f.state = LOCK; f.lock.set(f.out); f.lock[1] = i.y + TOE_Y; f.fell = 0.5 + Math.hypot(f.out[0]! - f.from[0]!, f.out[2]! - f.from[2]!) * 2; }
       if (ease > 0) {
         S[0] = rx; S[1] = ry; S[2] = rz; S[3] = rw;
-        qNlerp(f.rest, 0, f.rest, 0, S, 0, this.gaitOn ? 1 - Math.exp(-ease * 1.6 * dt) : 1 - Math.exp(-ease * dt));
+        // Roll of the foot: quick enough for a sprint's push-off, never a snap.
+        const turn = 2 * Math.acos(Math.min(1, Math.abs(f.rest[0]! * rx + f.rest[1]! * ry + f.rest[2]! * rz + f.rest[3]! * rw)));
+        qNlerp(f.rest, 0, f.rest, 0, S, 0, Math.min(1 - Math.exp(-ease * (this.gaitOn ? 1.6 : 1) * dt), (27 * dt) / Math.max(turn, 1e-3)));
       }
     }
     this.wasOn = this.gaitOn;

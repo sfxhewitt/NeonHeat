@@ -38,6 +38,7 @@ def shell(L):
     with glow(L):
         for x in (-4.0, 4.0):                                # two lines that lead the eye out into the hall
             line(L, (x, -VD / 2 - 0.2, VH - 0.02), 7.0, 90, light=0.36, intensity=4.0, w=0.09)
+        line(L, (0, AY - 0.72, VH - 0.16), 2 * VW - 0.3, light=0.75, intensity=5.0, w=0.07)       # and one across: the threshold
 
 
 def street_front(L):
@@ -118,7 +119,7 @@ def arches(L):
         for s in (-1, 1):
             with L.at((s * 0.853, 0, 1.18), '-x' if s > 0 else '+x'):
                 for d in (-0.13, 0.13):
-                    L.glow_panel((d, 0, 0), 0.022, 2.04, col=COLD, intensity=5.0, light=0.42)
+                    L.glow_panel((d, 0, 0), 0.022, 2.04, col=COLD, intensity=5.0, light=0.55)
         for r in (0, 180):
             with L.at((0, 0, 0), r):
                 L.glow_panel((0, -0.31, 2.51), 0.1, 0.1, col=RED, intensity=5.0, light=0.10, group=0)

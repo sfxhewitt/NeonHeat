@@ -73,11 +73,11 @@ def tipsify(idx, nv, cache=16):
 _R = None
 
 
-def draft_bake(tri, triN, P, N, spp, nspp, ao, cav, edge, bevel):
+def draft_bake(tri, triN, grp, P, N, own, spp, nspp, ao, cav, edge, bevel):
     """Occlusion, cavity, edge and rounded world normals at points P, by our own ray caster (drafts only)."""
     global _R
     if _R is None:
         _R = _load('rays'); f = np.ctypeslib.ndpointer(np.float32, flags='C')
-        _R.rays_init.argtypes = [f, C.c_int]; _R.rays_occ.argtypes = [f, f, C.c_int64, C.c_int, C.c_float, C.c_float, C.c_float, f, f, f]; _R.rays_round.argtypes = [f, f, f, C.c_int64, C.c_int, C.c_float, f]
-    tri = np.ascontiguousarray(tri, np.float32).reshape(-1, 9); triN = np.ascontiguousarray(triN, np.float32).reshape(-1, 9); P = np.ascontiguousarray(P, np.float32); N = np.ascontiguousarray(N, np.float32); n = len(P)
-    _R.rays_init(tri, len(tri)); a, c, e = (np.empty(n, np.float32) for _ in range(3)); r = np.empty((n, 3), np.float32); _R.rays_occ(P, N, n, spp, ao, cav, edge, a, c, e); _R.rays_round(triN, P, N, n, nspp, bevel, r); return a, c, e, r
+        _R.rays_init.argtypes = [f, C.c_int, _i]; _R.rays_occ.argtypes = [f, f, _i, C.c_int64, C.c_int, C.c_float, C.c_float, C.c_float, f, f, f]; _R.rays_round.argtypes = [f, f, f, C.c_int64, C.c_int, C.c_float, f]
+    tri = np.ascontiguousarray(tri, np.float32).reshape(-1, 9); triN = np.ascontiguousarray(triN, np.float32).reshape(-1, 9); P = np.ascontiguousarray(P, np.float32); N = np.ascontiguousarray(N, np.float32); n = len(P); grp = np.ascontiguousarray(grp, np.int32); own = np.ascontiguousarray(own, np.int32)
+    _R.rays_init(tri, len(tri), grp); a, c, e = (np.empty(n, np.float32) for _ in range(3)); r = np.empty((n, 3), np.float32); _R.rays_occ(P, N, own, n, spp, ao, cav, edge, a, c, e); _R.rays_round(triN, P, N, n, nspp, bevel, r); return a, c, e, r

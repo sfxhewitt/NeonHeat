@@ -141,7 +141,7 @@ export class Post implements PostApi {
       tStreak: u(this.black), tDof: u(this.black), tNoise: u(this.noise), tFilm: u(this.film), tSlow: u(this.slow),
       uRes: u(new Vector4()), uLut: u(new Vector2((LUT_N - 1) / LUT_N, 0.5 / LUT_N)), uFocal: u(1), uDistort: u(c.distort), uPrev: u(new Matrix4()),
       uMotion: u(new Vector4()), uBloom: u(new Vector4()), uStreakTint: u(new Vector3(...c.streak.tint)), uVig: u(new Vector4()),
-      uShocks: u(0), uShock: u(shock()), uShockK: u(shock()), uShockLook: u(new Vector4()),
+      uShocks: u(0), uShock: u(shock()), uShockK: u(shock()), uShockLook: u(new Vector4()), uMost: u(c.shock.most),
       uOriginUv: u(new Vector2(0.5, 0.5)), uFrontLook: u(new Vector4()), uRing: u(new Vector4()), uBlast: u(new Vector4()),
       uCrestCol: u(new Vector3(...c.burn.crestColour)), uWakeCol: u(new Vector3(...c.burn.wakeColour)), uRim: u(new Vector4()),
       uHurt: u(new Vector4()), uHurtCol: u(new Vector3(...c.damage.colour)),

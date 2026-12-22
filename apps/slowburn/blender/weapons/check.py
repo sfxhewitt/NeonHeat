@@ -10,7 +10,7 @@ from armkit import glb  # noqa: E402
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.abspath(f'{HERE}/../../public/assets')
 GUNS = ['wpn_' + n for n in ('twins', 'hornet', 'loudhailer', 'longshot', 'shunt', 'enemy_smg', 'enemy_shotgun', 'enemy_rifle', 'enemy_cannon', 'enemy_pistol')]
-PROPS = 'crate crate_plastic cardbox barrel coolant bottle bottle_tall glass_tumbler bowl stool chair chair_lounge table_round table_long noodle_stool lantern trash_bag trash_can cone sign_board planter monitor briefcase cash_box speaker mic_stand light_stand drinks_trolley vending stanchion desk_lamp vase sculpture suitcase extinguisher gas_bottle toolbox plank brick_chunk stone_chunk ac_unit crate_metal umbrella fire_drum'.split()
+PROPS = 'crate crate_plastic cardbox barrel coolant bottle bottle_tall glass_tumbler bowl stool chair chair_lounge table_round table_long noodle_stool lantern trash_bag trash_can cone sign_board table planter monitor briefcase cash_box speaker mic_stand light_stand drinks_trolley vending stanchion desk_lamp vase sculpture suitcase extinguisher gas_bottle toolbox plank brick_chunk stone_chunk ac_unit crate_metal umbrella fire_drum'.split()
 PIECES = ['piece_' + n for n in 'plank_a plank_b plank_c plastic_a plastic_b metal_a metal_b stone_a stone_b stone_c stone_d card_a card_b'.split()]
 SURF = 'concrete asphalt metal glass wood marble plastic fabric water armour tile dirt'.split(); BREAK = 'none planks glass plastic metal card stone explode'.split()
 SMALL = 'bottle bottle_tall glass_tumbler bowl plank brick_chunk stone_chunk cash_box noodle_stool cardbox cone toolbox monitor briefcase sign_board'.split(); LARGE = 'vending drinks_trolley table_long chair_lounge sculpture'.split()
@@ -64,7 +64,7 @@ def main():
             if np.any(np.array(j[k]) < lo - .03) or np.any(np.array(j[k]) > hi + .03):
                 fail(f'{n}: {k} {j[k]} is off the gun')
         # the grip really is at the origin: solid geometry within 4 cm in every sideways direction
-        g = P[(np.abs(P[:, 1]) < .035) & (np.abs(P[:, 2]) < .04)]
+        g = P[(np.abs(P[:, 1]) < .03) & (np.abs(P[:, 2]) < .04) & (np.abs(P[:, 0]) < .021)]
         if len(g) < 6 or abs(g[:, 0].max() + g[:, 0].min()) > .004:
             fail(f'{n}: nothing centred on the grip')
         print(f'{n:20s} {t:5d} tris  length {j["length"]:.3f}  px/m {np.array(dens[n]) * 2048}'.replace('\n', ''))

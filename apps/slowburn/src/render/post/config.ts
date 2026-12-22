@@ -44,15 +44,21 @@ export interface PostConfig {
   volumetrics: {
     divisor: PerTier; lights: PerTier; steps: PerTier;
     tube: number; point: number; spot: number; key: number; sun: number;
-    soft: number; haloRange: number; smoke: number; smokeScale: number; smokeDrift: Vec3Tuple;
+    soft: number;
+    /** Reach of a halo as a share of the light's range, and its limits in metres (lamps and tubes; spot beams). */
+    haloRange: number; haloMost: number; beamMost: number;
+    /** A level gives a tube's whole power; its haze depends on power per metre. Tubes this long keep their number. */
+    tubeMetres: number;
+    smoke: number; smokeScale: number; smokeDrift: Vec3Tuple;
     forward: number; cut: number; saturate: number; maxFog: number; burnAir: number;
   };
   bloom: { strength: number; weights: number[]; tint: Vec3Tuple; karis: number; beat: number; burn: number };
   streak: { strength: number; start: number; full: number; tint: Vec3Tuple; falloff: number; compact: number; burn: number };
   dof: { radius: number; slope: number; near: number; rim: number; squeeze: number };
   motion: { shutter: number; burn: number; maxPixels: number; near: [number, number]; cut: number };
-  /** At strength 1, in screen heights: most it bends, most it splits colours, half width of the line. glint: extra light on it. */
-  shock: { bend: number; split: number; width: number; glint: number };
+  /** At strength 1, in screen heights: bend, colour split, half width of the line; glint: extra light on it. Keep bend below
+   *  width / 2.33 or the picture folds over itself and looks broken. most: rings on top of each other never bend further. */
+  shock: { bend: number; split: number; width: number; glint: number; most: number };
   distort: number;
   burn: {
     /** Easing rates of time.burn in the game (up, down): only used to catch up after skipped frames. */

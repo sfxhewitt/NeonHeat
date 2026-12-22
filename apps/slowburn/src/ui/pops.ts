@@ -35,7 +35,11 @@ interface Pop {
   /** Where it was last drawn. */
   hx: number;
   hy: number;
+  /** Which side of the reticle it keeps to: -1 above, 1 below. */
+  side: number;
 }
+/** Half size of the space kept for the reticle and the Slowburn ring. */
+const CLEAR = { x: 66, y: 68 };
 /** Places to try, in half widths and rows from what happened: above, higher, beside, below. */
 const SPOTS: readonly (readonly [number, number])[] = [[0, -1], [0, -2.15], [0, 1.2], [1, -0.7], [-1, -0.7], [1, 0.5], [-1, 0.5], [0, -3.3], [0, 2.3], [1.4, -1.8], [-1.4, -1.8]];
 
@@ -59,12 +63,12 @@ export class Pops {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.el);
-    for (let i = 0; i < P.max; i++) {
+    for (let i = 0; i < P.pool; i++) {
       const el = html('<div class="sb-pop"><div class="sb-pop__in"><b></b><i class="sb-pop__streak"></i><span></span></div></div>');
       this.el.appendChild(el);
       const pop: Pop = {
         used: false, kind: 'multi', el, pen: new Pen(el), word: q(el, 'b'), pay: q(el, 'span'), streak: new Pen(q(el, '.sb-pop__streak')), points: 0, age: 0, since: 0, fly: -1, world: null,
-        x: 0, y: 0, ox: 0, oy: 0, w: 0, big: false, hx: 0, hy: 0,
+        x: 0, y: 0, ox: 0, oy: 0, w: 0, big: false, hx: 0, hy: 0, side: -1,
       };
       pop.pen.fade(0);
       this.list.push(pop);
@@ -76,6 +80,9 @@ export class Pops {
     let p = this.list.find((q0) => q0.used && q0.fly < 0 && q0.kind === kind);
     const fresh = !p;
     if (!p) {
+      // Two at a time: more than that and nobody reads any of them. The older one goes to be counted.
+      const up = this.list.filter((q0) => q0.used && q0.fly < 0).sort((a, b) => b.age - a.age);
+      for (let i = 0; i <= up.length - P.show; i++) up[i]!.fly = 0;
       p = this.list.find((q0) => !q0.used);
       if (!p) {
         // All busy: the oldest pays out now.
@@ -151,7 +158,7 @@ export class Pops {
       let cost = Math.abs(x - p.x) * 0.5 + Math.abs(y - p.y);
       const hits = (cx: number, cy: number, hw: number, hh: number): boolean => Math.abs(x - cx) < p.w / 2 + hw && Math.abs(y - cy) < 24 * u + hh;
       for (const o of this.list) if (o !== p && o.used && o.fly < 0 && hits(o.hx, o.hy, o.w / 2 + 8 * u, 22 * u)) cost += 900;
-      if (hits(this.width / 2, this.height / 2, 40 * u, 26 * u)) cost += 600;
+      if (hits(this.width / 2, this.height / 2, CLEAR.x * u, CLEAR.y * u)) cost += 5000;
       if (hits(this.width, this.height, 230 * u, 230 * u)) cost += 320;
       if (hits(0, 0, 370 * u, 140 * u)) cost += 200;
       if (cost < best) {
@@ -162,6 +169,16 @@ export class Pops {
     }
     p.hx = p.x + p.ox;
     p.hy = p.y + p.oy;
+    p.side = p.hy < this.height / 2 ? -1 : 1;
+  }
+  /** The camera moves under a call-out: how far to hold it off so it never crosses the reticle or the ring round it. */
+  private hold(p: Pop, x: number, y: number): number {
+    const u = this.unit;
+    // Eases in with distance, not time, so a fast turn cannot outrun it.
+    const near = clamp01(1 - (Math.abs(x - this.width / 2) - p.w / 2 - CLEAR.x * u) / (80 * u));
+    if (near <= 0) return 0;
+    const line = this.height / 2 + p.side * (CLEAR.y + 24) * u;
+    return near * (p.side < 0 ? Math.min(0, line - y) : Math.max(0, line - y));
   }
 
   update(dt: number): void {
@@ -174,7 +191,8 @@ export class Pops {
         if (p.since > P.hold) p.fly = 0;
       } else p.fly += dt;
       const hx = this.inX(p, p.x + p.ox);
-      const hy = this.inY(p.y + p.oy - p.since * 5 * this.unit);
+      const y0 = this.inY(p.y + p.oy - p.since * 5 * this.unit);
+      const hy = y0 + this.hold(p, hx, y0);
       p.hx = hx;
       p.hy = hy;
       if (p.fly >= 0) {

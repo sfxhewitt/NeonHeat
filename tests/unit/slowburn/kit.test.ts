@@ -53,6 +53,8 @@ describe.skipIf(!existsSync(join(room, 'level.json')))('level pipeline', () => {
       ['a missing spawn', (l) => void (l.encounters[0]!.waves[0]!.enemies[0]!.spawn = 'nowhere'), /spawn nowhere, which does not exist/],
       ['an exit in mid-air outside', (l) => void (l.exit.pos = [40, 0, 0]), /exit .* outside the bounds/],
       ['a bad rotation', (l) => void (l.props[0]!.q = [1, 1, 1, 1]), /props\[0\]\.q is not valid/],
+      ['a prop sunk to its middle', (l) => void (l.props.find((x) => x.type === 'crate')!.pos[1] = 0), /\(crate\) .* starts 35 cm inside collider/],
+      ['an unknown prop', (l) => void (l.props[0]!.type = 'gazebo'), /gazebo, which props\.json does not have/],
       ['a wall across the hall', (l) => void l.colliders.push({ c: [0, 2, 0], h: [14, 4, 0.2], mat: 'concrete' }), /no way from the start to the exit/],
     ];
     for (const [name, change, message] of cases) {
