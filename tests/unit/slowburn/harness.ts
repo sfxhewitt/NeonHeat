@@ -41,11 +41,11 @@ export async function harness(level: LoadedLevel | null = null, seed = 1): Promi
   const bus = createBus();
   const counts: Record<string, number> = {};
   for (const n of ['shot', 'bulletActor', 'enemyDown', 'launch', 'glassBreak', 'bodyImpact', 'style', 'encounterStart', 'encounterClear', 'heroHurt', 'heroDown', 'slowburn', 'dive', 'nearMiss', 'levelComplete'] as const) bus.on(n, () => void (counts[n] = (counts[n] ?? 0) + 1));
-  const frame: InputFrame = { device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false };
+  const frame: InputFrame = { device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, jump: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false };
   const input: InputApi = {
     attach() {}, pick: () => false, setEnabled() {}, touch: { stick: { active: false, x: 0, y: 0, dx: 0, dy: 0 }, lastDevice: 'touch' },
     sample() {
-      Object.assign(frame, { moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, paint: null, slowburn: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false });
+      Object.assign(frame, { moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, paint: null, slowburn: false, jump: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false });
       frame.taps.length = 0;
       return frame;
     },

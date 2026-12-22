@@ -21,6 +21,7 @@ export class Desk {
   private pitch = 0;
   private lFire = false;
   private lSlow = false;
+  private lJump = false;
   private lReload = false;
   private lNext = false;
   private lPause = false;
@@ -37,7 +38,7 @@ export class Desk {
     if (repeat) return code in MOVE || code === 'Space';
     this.keys.add(code);
     switch (code) {
-      case 'Space': case 'ShiftLeft': case 'ShiftRight': this.lSlow = true; return true;
+      case 'Space': this.lJump = true; return true;
       case 'KeyR': this.lReload = true; return true;
       case 'KeyQ': case 'Tab': this.lNext = true; return true;
       case 'Escape': case 'KeyP': this.lPause = true; return true;
@@ -81,7 +82,7 @@ export class Desk {
     this.keys.clear();
     this.trigger = false;
     this.yaw = this.pitch = 0;
-    this.lFire = this.lSlow = this.lReload = this.lNext = this.lPause = this.lSkip = false;
+    this.lFire = this.lSlow = this.lJump = this.lReload = this.lNext = this.lPause = this.lSkip = false;
     this.lSlot = 0;
   }
 
@@ -106,12 +107,13 @@ export class Desk {
     this.yaw = this.pitch = 0;
     if (this.trigger || this.lFire) o.fire = true;
     if (this.lSlow) o.slowburn = true;
+    if (this.lJump) o.jump = true;
     if (this.lReload) o.reload = true;
     if (this.lNext) o.nextWeapon = true;
     if (this.lPause) o.pause = true;
     if (this.lSkip) o.skip = true;
     if (this.lSlot > 0) o.slot = this.lSlot;
-    this.lFire = this.lSlow = this.lReload = this.lNext = this.lPause = this.lSkip = false;
+    this.lFire = this.lSlow = this.lJump = this.lReload = this.lNext = this.lPause = this.lSkip = false;
     this.lSlot = 0;
   }
 
@@ -133,12 +135,13 @@ export class Desk {
     const look = stickAmount(rx, ry, P.curve);
     const fire = (pad.buttons[7]?.value ?? 0) > P.trigger;
     // Read every edge each frame, or a press while disabled would fire later.
-    const slow = [edge(4), edge(0)].some(Boolean);
+    const slow = edge(4);
+    const jump = edge(0);
     const next = edge(3);
     const reload = edge(2);
     const start = edge(9);
-    const used = move > 0 || look > 0 || fire || slow || next || reload || start;
-    if (slow || start) o.skip = true;
+    const used = move > 0 || look > 0 || fire || slow || jump || next || reload || start;
+    if (slow || jump || start) o.skip = true;
     if (!this.enabled) return used;
     if (move > 0) {
       const l = Math.hypot(lx, ly);
@@ -152,6 +155,7 @@ export class Desk {
     }
     if (fire) o.fire = true;
     if (slow) o.slowburn = true;
+    if (jump) o.jump = true;
     if (next) o.nextWeapon = true;
     if (reload) o.reload = true;
     if (start) o.pause = true;

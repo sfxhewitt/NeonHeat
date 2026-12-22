@@ -499,7 +499,10 @@ export interface InputFrame {
   taps: { x: number; y: number }[];
   /** A finger that went down on an enemy and is still down: keep shooting under it. */
   paint: { x: number; y: number } | null;
-  slowburn: boolean; // pressed this frame
+  /** Slow motion pressed this frame. On glass it dives as well when the stick is pushed: one thumb, one button. */
+  slowburn: boolean;
+  /** Jump pressed this frame (keyboard and gamepad only): a dive on the run, a hop on the spot. */
+  jump: boolean;
   reload: boolean;
   nextWeapon: boolean;
   slot: number; // 1..5 pressed this frame, else 0
