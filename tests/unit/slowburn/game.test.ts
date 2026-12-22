@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { createBot } from '../../../apps/slowburn/src/game/bot';
+import { Slowburn } from '../../../apps/slowburn/src/game/slowburn';
+import { harness } from './harness';
+
+describe('Slowburn clock', () => {
+  it('slows the world to about a sixth, the Runner less, and drains the meter', () => {
+    const s = new Slowburn();
+    s.start();
+    for (let i = 0; i < 30; i++) s.update(1 / 60, false);
+    expect(s.time.scale).toBeLessThan(0.18);
+    expect(s.time.heroDt).toBeGreaterThan(s.time.worldDt * 1.8);
+    expect(s.time.burn).toBeGreaterThan(0.9);
+    expect(s.meter).toBeLessThan(0.92);
+  });
+  it('snaps back once, releases what was banked, and returns to full speed', () => {
+    const s = new Slowburn();
+    let snaps = 0;
+    s.onSnap = () => snaps++;
+    s.start();
+    for (let i = 0; i < 60; i++) s.update(1 / 60, false);
+    s.stop();
+    for (let i = 0; i < 60; i++) s.update(1 / 60, false);
+    expect(snaps).toBe(1);
+    expect(s.time.scale).toBe(1);
+    expect(s.time.burn).toBeLessThan(0.01);
+  });
+  it('ends by itself when the meter runs dry', () => {
+    const s = new Slowburn();
+    s.start();
+    for (let i = 0; i < 60 * 8; i++) s.update(1 / 60, false);
+    expect(s.phase).toBe('off');
+  });
+});
+
+describe('the whole game, headless, in the proving ground', () => {
+  it('the bot clears the fight with Slowburn, juggles bodies and gets the last-one-down shot', async () => {
+    const h = await harness(null, 3);
+    h.game.pilot = createBot({ god: true });
+    h.game.jumpIn();
+    h.run(150, () => (h.counts.encounterClear ?? 0) > 0);
+    expect(h.counts.encounterStart).toBeGreaterThan(0);
+    expect(h.counts.encounterClear).toBe(1);
+    expect(h.counts.enemyDown).toBeGreaterThanOrEqual(10);
+    expect(h.counts.slowburn).toBeGreaterThan(1);
+    expect(h.counts.launch ?? 0).toBeGreaterThan(0);
+    expect(h.game.score.total).toBeGreaterThan(1000);
+    expect(h.game.rig.mode).toBe('last');
+    h.run(6);
+    expect(h.game.rig.mode).toBe('play');
+  }, 60_000);
+
+  it('a Runner who stands still goes down, and retry puts everything back', async () => {
+    const h = await harness(null, 5);
+    h.game.pilot = (_g, i) => {
+      i.moveY = _g.runner.pos.z < -4 ? 1 : 0;
+    };
+    h.game.jumpIn();
+    h.game.runner.maxHp = h.game.runner.hp = 30;
+    h.run(90, () => h.game.mode === 'down');
+    expect(h.game.mode).toBe('down');
+    h.act({ type: 'retry' });
+    expect(h.game.mode).toBe('play');
+    expect(h.game.runner.alive).toBe(true);
+    expect(h.game.ai.enemies.filter((e) => e.present && e.alive).length).toBe(0);
+  }, 60_000);
+});

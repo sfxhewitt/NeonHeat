@@ -1,0 +1,77 @@
+{
+  "world": {
+    "gravity": 9.81, "gravityScale": 1.18, "gravityBurn": 0.466, "killDepth": 30,
+    "maxBodies": 3072, "maxPairs": 8192, "maxContacts": 4096,
+    "velocitySteps": 10, "positionSteps": 4, "baumgarte": 0.3, "speculative": 0.03, "slop": 0.012,
+    "timeToSleep": 0.4, "sleepSpeed": 0.045, "minBounceSpeed": 1.2,
+    "stepSlow": 0.016667, "stepRagdoll": 0.0084, "stepFast": 0.0042, "calmSpeed": 1.5, "fastSpeed": 9.5
+  },
+  "body": {
+    "mass": 75, "minInertia": 0.3, "inertia": 1.3, "heavyMass": 130, "heavyGirth": 1.24,
+    "friction": 0.4, "bounce": 0.16, "linearDrag": 0.03, "angularDrag": 0.35,
+    "maxSpeed": 34, "maxSpin": 34, "maxTumble": 11.5,
+    "maxGap": 0.01, "proppedUp": 0.33, "limbUp": 0.3, "toppleGrow": 34, "toppleMost": 30, "toppleRoll": 3, "toppleTime": 2.6, "restSpeed": 0.4, "restDrag": 1.6, "restAngularDrag": 5, "settleDelay": 0.5,
+    "max": 14, "coastTime": 0.07, "offsetFade": 0.13, "graceTime": 0.4
+  },
+  "parts": {
+    "pelvis":  { "bone": "hips",   "shape": "box", "at": [0, 0.952, -0.004], "size": [0.132, 0.1, 0.098], "round": 0.055, "mass": 0.15 },
+    "abdomen": { "bone": "spine2", "parent": "pelvis", "shape": "box", "at": [0, 1.198, 0.004], "size": [0.122, 0.085, 0.088], "round": 0.05, "mass": 0.13 },
+    "chest":   { "bone": "spine3", "parent": "abdomen", "shape": "box", "at": [0, 1.392, -0.012], "size": [0.158, 0.098, 0.104], "round": 0.055, "mass": 0.19 },
+    "head":    { "bone": "head",   "parent": "chest", "shape": "capsule", "from": [0, 1.638, 0.01], "to": [0, 1.735, 0.006], "radius": 0.092, "mass": 0.072 },
+    "uarm":    { "bone": "uarm",   "parent": "chest", "side": true, "shape": "capsule", "from": [0.226, 1.441, -0.066], "to": [0.436, 1.441, -0.069], "radius": 0.05, "mass": 0.036 },
+    "farm":    { "bone": "farm",   "parent": "uarm", "side": true, "shape": "capsule", "from": [0.5, 1.441, -0.07], "to": [0.835, 1.438, -0.062], "radius": 0.041, "mass": 0.029 },
+    "thigh":   { "bone": "thigh",  "parent": "pelvis", "side": true, "shape": "capsule", "from": [0.092, 0.862, 0.001], "to": [0.09, 0.592, 0], "radius": 0.075, "mass": 0.108 },
+    "calf":    { "bone": "calf",   "parent": "thigh", "side": true, "shape": "capsule", "from": [0.09, 0.492, -0.008], "to": [0.09, 0.158, -0.026], "radius": 0.052, "mass": 0.052 },
+    "foot":    { "bone": "foot",   "parent": "calf", "side": true, "shape": "box", "at": [0.096, 0.052, 0.046], "size": [0.047, 0.044, 0.138], "round": 0.03, "mass": 0.019 }
+  },
+  "joints": {
+    "abdomen": { "at": [0, 1.112, -0.008], "rest": [6, 0, 0],  "twistAxis": [0, 1, 0], "planeAxis": [0, 0, 1], "twist": [-24, 24], "plane": 35, "normal": 24, "torque": 210, "hz": 3.4, "drag": 5 },
+    "chest":   { "at": [0, 1.3148, -0.005], "rest": [4, 0, 0], "twistAxis": [0, 1, 0], "planeAxis": [0, 0, 1], "twist": [-30, 30], "plane": 29, "normal": 20, "torque": 170, "hz": 3.6, "drag": 5 },
+    "head":    { "at": [0, 1.528, -0.003], "rest": [0, 0, 0],  "twistAxis": [0, 1, 0], "planeAxis": [0, 0, 1], "twist": [-62, 62], "plane": 48, "normal": 36, "torque": 26, "hz": 3.2, "drag": 1.4 },
+    "uarm":    { "at": [0.1919, 1.4408, -0.0654], "restDir": [0.72, 0.02, 0.69], "twistAxis": [1, 0, 0], "planeAxis": [0, 1, 0], "twist": [-95, 45], "plane": 90, "normal": 76, "torque": 46, "hz": 2.7, "drag": 1.6 },
+    "farm":    { "at": [0.4663, 1.4408, -0.0701], "rest": [0, 0, 0], "hinge": true, "twistAxis": [0, -1, 0], "planeAxis": [1, 0, 0], "twist": [0, 142], "plane": 5, "normal": 8, "torque": 24, "hz": 3, "drag": 0.9 },
+    "thigh":   { "at": [0.089, 0.9321, 0.0014], "restDir": [0.27, -0.68, 0.7], "twistAxis": [0, -1, 0], "planeAxis": [0, 0, 1], "twist": [-38, 48], "plane": 68, "normal": 36, "torque": 150, "hz": 2.5, "drag": 2.5 },
+    "calf":    { "at": [0.089, 0.5318, -0.0014], "rest": [0, 0, 0], "hinge": true, "twistAxis": [1, 0, 0], "planeAxis": [0, -1, 0], "twist": [0, 148], "plane": 4, "normal": 6, "torque": 80, "hz": 2.6, "drag": 1 },
+    "foot":    { "at": [0.089, 0.1037, -0.0358], "rest": [0, 0, 0], "hinge": true, "twistAxis": [1, 0, 0], "planeAxis": [0, -1, 0], "twist": [-28, 48], "plane": 14, "normal": 16, "torque": 22, "hz": 3.5, "drag": 1.4 }
+  },
+  "acting": {
+    "tone": 0.46, "toneGain": 1.35, "damping": 0.75, "hzFloor": 0.5,
+    "relax": 0.6, "relaxSpeed": 3.5, "relaxSliding": 0.45, "tense": 0.12, "slackTime": 0.17, "slackDepth": 0.82, "burnPace": 3, "burnPower": 2.2,
+    "airborne": 0.12, "streamSpeed": [1.2, 6], "fallSpeed": [2.4, 6], "flailAir": [0.1, 0.42], "flailHz": [1.2, 1.9], "brace": [0.14, 0.4], "panicPower": 2.6, "panicPace": 1, "tuckSpin": [5, 9], "tuckChance": 0.35,
+    "archHold": 0.9, "hang": 0.85, "wobble": 5, "slump": 0.17, "unfold": 0.4, "slumpTime": 2.2,
+    "arch": { "abdomen": 26, "chest": 24, "head": 34 },
+    "pike": { "abdomen": 36, "chest": 28, "head": 24 },
+    "sideBend": 14, "sideTwist": 14, "armBack": [0.45, 0.6], "kneeBack": 34,
+    "armStream": 0.8, "armSpread": 0.62, "armFlail": 0.7, "elbowStream": 22, "reach": 0.75,
+    "legStream": 0.68, "legSpread": 0.34, "legFlail": 0.5, "kneeStream": 40
+  },
+  "hands": { "lag": 0.75, "spring": 9, "droop": 0.7, "curl": 0.2 },
+  "hit": {
+    "maxSpeed": 15, "maxSpeedBurn": 5.5, "softness": 1.6,
+    "maxRise": 3.7, "minRise": 1.2, "high": [1.6, 3.2], "maxRiseBurn": 3.4, "minRiseBurn": 0.5, "hover": [1.05, 1.75], "ceilingDrag": 9, "minPop": 0.25, "catch": 1,
+    "reach": 0.34, "struckExtra": 0.35, "whip": 0.95, "shock": 0.35, "shockBurn": 4.5, "maxShock": 4, "snapRate": 9, "snapMix": 0.45, "snapRateBurn": 17, "snapMixBurn": 0.8, "minWhip": 1.2, "partSpin": 9, "maxPartSpin": 28,
+    "spin": 0.55, "minTumble": 2.2, "assist": 6, "assistLeast": 0.4, "assistMost": 1.6, "landPast": 0.42, "snap": 1.5, "knockOff": 0.8,
+    "floatPast": 0.18, "floatPull": 4, "floatRate": 5, "floatGain": 6,
+    "hangDrag": 1.4, 
+    "clingSpeed": 6.5, "clingTime": 0.16
+  },
+  "stack": { "maxSpeed": 16, "base": 3, "gain": 1, "keep": 0.35, "lift": 0.16, "minElevation": 0.2, "maxElevation": 0.95, "yank": 0.3, "keepOwn": 0.6, "spin": 0.42, "fling": 0.5 },
+  "blast": { "upBias": 0.24, "maxRise": 6.2, "scatter": 0.35, "vary": [0.8, 1.2], "falloff": 0.7, "yank": 0.5, "spin": 9.5, "fling": 0.85, "flingRate": 10, "bodySize": 0.4, "behindCover": 0.3, "damage": 90, "propMass": 25, "propLeast": 0.45, "propMost": 1.35, "propSpin": 11 },
+  "loose": {
+    "enemy_pistol": { "half": [0.02, 0.07, 0.11], "mass": 1.1 }, "enemy_smg": { "half": [0.03, 0.1, 0.24], "mass": 2.6 },
+    "enemy_shotgun": { "half": [0.03, 0.08, 0.42], "mass": 3.4 }, "enemy_rifle": { "half": [0.03, 0.09, 0.52], "mass": 4.2 }, "enemy_cannon": { "half": [0.09, 0.14, 0.48], "mass": 9 }
+  },
+  "bowl": { "speed": 3.2, "brake": 0.3, "side": 2.6, "lift": 0.9, "minMass": 4, "solidTime": 0.6 },
+  "glass": {
+    "hp": { "window": 45, "mirror": 30, "tank": 90, "rail": 40 },
+    "minThickness": 0.04, "breakSpeed": 2.2, "moverSpeed": 4.2, "loss": 0.12, "tumble": 1.4, "shotForce": 0.12, "blastReach": 0.95
+  },
+  "props": {
+    "max": 96, "linearDrag": 0.05, "angularDrag": 0.12, "maxShotSpeed": 7, "shotLift": 0.12, "impactDamage": 9, "fuse": 0.07,
+    "breakSpeed": { "planks": 7, "glass": 3.2, "plastic": 11, "metal": 14, "card": 6, "stone": 9, "explode": 9.5 },
+    "explosive": { "radius": 4.6, "push": 11, "lift": 4.5, "power": 1 }
+  },
+  "mover": { "mass": 75, "strength": 260, "maxSlope": 46, "stepUp": 0.32, "stepDown": 0.36, "lowHeight": 0.7, "shinGap": 0.28, "innerGirth": 0.92 },
+  "events": { "minKnock": 0.6, "bodySpeed": 2.2, "bodyCooldown": 0.11, "propSpeed": 1.3, "propCooldown": 0.12 },
+  "friction": { "concrete": 0.7, "asphalt": 0.75, "metal": 0.5, "glass": 0.35, "wood": 0.6, "marble": 0.42, "plastic": 0.5, "fabric": 0.85, "water": 0.25, "armour": 0.5, "tile": 0.42, "dirt": 0.85 }
+}

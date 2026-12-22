@@ -1,12 +1,11 @@
 /** Wires every module together and runs the loop. */
 import { Quaternion, Vector3 } from 'three';
-import type { InputFrame, LevelId, ModelId, PropDef, Quality, RenderApi, Tier } from './core/contracts';
+import type { AudioApi, InputFrame, LevelId, ModelId, PropDef, Quality, RenderApi, Tier } from './core/contracts';
 import { createBus } from './core/events';
 import { createAnimator, loadClips, type ExtraBones } from './anim';
 import { createAi } from './ai';
 import { loadJson, loadLevel } from './assets/load';
 import { greybox, greyProps } from './assets/greybox';
-import { createAudio } from './audio';
 import { createFx } from './fx';
 import { createInput } from './input';
 import { createPhysics } from './physics';
@@ -42,7 +41,7 @@ class Governor {
   }
 }
 
-export async function boot(): Promise<void> {
+export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<void> {
   const params = new URLSearchParams(location.search);
   const base = `${import.meta.env.BASE_URL}assets/`;
   const canvas = document.getElementById('game') as HTMLCanvasElement;

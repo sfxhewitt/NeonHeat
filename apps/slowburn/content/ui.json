@@ -1,0 +1,74 @@
+{
+  "input": {
+    "stick": { "zone": 0.42, "radius": 54, "minRadius": 28, "dead": 4, "full": 0.84, "curve": 0.8 },
+    "tap": { "ms": 200, "px": 12, "max": 6 },
+    "look": {
+      "slow": 0.0027, "fast": 0.0086, "slowAt": 140, "fastAt": 1500, "pitch": 0.72,
+      "slop": 3, "slopMs": 120, "buttonSlop": 10, "window": 0.045, "gap": 0.034,
+      "smoothSlow": 0.026, "smoothFast": 0.009
+    },
+    "paint": { "flickPx": 44, "flickMs": 90, "swap": 0.2 },
+    "fan": { "holdMs": 280, "slack": 16, "reach": 44, "from": 30, "stay": 2600 },
+    "mouse": { "gain": 0.0021, "pitch": 1, "wheelMs": 130 },
+    "pad": { "dead": 0.16, "yaw": 3.7, "pitch": 2.3, "curve": 1.9, "trigger": 0.35 }
+  },
+  "hud": {
+    "burnReady": 0.12,
+    "diveStick": 0.3,
+    "lowBody": 0.35,
+    "ring": { "x": 0.31, "y": 0.375 },
+    "reticle": { "gap": 8, "spread": 15, "onTarget": -2.5 },
+    "pop": { "max": 5, "hold": 0.85, "fly": 0.34, "lift": 40, "big": ["throughglass", "bowled", "lastdown", "longthrow"] },
+    "goalSeconds": 5,
+    "call": { "base": 1.7, "perChar": 0.052 },
+    "nameSeconds": 1.3
+  },
+  "hints": {
+    "idle": 1.1, "next": 0.7,
+    "move": { "touch": "Push to run", "mouse": "W A S D to run", "pad": "Left stick to run" },
+    "look": { "touch": "Drag to look", "mouse": "Mouse to look", "pad": "Right stick to look" },
+    "shoot": { "touch": "Touch anyone to shoot them", "mouse": "Click to shoot", "pad": "Right trigger to shoot" },
+    "burn": { "touch": "Press for Slowburn", "mouse": "Space for Slowburn", "pad": "Left bumper for Slowburn" },
+    "juggle": { "touch": "Touch them again in the air", "mouse": "Shoot them again in the air", "pad": "Shoot them again in the air" },
+    "dive": { "touch": "Push and press together to dive", "mouse": "Run and press Space to dive", "pad": "Run and press the bumper to dive" },
+    "swap": { "touch": "Tap to swap guns, hold to choose", "mouse": "Q or the wheel to swap guns", "pad": "Y to swap guns" }
+  },
+  "speakers": {
+    "LITANY": { "name": "Litany", "mark": "cross", "colour": "#3bff8a" },
+    "VESPER": { "name": "Vesper", "mark": "diamond", "colour": "#2bf0ff" },
+    "MOTHER LUNE": { "name": "Mother Lune", "mark": "circle", "colour": "#ff5fe0" },
+    "GAFFER ODGE": { "name": "Gaffer Odge", "mark": "triangle", "colour": "#e6ff2b" },
+    "SATO-REYES": { "name": "Mr Sato-Reyes", "mark": "square", "colour": "#ff5a69" },
+    "THE AUDITOR": { "name": "The Auditor", "mark": "square", "colour": "#ff5a69" },
+    "NOODLE BAR": { "name": "Noodle bar", "mark": "circle", "colour": "#ffb45a" }
+  },
+  "levels": {
+    "lantern": { "name": "Lantern Row", "line": "Noodles, lanterns, rain" },
+    "choir": { "name": "The Choir Loft", "line": "Mother Lune's club, under protest" },
+    "tower": { "name": "Kurogane Tower", "line": "A lot of imported marble" },
+    "helipad": { "name": "Helipad", "line": "The roof, in a storm" },
+    "testroom": { "name": "Proving Ground", "line": "Grey boxes" }
+  },
+  "results": {
+    "S": "Disgraceful. Do it again.",
+    "A": "The landlord would like a word.",
+    "B": "Good work. Mostly walls.",
+    "C": "They will tell it differently.",
+    "D": "You were there. That counts."
+  },
+  "down": ["Up you get.", "That was not the plan.", "Breathe. Again.", "The chip is fine. You, less so.", "Nobody saw that. Go again."],
+  "ending": {
+    "title": "She's out.",
+    "text": "Vesper is home. The noodles were average. You paid.",
+    "after": "Vey City is still raining. Heatwave is open in every place you have been."
+  },
+  "credits": [
+    { "what": "Design, code and city", "who": "The NEON HEAT team" },
+    { "what": "Type", "who": "Chakra Petch by Cadson Demak, SIL Open Font Licence 1.1" },
+    { "what": "Movement", "who": "Universal Animation Library by Quaternius, CC0" },
+    { "what": "Picture", "who": "three.js, MIT Licence" },
+    { "what": "Physics", "who": "Jolt Physics by Jorrit Rouwe, MIT Licence" },
+    { "what": "Pathfinding", "who": "Recast Navigation by Mikko Mononen, zlib Licence" }
+  ],
+  "creditsNote": "No loot boxes, no energy timers, no adverts."
+}

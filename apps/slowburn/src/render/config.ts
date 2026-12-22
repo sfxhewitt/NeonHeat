@@ -1,0 +1,59 @@
+/** Tuning numbers of the renderer: content/render.json with types. */
+import data from '../../content/render.json';
+import type { Quality, Surface, Tier } from '../core/contracts';
+
+/** What each tier switches on inside the shaders, beyond the contract's Quality. */
+export interface Features {
+  shadowTaps: number;
+  shadowSearch: number;
+  planarTaps: number;
+  groundSteps: number;
+  groundSize: number;
+  tileBreak: boolean;
+  envGroups: boolean;
+  lmSmooth: boolean;
+  wetCoat: boolean;
+  ripples: boolean;
+  lampGlints: number;
+  textureSize: number;
+  aniso: number;
+}
+export interface LayerDef {
+  name: string;
+  metal: number;
+  normal: number;
+  wetness: number;
+  surface: Surface;
+}
+interface Config {
+  tiers: Record<Tier, Omit<Quality, 'tier'>>;
+  features: Record<Tier, Features>;
+  benchmark: { size: [number, number]; passes: number; warm: number; budgetMs: { max: number; high: number; mid: number } };
+  wet: { scale: number; puddles: number; ripple: number; rainFloor: number };
+  grime: { variation: number; streaks: number; scale: number; foot: number };
+  spec: { environment: number; occlusion: number; glint: number; mirrorBoost: number };
+  mirror: { strength: number; distortion: number; levels: number; clip: number };
+  ground: { size: number; ahead: number; strength: number };
+  shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
+  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number };
+  env: { size: number; blend: number };
+  neonLoss: number;
+  looseLayers: string[];
+  layers: LayerDef[];
+}
+export const CFG = data as unknown as Config;
+
+export function qualityFor(tier: Tier): Quality {
+  return { tier, ...CFG.tiers[tier] };
+}
+export const featuresFor = (tier: Tier): Features => CFG.features[tier];
+
+/** Number of material layers in the texture arrays (SPEC 3.1). */
+export const LAYER_COUNT = 20;
+/** Most reflection maps one level can have. */
+export const ENV_MAX = 8;
+export const ENV_SIZE = 256;
+export const ENV_LEVELS = 6;
+
+/** Which passes an object takes part in. Layer 2 is reserved for the distortion objects of fxScene. */
+export const LAYER = { main: 0, mirror: 1, distort: 2, castDynamic: 3, castStatic: 4, ground: 5, capture: 6 } as const;

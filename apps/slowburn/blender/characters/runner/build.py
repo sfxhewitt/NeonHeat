@@ -1,0 +1,173 @@
+"""Build the Runner: public/assets/characters/runner.glb, runner.json and three 2048 maps.
+
+    python3 blender/characters/runner/build.py [--size 2048] [--draft] [--sims] [--fresh-ao]
+
+--sims reruns the cloth (otherwise the cached simulations in /tmp/nh/runner/cache are used, and made when missing).
+--draft writes to /tmp/nh/runner/out instead of public/. A full run is about four minutes of CPU: use tools/heavy.sh."""
+import argparse
+import hashlib
+import os
+import pickle
+import sys
+import time
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')))
+import numpy as np                                                             # noqa: E402
+from PIL import Image                                                         # noqa: E402
+from scipy.spatial import cKDTree                                             # noqa: E402
+
+from common import mesh as M                                                  # noqa: E402
+from common.model import Model, model_ao                                      # noqa: E402
+from common.paint import Canvas, save_avif                                    # noqa: E402
+from common.rig import CHARS, Clips                                           # noqa: E402
+from runner import assemble as A, body as bd, coat as ct, coat_cage as cc, hood as hd, limbs, lines as LN, paint as PT, tails as tl   # noqa: E402
+from runner.zones import Z                                                    # noqa: E402
+
+CACHE = ct.CACHE
+OUT = '/tmp/nh/runner/out'
+
+
+def geometry(rig, parts):
+    """Curves and anchors the painter draws with."""
+    by = {p.name: p for p in parts}
+    c = ct.simulate()
+    g = dict(coat=LN.coat_lines(c), tails=LN.tail_lines(tl.simulate()), hood=LN.hood_lines(hd.simulate()))
+    f = by['flap'].Q.reshape(-1, 6, 3)
+    t = .56
+    g['flap'] = dict(light=M.catmull(f[:, 3] * (1 - t) + f[:, 4] * t, 90), left=M.catmull(f[:, 4], 90), right=M.catmull(f[:, 1], 90),
+                     snaps=[M.catmull(f[:, 2] * .8 + f[:, 3] * .2, 101)[k] for k in (6, 34, 62, 88)])
+    R = np.array(c['rings']['l'])
+    V = c['V']
+    st = np.array([ct.arm_s(V[r], 'l')[1].mean() for r in R])
+
+    def arm(s, k):
+        k0, q = int(k) % 16, k % 1
+        col = V[R[:, k0]] * (1 - q) + V[R[:, (k0 + 1) % 16]] * q
+        return np.array([np.interp(s, st, col[:, i]) for i in range(3)])
+    o = arm(.200, 7.4)
+    up = arm(.170, 7.4) - arm(.230, 7.4)
+    ax = np.array([np.interp(.200, ct.ARMS['l'][1], ct.ARMS['l'][0][:, i]) for i in range(3)])
+    n = o - ax
+    g['sleeve_mark'] = (o, np.cross(up, n), up, .082, True)
+    L = tl.simulate()['low']
+
+    def blade(key, u, w):
+        P = L[key]['V'].reshape(tl.BLADES[key[:-1]]['nu'] + 1, -1, 3)
+        i, j = u * (P.shape[0] - 1), w * (P.shape[1] - 1)
+        a, b = int(i), int(j)
+        x, y = i - a, j - b
+        q = lambda s, r: P[min(a + s, P.shape[0] - 1), min(b + r, P.shape[1] - 1)]
+        return (q(0, 0) * (1 - x) + q(1, 0) * x) * (1 - y) + (q(0, 1) * (1 - x) + q(1, 1) * x) * y
+    o = blade('backr', .47, .665)
+    up = blade('backr', .47, .55) - blade('backr', .47, .75)
+    r = blade('backr', .30, .665) - blade('backr', .62, .665)
+    r = -r if np.cross(r, up)[2] > 0 else r
+    g['tail_mark'] = (o, r, up, .078, False)
+    o = blade('sidel', .40, .16)
+    up = blade('sidel', .40, .08) - blade('sidel', .40, .25)
+    r = blade('sidel', .30, .16) - blade('sidel', .55, .16)
+    n = np.cross(r, up)
+    r = -r if np.dot(n, o * np.array([1, 0, 1])) > 0 else r
+    g['care'] = (o, r, up, .050)
+    t = by['tag'].V
+    r, u = t[1] - t[0], t[5] - t[0]
+    u = u / np.linalg.norm(u)
+    g['tag'] = ((t[0] + t[1]) / 2 + u * .044, r / np.linalg.norm(r), u, .053)
+
+    def strap_shadow(c_):
+        d, _ = c_.line(c_.on('coat') & (c_.tag['arm'] == 0), ct.STRAP, .05, closed=True)
+        return [M.smoothstep(.036, .022, d).astype(np.float32)]
+    g['strap_shadow'] = strap_shadow
+    return g
+
+
+def sculpt_detail(cv, rig, parts, geo, pose):
+    """Hands: normals and glove regions come from the dense sculpt, by closest point."""
+    p = next(q for q in parts if q.name == 'hand_l')
+    s = p.src
+    W0 = bd.H[bd.B['hand_l']]
+    t = M.smoothstep(-.050, .004, s['V'][:, 0] - W0[0])
+    W = np.zeros((len(t), len(rig)))
+    W[:, rig.index['hand_l']], W[:, rig.index['farm_l']] = t, 1 - t
+    V = rig.skin(s['V'], W, *pose)
+    N = rig.skin_dirs(s['N'], W, *pose)
+    sel = np.nonzero(cv.on('hand_l'))[0]
+    X, Nl = cv.P[sel], cv.Nl[sel]
+    d, i = cKDTree(V).query(X, k=8)
+    w = np.exp(-(d / .0011) ** 2) + 1e-6 / (d + 1e-5)
+    w = w * np.clip(np.einsum('nkj,nj->nk', N[i], Nl) + .15, 1e-4, None)
+    n = np.einsum('nk,nkj->nj', w, N[i])
+    cv.N[sel] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    lab = np.full(cv.n, -1, np.int16)
+    lab[sel] = s['lab'][i[np.arange(len(sel)), w.argmax(1)]]
+    geo['hand_label'] = lab
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('--size', type=int, default=2048)
+    a.add_argument('--draft', action='store_true')
+    a.add_argument('--sims', action='store_true')
+    a.add_argument('--fresh-ao', action='store_true')
+    a.add_argument('--no-ao', action='store_true')
+    a.add_argument('--quality', type=int, nargs=3, default=(78, 80, 78))
+    o = a.parse_args()
+    t0 = time.time()
+    say = lambda *x: print(f'[{time.time() - t0:6.1f}s]', *x, flush=True)
+    if o.sims:
+        for f in (ct.simulate, tl.simulate, hd.simulate, limbs.trousers_sim):
+            f(fresh=True)
+        say('cloth done')
+    rig, parts = A.parts()
+    pose = rig.fk(*bd.design_pose())
+    m = Model(rig, parts, pose)
+    for p in parts:
+        if p.zone.min() == Z.LINING or (p.name.startswith(('tail', 'peplum', 'hood'))):
+            p.zone_density = {Z.LINING: .40}
+    ppm, fill = m.unwrap(o.size, margin=max(3, o.size * 5 // 2048))
+    say(f'packed: {ppm:.0f} px per metre, {fill * 100:.0f}% used')
+    m.finish()
+    say(f'{len(m.T)} triangles, {len(m.P)} vertices, tangent splits {m.tangent_split * 100:.2f}%')
+    d = m.dense()
+    key = hashlib.md5(np.round(d['V'], 5).tobytes() + np.round(d['W'], 3).tobytes()).hexdigest()[:12]
+    fn = f'{CACHE}/ao_{key}.npy'
+    if o.no_ao:
+        d['ao'] = np.ones(len(d['V']))
+    elif os.path.exists(fn) and not o.fresh_ao:
+        d['ao'] = np.load(fn)
+    else:
+        rest = rig.fk(*bd.CORE.rest())
+        cl = Clips()
+        run = rig.fk(*cl.pose('Jog_Fwd_Loop', u=.25))
+        d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .25), (*run, .25)], 32, .28)
+        for f in os.listdir(CACHE):
+            if f.startswith('ao_'):
+                os.remove(f'{CACHE}/{f}')
+        np.save(fn, d['ao'])
+    say('occlusion', np.percentile(d['ao'], [5, 50, 95]).round(2))
+    cv = Canvas(m, d, o.size)
+    say(f'canvas {cv.n / 1e6:.2f} M texels')
+    geo = geometry(rig, parts)
+    sculpt_detail(cv, rig, parts, geo, pose)
+    PT.paint(cv, geo)
+    say('painted')
+    al, nr, mk = cv.compose()
+    out = OUT if o.draft else CHARS
+    os.makedirs(out, exist_ok=True)
+    os.makedirs(OUT, exist_ok=True)
+    for n, im in (('albedo', al), ('nrm', nr), ('mask', mk)):
+        Image.fromarray(im).save(f'{OUT}/runner_{n}.png', compress_level=1)
+    size = 0
+    if not o.draft:
+        for n, im, q in zip(('albedo', 'nrm', 'mask'), (al, nr, mk), o.quality):
+            b = save_avif(f'{out}/runner_{n}.avif', im, q)
+            size += b
+            say(f'runner_{n}.avif {b / 1024:.0f} KB')
+    size += m.export(f'{out}/runner.glb')
+    if out != OUT:
+        m.export(f'{OUT}/runner.glb')
+    say(f'total {size / 1e6:.2f} MB -> {out}')
+
+
+if __name__ == '__main__':
+    main()

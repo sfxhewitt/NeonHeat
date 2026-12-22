@@ -1,0 +1,205 @@
+import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, Vector3, Vector4, type Mesh } from '../../../apps/slowburn/node_modules/three';
+import { describe, expect, it } from 'vitest';
+import { greybox } from '../../../apps/slowburn/src/assets/greybox';
+import type { LevelData, LightGroup, LoadedLevel, Tier } from '../../../apps/slowburn/src/core/contracts';
+import { tierFor } from '../../../apps/slowburn/src/render/bench';
+import { CFG, featuresFor, LAYER_COUNT, qualityFor } from '../../../apps/slowburn/src/render/config';
+import { probeLevel } from '../../../apps/slowburn/src/render/env';
+import { BODY_LIGHT, fillProbes, LightField } from '../../../apps/slowburn/src/render/field';
+import { animateGroups, groupLevel, NeonTable, turnHue } from '../../../apps/slowburn/src/render/groups';
+import { dress, layersIn } from '../../../apps/slowburn/src/render/level';
+import { LightPool } from '../../../apps/slowburn/src/render/lights';
+
+const group = (mode: LightGroup['mode'], o: Partial<LightGroup> = {}): LightGroup => ({ channel: 0, color: [1, 0.1, 0.6], mode, speed: 1, min: 0.2, max: 1, ...o });
+
+describe('light groups', () => {
+  it('stay inside min..max in every mode, at any time and beat', () => {
+    for (const mode of ['steady', 'flicker', 'pulse', 'beat', 'strobe', 'sweep'] as const) {
+      for (let i = 0; i < 4000; i++) {
+        const v = groupLevel(group(mode), i * 0.013, (i % 10) / 9);
+        expect(v).toBeGreaterThanOrEqual(0.2 - 1e-6);
+        expect(v).toBeLessThanOrEqual(1 + 1e-6);
+      }
+    }
+  });
+  it('flicker is lit most of the time but does stutter; strobe is dark most of the time but does flash', () => {
+    const share = (mode: LightGroup['mode'], over: number): number => {
+      let n = 0;
+      for (let i = 0; i < 12000; i++) if (groupLevel(group(mode), i / 60, 0) > over) n++;
+      return n / 12000;
+    };
+    expect(share('flicker', 0.9)).toBeGreaterThan(0.4);
+    expect(share('flicker', 0.9)).toBeLessThan(0.97);
+    expect(share('strobe', 0.6)).toBeGreaterThan(0.003);
+    expect(share('strobe', 0.6)).toBeLessThan(0.15);
+  });
+  it('turning a hue keeps grey grey and comes back round', () => {
+    const v = new Vector3();
+    turnHue(0.5, 0.5, 0.5, 0.37, v);
+    expect(v.distanceTo(new Vector3(0.5, 0.5, 0.5))).toBeLessThan(1e-6);
+    turnHue(1, 0.1, 0.3, 1, v);
+    expect(v.distanceTo(new Vector3(1, 0.1, 0.3))).toBeLessThan(1e-6);
+  });
+  it('a shot-out sign goes dark and takes a little of its group with it', () => {
+    const l = greybox();
+    const neon = new NeonTable();
+    neon.measure((l.scene.getObjectByName('emit_neon') as Mesh).geometry);
+    const colors = [new Vector3(), new Vector3(), new Vector3()];
+    const tints = [new Vector4(), new Vector4(), new Vector4()];
+    animateGroups(l.data, 1, 0, neon.gain, colors, tints);
+    const before = colors[1]!.y;
+    neon.set(1, false);
+    for (let i = 0; i < 60; i++) neon.update(1 / 60);
+    animateGroups(l.data, 1, 0, neon.gain, colors, tints);
+    expect((neon.texture.image.data as Float32Array)[4]).toBe(0);
+    expect(colors[1]!.y).toBeLessThan(before);
+    expect(colors[1]!.y).toBeGreaterThan(before * 0.3);
+    neon.set(1, true);
+    neon.update(1 / 60);
+    expect(neon.gain[1]).toBe(1);
+  });
+});
+
+describe('dynamic lights', () => {
+  const eye = new Vector3(0, 1.6, 0);
+  const ahead = new Vector3(0, 0, 1);
+  const arrays = (n: number): [Vector4[], Vector4[]] => [Array.from({ length: n }, () => new Vector4()), Array.from({ length: n }, () => new Vector4())];
+  it('hands over the strongest few, brightest first, and forgets them when their life is over', () => {
+    const pool = new LightPool(3);
+    for (let i = 0; i < 8; i++) pool.flash(new Vector3(i, 1, 4), [1, 1, 1], 1 + i, 5, 0.1);
+    const [p, c] = arrays(3);
+    expect(pool.write(eye, ahead, p, c)).toBe(3);
+    expect(c[0]!.x).toBeGreaterThanOrEqual(c[1]!.x);
+    expect(c[1]!.x).toBeGreaterThanOrEqual(c[2]!.x);
+    pool.update(0.2);
+    expect(pool.write(eye, ahead, p, c)).toBe(0);
+  });
+  it('ignores what is well behind the camera and keeps held lights until released', () => {
+    const pool = new LightPool(4);
+    const h = pool.acquire();
+    h.pos.set(0, 1, 6);
+    h.intensity = 2;
+    h.range = 5;
+    pool.flash(new Vector3(0, 1, -20), [1, 1, 1], 50, 5, 1);
+    const [p, c] = arrays(4);
+    expect(pool.write(eye, ahead, p, c)).toBe(1);
+    pool.release(h);
+    expect(pool.write(eye, ahead, p, c)).toBe(0);
+  });
+  it('never runs out: more flashes than the pool holds replace the oldest', () => {
+    const pool = new LightPool(2, 4);
+    for (let i = 0; i < 50; i++) pool.flash(new Vector3(0, 1, 3), [1, 1, 1], 1, 5, 1);
+    const [p, c] = arrays(2);
+    expect(pool.write(eye, ahead, p, c)).toBe(2);
+  });
+});
+
+describe('probe volume', () => {
+  const level = (dims: [number, number, number], fill: (x: number, y: number, z: number) => number[]): LoadedLevel => {
+    const n = dims[0] * dims[1] * dims[2];
+    const half = new Uint16Array(n * 16);
+    for (let z = 0; z < dims[2]; z++) for (let y = 0; y < dims[1]; y++) for (let x = 0; x < dims[0]; x++) {
+      const i = x + dims[0] * (y + dims[1] * z);
+      const v = fill(x, y, z); // base, g0, g1, g2, valid
+      for (let k = 0; k < 3; k++) half[(k * n + i) * 4] = DataUtils.toHalfFloat(v[0]!);
+      for (let k = 0; k < 4; k++) half[(3 * n + i) * 4 + k] = DataUtils.toHalfFloat(v[k + 1]!);
+    }
+    const l = greybox();
+    return { ...l, probes: half.buffer, data: { ...l.data, probes: { file: '', min: [0, 0, 0], step: [1, 1, 1], dims } } as LevelData };
+  };
+  it('fills probes inside walls from their neighbours and leaves the rest alone', () => {
+    const l = level([3, 1, 1], (x) => (x === 1 ? [0, 0, 0, 0, 0] : [x === 0 ? 1 : 3, 0.5, 0, 0, 1]));
+    const d = fillProbes(l);
+    expect(DataUtils.fromHalfFloat(d[4]!)).toBeCloseTo(2, 2);
+    expect(DataUtils.fromHalfFloat(d[0]!)).toBeCloseTo(1, 2);
+  });
+  it('tells a body which way its group lamp is, and how much of the light each lamp makes', () => {
+    const l = level([5, 3, 5], () => [0.2, 0.3, 0.1, 0, 1]);
+    l.data.lights = [
+      { id: 'a', type: 'tube', pos: [10, 1, 2], dir: [0, 0, 1], color: [1, 0, 1], intensity: 5, range: 20, group: 0, volumetric: false },
+      { id: 'b', type: 'point', pos: [2, 1, 3], color: [1, 1, 1], intensity: 1, range: 6, group: -1, volumetric: false },
+    ];
+    const f = new LightField(l.data, fillProbes(l));
+    const out = new Float32Array(BODY_LIGHT);
+    f.describe(new Vector3(2, 1, 2), out, 0);
+    expect(out[0]).toBeGreaterThan(0.99); // group 0 shines from +x
+    expect(out[3]).toBeGreaterThan(0.8); // one lamp: one-sided
+    expect(out[7]).toBeLessThan(0.05); // group 1 has no lamp and an even field: no direction
+    expect(out[12 + 3]).toBe(-1); // the near steady lamp comes first
+    expect(out[12 + 7]! + out[20 + 7]!).toBeCloseTo(1, 2);
+    expect(out[28 + 3]).toBe(-2); // no third lamp
+  });
+  it('reads the light level at a reflection point', () => {
+    const l = level([3, 3, 3], () => [0.25, 0.1, 0.4, 0, 1]);
+    const v = probeLevel(l, [1, 1, 1]);
+    expect(v.base).toBeCloseTo(0.25, 2);
+    expect(v.groups).toBeCloseTo(0.4, 2);
+  });
+});
+
+describe('tiers', () => {
+  const order: Tier[] = ['low', 'mid', 'high', 'max'];
+  it('get heavier step by step and fill in the whole contract', () => {
+    for (let i = 1; i < order.length; i++) {
+      const a = qualityFor(order[i - 1]!), b = qualityFor(order[i]!);
+      for (const k of ['pixelRatio', 'msaa', 'reflections', 'shadowSize', 'volumetrics', 'bloomMips', 'dynamicLights', 'particles', 'rain'] as const) expect(b[k], `${k} ${order[i]}`).toBeGreaterThanOrEqual(a[k]);
+      expect(featuresFor(order[i]!).shadowTaps).toBeGreaterThanOrEqual(featuresFor(order[i - 1]!).shadowTaps);
+    }
+    expect(CFG.layers).toHaveLength(LAYER_COUNT);
+  });
+  it('are picked by speed, with memory as a brake', () => {
+    expect(tierFor(0.5, 8, true)).toBe('max');
+    expect(tierFor(CFG.benchmark.budgetMs.high * 0.9, 8, true)).toBe('high');
+    expect(tierFor(500, 8, false)).toBe('low');
+    expect(tierFor(0.5, 3, true)).toBe('mid');
+    expect(tierFor(null, 8, true)).toBe('mid');
+  });
+});
+
+describe('level parsing', () => {
+  it('knows which material layers a mesh uses and gives bare meshes what the shaders read', () => {
+    const l = greybox();
+    const g = (l.scene.getObjectByName('static_hall') as Mesh).geometry;
+    const used = new Set<number>();
+    layersIn(g, used);
+    expect([...used]).toEqual([0]);
+    g.deleteAttribute('uv');
+    g.deleteAttribute('color');
+    dress(g);
+    expect(g.getAttribute('uv').itemSize).toBe(2);
+    expect(g.getAttribute('color').itemSize).toBe(4);
+  });
+});
+
+describe('outfits', () => {
+  it('splits a mesh by its _kit attribute without losing a triangle', async () => {
+    const { splitKits } = await import('../../../apps/slowburn/src/render/characters');
+    const g = new BufferGeometry();
+    g.setAttribute('_kit', new BufferAttribute(new Float32Array([0, 0, 0, 2, 2, 2, 4, 4, 4]), 1));
+    g.setIndex([0, 1, 2, 3, 4, 5, 6, 7, 8, 2, 1, 0]);
+    const parts = splitKits(g);
+    expect(parts.map((p) => p[0])).toEqual([0, 2, 4]);
+    expect(Array.from(parts[0]![1]!.array)).toEqual([0, 1, 2, 2, 1, 0]);
+    expect(parts.reduce((n, p) => n + p[1]!.count, 0)).toBe(12);
+    g.deleteAttribute('_kit');
+    expect(splitKits(g)).toEqual([[0, g.getIndex()]]);
+  });
+});
+
+describe('skinning', () => {
+  it('stores each bone as v -> R v + t with t = p - R rest', async () => {
+    const { BodyView } = await import('../../../apps/slowburn/src/render/characters');
+    const rest = new Float32Array([0.1, 1.2, -0.3]);
+    const data = new Float32Array(128 * 4);
+    const model = { id: 'guard', rest, bones: 1, rigid: false, tint: [1, 1, 1], asset: { file: {} }, views: [], pieces: [], radius: 1 };
+    const v = new BodyView(model as never, 0, data, {} as never);
+    const q = new Quaternion(0.3, -0.2, 0.5, 0.7).normalize();
+    const p = new Vector3(2, 1, -4);
+    v.setPose({ p: new Float32Array([p.x, p.y, p.z]), q: new Float32Array([q.x, q.y, q.z, q.w]) });
+    const vertex = new Vector3(0.25, 1.5, 0.05);
+    const want = vertex.clone().applyMatrix4(new Matrix4().makeTranslation(p).multiply(new Matrix4().makeRotationFromQuaternion(q)).multiply(new Matrix4().makeTranslation(-rest[0]!, -rest[1]!, -rest[2]!)));
+    const o = 12 * 4; // first bone after the head of the row
+    const got = vertex.clone().applyQuaternion(new Quaternion(data[o + 4], data[o + 5], data[o + 6], data[o + 7])).add(new Vector3(data[o], data[o + 1], data[o + 2]));
+    expect(got.distanceTo(want)).toBeLessThan(1e-5);
+  });
+});
