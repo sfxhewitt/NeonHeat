@@ -1,0 +1,97 @@
+name: SLOWBURN models
+
+# Builds the guns and props of NEON HEAT: SLOWBURN in Blender on GitHub's runners: every part modelled with bpy, baked in Cycles from
+# the bevelled high poly to the low poly, painted, exported for the game and saved as an editable .blend.
+# Push a branch called bake/models/guns, bake/models/props or bake/models/all.
+# The artifact holds: assets/ (copy over apps/slowburn/public/assets/), the .blend, and review/ with old and new side by side.
+on:
+  push:
+    branches: ['bake/models/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: guns
+            folder: weapons
+            script: blender/weapons/weapons.py
+            views: rack guns hands
+          - set: props
+            folder: props
+            script: blender/props/props.py
+            views: market small club lobby roof
+    steps:
+      - name: Is this set wanted?
+        id: want
+        run: |
+          which="${GITHUB_REF_NAME#bake/models/}"
+          which="${which%%/*}"
+          if [ "$which" = all ] || [ "$which" = "${{ matrix.set }}" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.want.outputs.yes
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        if: steps.want.outputs.yes
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.want.outputs.yes
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.want.outputs.yes
+      - name: Blender 5.3 as a Python module
+        if: steps.want.outputs.yes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+          pipx install uv
+          uv venv --python 3.13 "$RUNNER_TEMP/blender"
+          uv pip install --python "$RUNNER_TEMP/blender" bpy==5.3.1 "numpy<3" scipy xatlas==0.0.11 "pillow>=12" opencv-python-headless fonttools brotli cairocffi
+      - name: Model, bake, paint, export
+        if: steps.want.outputs.yes
+        working-directory: apps/slowburn
+        env:
+          ARMOURY_TMP: ${{ runner.temp }}/armoury
+        run: |
+          export PATH="$RUNNER_TEMP/blender/bin:$PATH"
+          mkdir -p "$ARMOURY_TMP" "$RUNNER_TEMP/old" "$RUNNER_TEMP/out/assets" "$RUNNER_TEMP/out/review"
+          cp -r public/assets/weapons public/assets/props "$RUNNER_TEMP/old/"
+          time python3 ${{ matrix.script }} --spp 64 --blend "$RUNNER_TEMP/out/${{ matrix.set }}.blend"
+          cp -r public/assets/${{ matrix.folder }} "$RUNNER_TEMP/out/assets/"
+          ls -la "$RUNNER_TEMP/out" public/assets/${{ matrix.folder }}
+      - name: Checks
+        if: steps.want.outputs.yes
+        env:
+          ARMOURY_TMP: ${{ runner.temp }}/armoury
+        run: |
+          export PATH="$RUNNER_TEMP/blender/bin:$PATH"
+          python3 apps/slowburn/blender/weapons/check.py
+          pnpm -s exec vitest run tests/unit/slowburn/armoury.test.ts
+      - name: Pictures, old beside new
+        if: always() && steps.want.outputs.yes
+        working-directory: apps/slowburn
+        env:
+          ARMOURY_TMP: ${{ runner.temp }}/armoury
+        run: |
+          export PATH="$RUNNER_TEMP/blender/bin:$PATH"
+          R="$RUNNER_TEMP/out/review"
+          python3 blender/weapons/review.py ${{ matrix.views }} --quick --w 1400 --out "$R/new"
+          ARMOURY_PUB="$RUNNER_TEMP/old" python3 blender/weapons/review.py ${{ matrix.views }} --quick --w 1400 --out "$R/old"
+          python3 blender/weapons/review.py ${{ matrix.views }} --spp 48 --w 1400 --out "$R/cycles" | grep -E "shot|Error" || true
+          ls -R "$R" | head -60
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && steps.want.outputs.yes
+        with:
+          name: models-${{ matrix.set }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14

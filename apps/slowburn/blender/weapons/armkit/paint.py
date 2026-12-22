@@ -9,7 +9,7 @@ import fnmatch
 import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from . import native
+from . import lettering, native
 from .bake import _nearest
 
 FONTS = {'anton': '/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf',
@@ -128,15 +128,19 @@ _glyphs = {}
 def text_mask(s, font, px=160, pad=8, spacing=0):
     k = (s, font, px, spacing)
     if k not in _glyphs:
-        f = ImageFont.truetype(FONTS.get(font, font), px)
-        if spacing:
-            w = sum(f.getlength(ch) + spacing * px for ch in s); im = Image.new('L', (int(w) + pad * 2, int(px * 1.5))); d = ImageDraw.Draw(im); x = pad
-            for ch in s:
-                d.text((x, pad), ch, 255, font=f); x += f.getlength(ch) + spacing * px
-        else:
-            bb = f.getbbox(s); im = Image.new('L', (bb[2] - bb[0] + pad * 2, int(px * 1.6))); ImageDraw.Draw(im).text((pad - bb[0], pad), s, 255, font=f)
-        bb = im.getbbox(); im = im.crop((bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2)); _glyphs[k] = np.asarray(im, np.float32) / 255
+        _glyphs[k] = lettering.drawn(k, lambda: _draw_text(s, font, px, pad, spacing))
     return _glyphs[k]
+
+
+def _draw_text(s, font, px, pad, spacing):
+    f = ImageFont.truetype(FONTS.get(font, font), px)
+    if spacing:
+        w = sum(f.getlength(ch) + spacing * px for ch in s); im = Image.new('L', (int(w) + pad * 2, int(px * 1.5))); d = ImageDraw.Draw(im); x = pad
+        for ch in s:
+            d.text((x, pad), ch, 255, font=f); x += f.getlength(ch) + spacing * px
+    else:
+        bb = f.getbbox(s); im = Image.new('L', (bb[2] - bb[0] + pad * 2, int(px * 1.6))); ImageDraw.Draw(im).text((pad - bb[0], pad), s, 255, font=f)
+    bb = im.getbbox(); return np.asarray(im.crop((bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2)), np.float32) / 255
 
 
 def sample(img, x, y, blur=0.0):

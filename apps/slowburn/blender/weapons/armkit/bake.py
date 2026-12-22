@@ -95,6 +95,62 @@ def bake(builds, size, key, ao=0.05, cav=0.006, edge=0.004, bevel=0.0015, spp=16
     return res
 
 
+def evaluated(ob, dg):
+    """Triangles of an object with its modifiers, in world space: positions and corner normals."""
+    e = ob.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); n = len(me.loop_triangles); v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); t = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get('vertices', t); l = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get('loops', l); c = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', c); W = np.array(ob.matrix_world); A = W[:3, :3]
+    P = v.reshape(-1, 3)[t].reshape(-1, 3, 3) @ A.T + W[:3, 3]; N = c.reshape(-1, 3)[l].reshape(-1, 3, 3) @ np.linalg.inv(A); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); e.to_mesh_clear()
+    return (P[:, ::-1], N[:, ::-1]) if np.linalg.det(A) < 0 else (P, N)
+
+
+def bake_high(builds, objs, size, key, ao=0.05, cav=0.006, edge=0.004, bevel=0.0015, spp=16, nspp=8, spacing=6.0):
+    """Cycles, selected to active: from the bevelled high poly (the live objects of model_bpy.build) onto Blender's low poly.
+    The high poly is evaluated and joined for the job, because Blender starts Cycles afresh for every selected object. Occlusion,
+    cavity and normals see the assembled model; the edge mask sees every part on its own. The normals also pass through the Bevel
+    node, which adds the weld line where parts meet. Rays start on a cage that stands off as far as each part needs."""
+    import bpy
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising = False; sc.render.threads_mode = 'AUTO'
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new('w')
+    side = int(np.ceil(np.sqrt(len(builds)))); inv = lambda q: np.stack([q[..., 0], q[..., 2], -q[..., 1]], -1); L = dict(P=[], N=[], UV=[], D=[], X=[]); H = dict(P=[], N=[], X=[]); dg = bpy.context.evaluated_depsgraph_get(); part = 0; parts = 0
+    for i, b in enumerate(builds):
+        o = np.array([(i % side) * spacing, 0, (i // side) * spacing]); m = ~b['slave']; apart = lambda k: np.stack([k % 12, (k // 12) % 12, k // 144], -1) * (spacing * .75)
+        L['P'].append(b['P'][m] + o); L['N'].append(b['N'][m]); L['UV'].append(b['uv'][m]); L['D'].append(b['dev'][m]); L['X'].append(apart(b['item'][m] + part) - o)
+        for it, (ob, _) in enumerate(objs[b['name']]):
+            p, n = evaluated(ob, dg); p = p - n * (bevel * .012 * (it % 7))      # parts that share a surface: a hair apart, or they shade each other
+            H['P'].append(inv(p) + o); H['N'].append(inv(n)); H['X'].append(np.tile(apart(np.array(it + part)) - o, (len(p), 1))); parts += 1
+        part += len(objs[b['name']])
+    L, H = ({k: np.concatenate(v) for k, v in q.items()} for q in (L, H)); m = bpy.data.materials.new('bake high'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial')
+    t = bpy.data.materials.new('bake low'); t.use_nodes = True; tx = t.node_tree.nodes.new('ShaderNodeTexImage'); t.node_tree.nodes.active = tx; made = []
+    e = nt.nodes.new('ShaderNodeEmission'); c = nt.nodes.new('ShaderNodeCombineColor'); nt.links.new(c.outputs[0], e.inputs[0]); d = nt.nodes.new('ShaderNodeBsdfDiffuse'); bv = nt.nodes.new('ShaderNodeBevel'); bv.samples = 8; bv.inputs['Radius'].default_value = bevel; nt.links.new(bv.outputs[0], d.inputs['Normal']); A = []
+    for i, (dist, inside) in enumerate(((ao, False), (cav, False), (edge, True))):
+        n = nt.nodes.new('ShaderNodeAmbientOcclusion'); n.samples = 2; n.inside = inside; n.inputs['Distance'].default_value = dist; A.append(n.outputs['AO'])
+
+    for v in objs.values():                                # the live parts stand in the same place: out of the way
+        for ob, _ in v:
+            ob.hide_render = True
+
+    def stage(on, off):
+        z = np.zeros((len(H['P']), 3, 2)); s = [soup_object('high', H['P'] + H['X'][:, None] * off, H['N'], z), soup_object('low', L['P'] + L['X'][:, None] * off, L['N'], L['UV']), soup_object('cage', L['P'] + L['N'] * L['D'][:, None, None] + L['X'][:, None] * off, L['N'], L['UV'])]
+        for ray in ('camera', 'diffuse', 'glossy', 'transmission', 'volume_scatter', 'shadow'):       # the low poly lies on the high one: it must not shade it
+            setattr(s[1], f'visible_{ray}', False)
+        s[0].data.materials.append(m); s[1].data.materials.append(t); s[2].hide_render = True; bpy.ops.object.select_all(action='DESELECT'); s[0].select_set(True); s[1].select_set(True); bpy.context.view_layer.objects.active = s[1]; made.append(s); return s
+
+    def run(kind, samples, s, cage):
+        nt.links.new((e if kind == 'EMIT' else d).outputs[0], out.inputs['Surface']); img = bpy.data.images.new('bake', s, s, alpha=True, float_buffer=True, is_data=True); img.pixels.foreach_set(np.full(s * s * 4, -9.0, np.float32)); tx.image = img; sc.cycles.samples = samples; sc.render.bake.normal_space = 'TANGENT'
+        bpy.ops.object.bake(type=kind, margin=0, use_clear=False, use_selected_to_active=True, use_cage=True, cage_object=cage.name, max_ray_distance=0.0)
+        px = np.empty(s * s * 4, np.float32); img.pixels.foreach_get(px); tx.image = None; bpy.data.images.remove(img); return px.reshape(-1, 4)[:, :3].copy()
+
+    def clear():
+        for x in made.pop():
+            me = x.data; bpy.data.objects.remove(x); bpy.data.meshes.remove(me)
+    s = stage('together', 0.0); nt.links.new(A[0], c.inputs[0]); nt.links.new(A[1], c.inputs[1]); a = run('EMIT', spp, size, s[2]); n = run('NORMAL', nspp, size, s[2]); clear(); s = stage('apart', 1.0); nt.links.new(A[2], c.inputs[0]); g = run('EMIT', max(spp // 2, 4), size, s[2]); clear()
+    ok = (a[:, 0] > -1) & (n[:, 0] > -1) & (g[:, 0] > -1); hit = ok & (np.abs(n).sum(1) > 1e-4); ids = _nearest(hit, size); a = a[ids]; n = n[ids]; g = g[ids]; print(f'baked {parts} high-poly parts ({len(H["P"])} triangles) onto {len(L["P"])}; rays that found nothing: {1 - hit.sum() / max(ok.sum(), 1):.2%}')
+    for v in objs.values():
+        for ob, _ in v:
+            ob.hide_render = False
+    bpy.data.materials.remove(m); bpy.data.materials.remove(t); return dict(ao=np.clip(a[:, 0], 0, 1).astype(np.float32), cav=np.clip(a[:, 1], 0, 1).astype(np.float32), edge=np.clip(1 - g[:, 0], 0, 1).astype(np.float32), nrm=(n * 2 - 1).astype(np.float32), ok=ok)
+
+
 def _nearest(ok, size):
     """Flat index of the closest valid texel, for every texel."""
     from scipy.ndimage import distance_transform_edt

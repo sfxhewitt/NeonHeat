@@ -209,10 +209,12 @@ class Part:
         self.smooth = smooth; self.tag = tag; self.dens = dens
         self.mst = list(mst) if mst is not None else [-1] * len(self.F)
         # face class: 2 = rim. Two rims only blend below `rsm` degrees, so cut corners stay crisp while chamfers stay soft.
-        self.K = list(K) if K is not None else [0] * len(self.F); self.rsm = rsm; self.flat = False   # flat: open sheet close to a surface, no edge wear
+        self.K = list(K) if K is not None else [0] * len(self.F); self.rsm = rsm; self.rec = None; self.X = np.eye(4); self.fns = []; self.partial = False     # how Blender builds it (model_bpy.py): recipe, placement since, free-form edits
+        self.flat = False   # flat: open sheet close to a surface, no edge wear
 
     def copy(self):
-        return Part(self.V.copy(), self.F, [u.copy() for u in self.U], self.C, self.M, self.smooth, self.tag, self.dens, self.mst, self.K, self.rsm)
+        p = Part(self.V.copy(), self.F, [u.copy() for u in self.U], self.C, self.M, self.smooth, self.tag, self.dens, self.mst, self.K, self.rsm)
+        p.rec = self.rec; p.X = self.X.copy(); p.fns = list(self.fns); p.flat = self.flat; p.partial = self.partial; return p
 
     def limit(self, f, g):
         return math.cos(math.radians(min(self.smooth, self.rsm) if self.K[f] == 2 and self.K[g] == 2 else self.smooth)) - 1e-6
@@ -244,7 +246,7 @@ class Part:
         return self
 
     def tf(self, m):
-        self.V = self.V @ m[:3, :3].T + m[:3, 3]
+        self.V = self.V @ m[:3, :3].T + m[:3, 3]; self.X = m @ self.X
         if np.linalg.det(m[:3, :3]) < 0:
             self.flip()
         return self
@@ -256,7 +258,7 @@ class Part:
         return self.tf(R(axis, deg, at))
 
     def deform(self, fn):
-        self.V = np.array([fn(*p) for p in self.V], float); return self
+        self.V = np.array([fn(*p) for p in self.V], float); self.fns.append((self.X, fn)); self.X = np.eye(4); return self
 
     def named(self, tag):
         self.tag = tag; return self
@@ -274,7 +276,7 @@ class Part:
     def drop(self, where):
         """Remove faces nobody can see: where(normal, centroid) -> bool."""
         n = self.normals(); keep = [i for i in range(len(self.F)) if not where(unit(n[i]), self.V[list(self.F[i])].mean(0))]
-        old = {o: k for k, o in enumerate(keep)}
+        old = {o: k for k, o in enumerate(keep)}; self.partial |= len(keep) < len(self.F)
         self.mst = [old.get(self.mst[i], -1) if self.mst[i] >= 0 else -1 for i in keep]
         self.F = [self.F[i] for i in keep]; self.U = [self.U[i] for i in keep]
         self.C = [self.C[i] for i in keep]; self.M = [self.M[i] for i in keep]; self.K = [self.K[i] for i in keep]
@@ -392,6 +394,7 @@ def plate(out, w, c=1.5, holes=(), axis='x', mat='steel', rim=None, share=True, 
     for i in rims:
         K[i] = 2
     part = Part(v, F, U, C, M, smooth, tag, dens, mst, K, rsm)
+    part.rec = dict(kind='plate', out=p, holes=hs, h=(h0, h1), c=c, cs=cs, hc=c * kh if c > 0 else 0.0, axis=axis, back=back); part.partial = not back
     if back:
         part.fix()
     elif np.mean(part.normals()[0] * np.sign(1)) and part.normals()[0][hcol] < 0:
@@ -467,7 +470,7 @@ def loft(secs, caps=(True, True), smooth=40, mat='steel', tag='', dens=1.0, shar
             F.append(f if e == 1 else f[::-1])
             pts = q if e == 1 else q[::-1]
             U.append(np.column_stack([(pts - o) @ ax, (pts - o) @ ay])); C.append(c); M.append(cap_mat or mat); mst.append(-1); c += 1
-    p = Part(P.reshape(-1, 3), F, U, C, M, smooth, tag, dens, mst)
+    p = Part(P.reshape(-1, 3), F, U, C, M, smooth, tag, dens, mst); p.rec = dict(kind='loft', rings=P.copy(), loop=loop, caps=tuple(caps))
     q = p.copy(); q.V = q.V - q.V.mean(0)               # measured about the middle, so a missing cap cannot fool it
     if q.volume() < 0:
         p.flip()
@@ -539,7 +542,7 @@ def lathe(prof, n=16, axis='z', at=(0, 0, 0), rep=1, smooth=40, mat='steel', tag
         v = v[:, [1, 2, 0]]
     elif axis == 'x':
         v = v[:, [2, 0, 1]]
-    p = Part(v, F, U, C, M, smooth, tag, dens, mst)
+    p = Part(v, F, U, C, M, smooth, tag, dens, mst); p.rec = dict(kind='lathe', prof=P, n=n, axis=axis, phase=phase, sx=sx, sy=sy)
     return p.move(*at)
 
 

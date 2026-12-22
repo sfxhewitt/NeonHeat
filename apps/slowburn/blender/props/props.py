@@ -49,7 +49,7 @@ def main():
         return defs
     def extra(tmp, builds):
         pipeline.dump(f'{tmp}/props.json', table(builds)); return [f'{tmp}/props.json']
-    builds, _ = pipeline.build('props', models, PRESETS, a, out, QUALITY, BAKE, extra=extra)
+    builds, _ = pipeline.build('props', models, PRESETS, a, out, QUALITY, BAKE, extra=extra, table=table)
     if a.geo:
         for k, d in table(builds).items():
             print(f'{k:16s} {d["shape"]:9s} {np.round(d["half"], 3)} {d["mass"]} kg')

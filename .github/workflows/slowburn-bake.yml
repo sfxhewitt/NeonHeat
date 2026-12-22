@@ -5,7 +5,7 @@ name: SLOWBURN light bake
 # Download the artifacts and copy them to apps/slowburn/public/assets/levels/<level>/.
 on:
   push:
-    branches: ['bake/**']
+    branches: ['bake/**', '!bake/models/**']
 
 permissions:
   contents: read

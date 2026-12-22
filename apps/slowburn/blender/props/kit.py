@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from armkit.geo import *
-from armkit import native
+from armkit import lettering, native
 from armkit.paint import lin, ss, edge_aa
 
 
@@ -94,6 +94,10 @@ def channels(p):
 
 
 def ui_screen():
+    return lettering.drawn('ui_screen', _ui_screen)
+
+
+def _ui_screen():
     """Something for a security desk to look at: floor plan, traffic, and a cat."""
     from PIL import Image, ImageDraw, ImageFont
     from armkit.paint import FONTS
@@ -124,7 +128,7 @@ def rock(rx, ry, rz, seed, mat, cuts, tag, smooth=28):
     F, U, V_ = [], [], pts * [rx, ry, rz]
     for e, ss_ in groups.items():
         ids = np.unique(np.concatenate(ss_)); p = V_[ids]; n = unit(np.array(e[:3]) / [rx, ry, rz]); c = p.mean(0); a = unit(p[0] - c); b_ = np.cross(n, a); an = np.arctan2((p - c) @ b_, (p - c) @ a); ids = ids[np.argsort(an)]; F.append(list(ids)); U.append(np.column_stack([(V_[ids] - c) @ a, (V_[ids] - c) @ b_]))
-    p = Part(V_, F, U, list(range(len(F))), [mat] * len(F), smooth, tag); return p.fix()
+    p = Part(V_, F, U, list(range(len(F))), [mat] * len(F), smooth, tag); p.rec = dict(kind='hull', pts=V_.copy()); return p.fix()
 
 
 def leaf_veins():
@@ -198,6 +202,10 @@ def _ft(n, s):
 
 
 def vend_window():
+    return lettering.drawn('vend_window', _vend_window)
+
+
+def _vend_window():
     """Five shelves of lit bottles and cans, price tickets, one gap where somebody got lucky."""
     W, H = 570, 1080; im, d = _im(W, H, (112, 142, 176, 255)); rs = np.random.RandomState(8); cols = [(240, 40, 120), (30, 190, 240), (250, 190, 30), (60, 200, 110), (150, 80, 240), (240, 90, 40), (245, 245, 250)]
     for r in range(5):
@@ -215,10 +223,18 @@ def vend_window():
 
 
 def vend_header():
+    return lettering.drawn('vend_header', _vend_header)
+
+
+def _vend_header():
     im, d = _im(800, 224, (170, 14, 92, 255)); d.polygon([(0, 224), (260, 0), (420, 0), (160, 224)], fill=(206, 30, 120)); d.text((40, 4), 'GLUG', font=_ft('anton', 150), fill=(255, 255, 255)); d.text((420, 34), 'DRINKS', font=_ft('anton', 66), fill=(255, 240, 120)); d.text((420, 116), 'OF SOME KIND', font=_ft('anton', 58), fill=(255, 255, 255)); return np.asarray(im, np.float32) / 255
 
 
 def vend_panel():
+    return lettering.drawn('vend_panel', _vend_panel)
+
+
+def _vend_panel():
     im, d = _im(156, 580, (16, 18, 24, 255)); d.rectangle((14, 16, 142, 96), fill=(10, 60, 70)); d.text((22, 26), '1.80', font=_ft('mono', 44), fill=(120, 255, 240))
     for r in range(4):
         for c in range(3):
