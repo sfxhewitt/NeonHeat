@@ -234,6 +234,10 @@ def make_baked_group(level, dir_, data, tmp):
             a = n.add('ShaderNodeVectorMath', operation='ADD')
             n.link(e, a.inputs[0]), n.link(scaled(n, c.outputs[0], sp.outputs[gr['channel']]), a.inputs[1])
             e = a.outputs[0]
+    # gates, prints and parts that were never baked: light from the probes, kept in the colour attribute `probe`
+    u = n.add('ShaderNodeSeparateXYZ', location=(-1100, 500))
+    n.link(uv, u.inputs[0])
+    e = n.mix(n.math('LESS_THAN', u.outputs[0], 0.0), e, n.attr('probe').outputs['Color'])
     o = n.add('NodeGroupOutput', location=(400, 0))
     n.link(scaled(n, e, switch(n)), o.inputs[0])
 
@@ -264,14 +268,26 @@ def level_materials(used, tmp):
     return out
 
 
-def _quiet(mt):
-    """Glowing things are seen, but their light comes from the lamps: no second helping through bounces."""
+def _light_prints(mt):
+    import bpy
     n = mats._N(mt.node_tree)
-    em = next((x for x in mt.node_tree.nodes if x.type == 'EMISSION'), None)
-    if em:
-        lp = n.add('ShaderNodeLightPath')
-        src = em.inputs[1].links[0].from_socket
-        n.link(n.math('MULTIPLY', src, n.math('SUBTRACT', 1.0, lp.outputs['Is Diffuse Ray'])), em.inputs[1])
+    bs = next(x for x in mt.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')
+    e = n.add('ShaderNodeVectorMath', operation='MULTIPLY')
+    n.link(bs.inputs['Base Color'].links[0].from_socket, e.inputs[0])
+    n.link(n.add('ShaderNodeGroup', node_tree=bpy.data.node_groups['Baked light']).outputs[0], e.inputs[1])
+    n.link(e.outputs[0], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = 1.0
+    mt.cycles.emission_sampling = 'NONE'
+
+
+def _quiet(mt):
+    """Glowing things are only seen: their light comes from the stand-ins, some of which sit inside the glass. So they must not block
+    that light, nor add a second helping through bounces."""
+    n = mats._N(mt.node_tree)
+    em, out = (next(x for x in mt.node_tree.nodes if x.type == k) for k in ('EMISSION', 'OUTPUT_MATERIAL'))
+    lp, mx, clear = n.add('ShaderNodeLightPath'), n.add('ShaderNodeMixShader'), n.add('ShaderNodeBsdfTransparent')
+    n.link(n.math('MAXIMUM', lp.outputs['Is Camera Ray'], n.math('MAXIMUM', lp.outputs['Is Glossy Ray'], lp.outputs['Is Transmission Ray'])), mx.inputs[0])
+    n.link(clear.outputs[0], mx.inputs[1]), n.link(em.outputs[0], mx.inputs[2]), n.link(mx.outputs[0], out.inputs[0])
     return mt
 
 
@@ -299,23 +315,34 @@ def _match(level, parts, dir_, tmp):
     return out, hit / max(seen, 1)
 
 
-def _probe_colour(dir_, data):
-    """Baked light at a point, from the installed probe volume: (colour, which way it leans)."""
-    d = data['probes']
-    v = np.fromfile(os.path.join(dir_, d['file']), '<f2').astype(float)
-    nx, ny, nz = d['dims']
-    v = v.reshape(4, nz, ny, nx, 4)
-    col = np.array([np.array(g['color']) * g['max'] for g in data['groups']])
+class Probes:
+    """Baked light in mid-air, from the installed probe volume: what the game uses for everything without a lightmap."""
 
-    def at(p):
-        q = np.array([p[0], p[2], -p[1]])
-        i = np.clip(np.round((q - d['min']) / d['step']).astype(int), 0, np.array(d['dims']) - 1)
-        s = v[:, i[2], i[1], i[0]]
-        c = np.maximum(s[:3, 0], 0) + s[3, :3] @ col
+    def __init__(self, dir_, data):
+        d = data['probes']
+        nx, ny, nz = d['dims']
+        self.v = np.fromfile(os.path.join(dir_, d['file']), '<f2').astype(float).reshape(4, nz, ny, nx, 4)
+        self.lo, self.step = np.array(d['min']), np.array(d['step'])
+        self.groups = np.array([np.array(g['color']) * g['max'] for g in data['groups']])
+
+    def _read(self, p):
+        from scipy.ndimage import map_coordinates
+        q = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1)
+        at = ((q - self.lo) / self.step).T[::-1]
+        return np.stack([np.stack([map_coordinates(self.v[i, ..., k], at, order=1, mode='nearest') for k in range(4)], -1) for i in range(4)])
+
+    def on(self, p, n):
+        """Light arriving at points p on surfaces facing n."""
+        s = self._read(p + n * 0.14)
+        k = np.c_[np.ones(len(n)), n[:, 0], n[:, 2], -n[:, 1]]
+        return np.maximum(np.stack([(s[i] * k).sum(1) for i in range(3)], 1), 0) + np.maximum(s[3, :, :3], 0) @ self.groups
+
+    def at(self, p):
+        """(colour, which way it leans) at one point."""
+        s = self._read(np.asarray(p, float)[None])[:, 0]
+        c = np.maximum(s[:3, 0], 0) + np.maximum(s[3, :3], 0) @ self.groups
         lean = s[:3, 1:].sum(0) / max(c.sum(), 1e-6)
         return c, np.array([lean[0], -lean[2], lean[1]])
-
-    return at
 
 
 def level_file(level, path=None, installed=None):
@@ -336,6 +363,7 @@ def level_file(level, path=None, installed=None):
                 data = json.load(f)
             luv, share = _match(level, static, dir_, tmp)
             make_baked_group(level, dir_, data, tmp)
+            probes = Probes(dir_, data)
         else:
             sc['baked_light'] = 0.0
         solid = [p for p in st.parts if p.kind == 'static' or p.kind.startswith('gate_')]
@@ -343,6 +371,8 @@ def level_file(level, path=None, installed=None):
         atlas = mats.atlas()[1]
         pic = picture(atlas, tmp, True, alpha=True) if atlas else None
         extra = {'emit': _quiet(mats.emission_material()), 'screen': _quiet(mats.screen_material(picture=pic)), 'decal': mats.screen_material(True, picture=pic), 'glass': mats.glass_material(), 'mirror': mats.glass_material(mirror=True)}
+        if baked:
+            _light_prints(extra['decal'])
         for k, v in extra.items():
             v.name = {'emit': 'neon', 'screen': 'lit signage', 'decal': 'printed signage', 'glass': 'glass', 'mirror': 'mirror'}[k]
         root = collection(level.title)
@@ -374,7 +404,14 @@ def level_file(level, path=None, installed=None):
             uvs = {'tile': np.concatenate(tile)[g.t]}
             if baked:
                 uvs['lightmap'] = light
-            ob = scene.mesh_object(name[:60], g.v - foot, g.n, g.t, uvs, {'col': g.c}, slots, idx)
+            cols = {'col': g.c}
+            if baked:
+                lost = np.zeros(len(g.v), bool)
+                lost[g.t[(light < 0).any((1, 2))]] = True
+                if lost.any() and any(p.kind != 'emit' for p in ps):
+                    cols['probe'] = np.c_[np.zeros((len(g.v), 3)), np.ones(len(g.v))]
+                    cols['probe'][lost, :3] = probes.on(g.v[lost], g.n[lost])
+            ob = scene.mesh_object(name[:60], g.v - foot, g.n, g.t, uvs, cols, slots, idx)
             ob.location = foot
             move(ob, collection(place.replace('gate_', 'gate '), root))
             count += 1
@@ -384,7 +421,7 @@ def level_file(level, path=None, installed=None):
             ob.matrix_world = Matrix(np.block([[p.r, np.asarray(p.pos, float)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]).tolist())
             ob.visible_shadow = False
             move(ob, collection('breakable glass', root))
-        _props(level, root, tmp, _probe_colour(dir_, data) if baked else None)
+        _props(level, root, tmp, probes.at if baked else None)
         # lamps: exactly what the baker used
         before = set(bpy.data.objects)
         scene.add_lights(level)
@@ -421,8 +458,8 @@ def level_file(level, path=None, installed=None):
         _gameplay(level, root)
         r, cy = sc.render, sc.cycles
         r.resolution_x, r.resolution_y = 1912, 880
-        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 64, True, True
-        cy.sample_clamp_indirect = 4.0
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling, cy.transparent_max_bounces = 64, True, True, 16
+        cy.sample_clamp_indirect, cy.use_light_tree = 4.0, True
         try:  # with the light baked, bounces would count it twice
             cy.diffuse_bounces = 0
             _driven(cy, 'diffuse_bounces', '3 * (1 - b)')
@@ -433,6 +470,8 @@ def level_file(level, path=None, installed=None):
         note(_LEVEL_NOTE.format(title=level.title, sub=level.subtitle, objects=count, baked='1 (as baked for the game)' if baked else '0 (no bake was installed when this was saved)'))
         save(path)
     print(f'  {count} objects, {sum(len(p.geo.t) for p in st.parts)} triangles, {len(st.emitters)} lamps, {len(level.views)} cameras' + (f'; {share * 100:.1f}% of the baked vertices found their place' if baked else '; no baked light'), flush=True)
+    if baked and share < 0.98:
+        print(f'  ! The level script has changed since the installed bake: {(1 - share) * 100:.0f}% of that bake no longer fits, and changed parts show only rough light while baked_light is 1. Save this file again after the next bake.', flush=True)
     level._scene = None
     return path
 

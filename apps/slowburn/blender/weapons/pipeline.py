@@ -39,7 +39,7 @@ def _cached(key, builds, objs, size, o):
     for b in builds:
         for k in ('P', 'N', 'uv', 'slave', 'item', 'dev'):
             h.update(np.ascontiguousarray(np.round(b[k].astype(float), 6)).tobytes())
-    h.update(f'{size} {sorted(o.items())} high 2'.encode()); path = f'{bake.CACHE}/high_{key}_{h.hexdigest()[:16]}.npz'
+    h.update(f'{size} {sorted(o.items())} high 3'.encode()); path = f'{bake.CACHE}/high_{key}_{h.hexdigest()[:16]}.npz'
     if os.path.exists(path):
         with np.load(path) as d:
             return {k: d[k] for k in d.files}

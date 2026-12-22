@@ -48,25 +48,25 @@ def collection(name, parent=None, hidden=False):
 # ---------------------------------------------------------------- base meshes (local axes, metres)
 def _plate(r, u):
     """Outline in x, y; thickness along z. Returns (mesh, local -> part matrix)."""
-    lo, hi = -r['h'][1] * u, -r['h'][0] * u; bm = bmesh.new(); w = bm.edges.layers.float.new('bevel_weight_edge')
+    sg = -1 if r['axis'] == 'x' else 1; lo, hi = sorted((sg * r['h'][0] * u, sg * r['h'][1] * u)); near = 0 if sg < 0 else 2; bm = bmesh.new(); w = bm.edges.layers.float.new('bevel_weight_edge')
     f = bm.faces.new([bm.verts.new((a * u, b * u, lo)) for a, b in r['out']]); front = list(f.edges)
     up = bmesh.ops.extrude_face_region(bm, geom=[f], use_keep_orig=True); top = [v for v in up['geom'] if isinstance(v, bmesh.types.BMVert)]; bmesh.ops.translate(bm, vec=(0, 0, hi - lo), verts=top)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); s = set(top)
     for e in bm.edges:
         k = sum(v in s for v in e.verts)
-        if k == 0 or (k == 2 and r['back']):              # the edges round both flat sides (only the near side of an open plate)
+        if k == near or (k != 1 and r['back']):              # the edges round both flat sides (only the near side of an open plate)
             e[w] = 1.0
     assert len(front) == len(r['out'])
-    me = bpy.data.meshes.new('plate'); bm.to_mesh(me); bm.free(); a, b, h = _AX[r['axis']]; p = np.zeros((3, 3)); p[a, 0] = p[b, 1] = 1; p[h, 2] = -1
+    me = bpy.data.meshes.new('plate'); bm.to_mesh(me); bm.free(); a, b, h = _AX[r['axis']]; p = np.zeros((3, 3)); p[a, 0] = p[b, 1] = 1; p[h, 2] = sg
     return me, m4(p)
 
 
 def _cutter(r, hole, u):
     """A hole's outline as a solid that flares out at the surface: one cut gives the hole and its chamfer."""
-    q = np.asarray(hole, float); q = q[::-1] if area2(q) < 0 else q; hc = r['hc']; e = .5 * max(hc, .2) + .2; lo, hi = -r['h'][1], -r['h'][0]; g = lambda d: inset(q, -d)
-    rows = [(lo - e, g(hc + e if hc else 0)), (lo + hc, q)] if hc else [(lo - e, q)]
-    rows += [(hi - hc, q), (hi + e, g(hc + e))] if hc and r['back'] else [(hi + e, q)]
-    return _bridge([np.column_stack([k, np.full(len(k), z)]) * u for z, k in rows], False, (True, True), 'cutter')
+    q = np.asarray(hole, float); q = q[::-1] if area2(q) < 0 else q; hc = r['hc']; e = .5 * max(hc, .2) + .2; h0, h1 = r['h']; sg = -1 if r['axis'] == 'x' else 1; g = inset(q, -(hc + e))
+    rows = [(h1 + e, g), (h1 - hc, q)] if hc else [(h1 + e, q)]
+    rows += [(h0 + hc, q), (h0 - e, g)] if hc and r['back'] else [(h0 - e, q)]
+    return _bridge([np.column_stack([k, np.full(len(k), sg * h)]) * u for h, k in rows], False, (True, True), 'cutter')
 
 
 def _bridge(rings, loop, caps, name):
@@ -140,7 +140,7 @@ class Source:
     """One part: Blender object, modifiers, and the two settings of them."""
 
     def __init__(self, p, name, unit, radius, col, cut_col):
-        r = p.rec; self.p = p; self.unit = unit; self.kind = r['kind'] if r else 'mesh'; self.low, self.high = [], []; self.flipped = False
+        r = p.rec; self.p = p; self.unit = unit; self.kind = r['kind'] if r else 'mesh'; self.low, self.high = [], []; self.flipped = self.turned = False; self.double = self.kind == 'mesh' and len({frozenset(tuple(q) for q in np.round(p.V[list(f)], 4)) for f in p.F}) < len(p.F)
         if self.kind == 'plate':
             me, L = _plate(r, unit)
         elif self.kind == 'loft':
@@ -247,8 +247,13 @@ class Source:
             else:                                         # a piece of a flat face: the layout is a plane too
                 A = np.column_stack([Q - Q.mean(0), np.ones(len(Q))]); s, *_ = np.linalg.lstsq(A, np.asarray(p.U[i]), rcond=None); U[k] = np.column_stack([P - Q.mean(0), np.ones(len(P))]) @ s
         ok = ref >= 0; neg = sign[ok] < 0
-        if ok.any() and neg.mean() > .5:
-            self.flipped = True
+        if ok.any() and (neg.mean() > .5) != det and not self.turned:   # came out inside out (Blender cannot know, on an open form): turn it, start again
+            self.turned = True; screw = self.ob.modifiers.get('Lathe')
+            if screw:
+                screw.use_normal_flip = not screw.use_normal_flip
+            for q in {self.ob.data, *[v for _, key, v in self.low + self.high if key == 'data']} if not screw else ():
+                q.flip_normals()
+            bpy.data.meshes.remove(me); return self.lowpoly()
         self.report = (int((~ok).sum()), float(sum(np.linalg.norm(.5 * np.sum(np.cross(V[F[k]], np.roll(V[F[k]], -1, 0)), 0)) for k in np.nonzero(ok)[0])), float(pa.sum()), int((neg != self.flipped).sum()))
         # hard edges where the part script says so, then Blender's weighted normals over the rest
         for poly in me.polygons:

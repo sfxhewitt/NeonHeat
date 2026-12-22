@@ -115,8 +115,8 @@ def bake_high(builds, objs, size, key, ao=0.05, cav=0.006, edge=0.004, bevel=0.0
     for i, b in enumerate(builds):
         o = np.array([(i % side) * spacing, 0, (i // side) * spacing]); m = ~b['slave']; apart = lambda k: np.stack([k % 12, (k // 12) % 12, k // 144], -1) * (spacing * .75)
         L['P'].append(b['P'][m] + o); L['N'].append(b['N'][m]); L['UV'].append(b['uv'][m]); L['D'].append(b['dev'][m]); L['X'].append(apart(b['item'][m] + part) - o)
-        for it, (ob, _) in enumerate(objs[b['name']]):
-            p, n = evaluated(ob, dg); p = p - n * (bevel * .012 * (it % 7))      # parts that share a surface: a hair apart, or they shade each other
+        for it, (ob, src) in enumerate(objs[b['name']]):
+            p, n = evaluated(ob, dg); p = p + n * (bevel * .05 if src.double else -bevel * .012 * (it % 7))      # both sides of a leaf stand apart; parts that share a surface: a hair apart, or they shade each other
             H['P'].append(inv(p) + o); H['N'].append(inv(n)); H['X'].append(np.tile(apart(np.array(it + part)) - o, (len(p), 1))); parts += 1
         part += len(objs[b['name']])
     L, H = ({k: np.concatenate(v) for k, v in q.items()} for q in (L, H)); m = bpy.data.materials.new('bake high'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial')

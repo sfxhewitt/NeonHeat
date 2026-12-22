@@ -344,7 +344,7 @@ def plate(out, w, c=1.5, holes=(), axis='x', mat='steel', rim=None, share=True, 
     base = 0; ids = []
     for l, k_ in zip(loops, ks):
         n = len(l); rings = []
-        for q, h in [(inset(l, i0 * k_) if i0 > 0 else l, h1 - d0 * k_) for i0, d0 in prof] + [(inset(l, i0 * k_) if i0 > 0 else l, h0 + d0 * k_) for i0, d0 in reversed(prof)]:
+        for q, h in [(inset(l, i0 * k_) if i0 > 0 else l, h1 - d0 * k_) for i0, d0 in prof] + [(inset(l, i0 * k_) if i0 > 0 else l, h0 + d0 * k_ * back) for i0, d0 in reversed(prof)]:
             Vs.append(np.column_stack([q, np.full(n, h)])); rings.append(base); base += n
         ids.append((rings, n))
     # side faces
