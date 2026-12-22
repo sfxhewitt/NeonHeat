@@ -1,0 +1,10 @@
+[
+  { "id": "burn", "name": "Long Fuse", "text": "Slowburn lasts longer.", "max": 3 },
+  { "id": "force", "name": "Heavy Rounds", "text": "Everyone flies further.", "max": 3 },
+  { "id": "plate", "name": "Plating", "text": "Take more before you drop.", "max": 3 },
+  { "id": "hands", "name": "Quick Hands", "text": "Reload faster, shoot faster in Slowburn.", "max": 3 },
+  { "id": "rebound", "name": "Rebound", "text": "Knock-outs refill more Slowburn.", "max": 3 },
+  { "id": "wings", "name": "Long Dive", "text": "Dive further and hang longer.", "max": 2 },
+  { "id": "mags", "name": "Deep Pockets", "text": "Bigger magazines, more spare rounds.", "max": 2 },
+  { "id": "nerves", "name": "Cold Nerves", "text": "Near misses fill your Slowburn.", "max": 2 }
+]
