@@ -47,7 +47,7 @@ jobs:
           sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 fonts-noto-cjk fonts-dejavu-core
           pipx install uv
           uv venv --python 3.13 "$RUNNER_TEMP/blender"
-          uv pip install --python "$RUNNER_TEMP/blender" bpy==5.3.1 numpy==2.5.3 scipy==1.18.1 xatlas==0.0.11 pillow==13.0.0.post1 opencv-python-headless==5.0.0.93 fonttools==4.67.0 brotli==1.2.1 cairocffi==1.7.1
+          uv pip install --python "$RUNNER_TEMP/blender" bpy==5.3.1 "numpy<3" scipy xatlas==0.0.11 "pillow>=12" opencv-python-headless fonttools brotli cairocffi
       - name: Bake
         if: steps.want.outputs.yes
         working-directory: apps/slowburn
