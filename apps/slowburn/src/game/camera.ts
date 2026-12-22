@@ -15,6 +15,8 @@ const _q = new Quaternion();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
+/** Bones the lens must not end up inside: hips, chest, head, thighs and shins. */
+const BODY = [0, 3, 5, 14, 15, 18, 19] as const;
 
 export class CameraRig {
   mode: 'play' | 'title' | 'last' | 'down' = 'play';
@@ -65,9 +67,10 @@ export class CameraRig {
   hides(runner: Runner): boolean {
     if (this.mode !== 'play') return (this.hiding = false);
     const { position: c } = this.camera;
-    const y = clamp(c.y, runner.pos.y + 0.3, runner.pos.y + (runner.state === 'dive' || runner.state === 'slide' ? 0.6 : 1.72));
-    const d = Math.hypot(c.x - runner.chest.x, c.y - y, c.z - runner.chest.z);
-    return (this.hiding = d < (this.hiding ? 0.52 : 0.44));
+    const { p } = runner.animator.pose;
+    let d = 9;
+    for (const b of BODY) d = Math.min(d, Math.hypot(c.x - p[b * 3]!, c.y - p[b * 3 + 1]!, c.z - p[b * 3 + 2]!));
+    return (this.hiding = d < (this.hiding ? 0.54 : 0.44));
   }
   private hiding = false;
 
@@ -140,7 +143,8 @@ export class CameraRig {
 
     // Shoulder: slide the pivot sideways as far as the wall allows, then pull back.
     // With no room to pull back, step out further to the side instead: the shot stays clear of the Runner's hood.
-    const close = dive ? 0 : clamp((C.tightDist - this.dist) / (C.tightDist - 0.4), 0, 1);
+    const near = dive ? C.tightDive : C.tightDist;
+    const close = clamp((near - this.dist) / (near - 0.4), 0, 1);
     const wantSide = C.side * (1 + 0.15 * burn) + close * C.tightSide;
     _w.copy(_r);
     const room = this.clear(this.pivot, _w, wantSide);
@@ -155,7 +159,7 @@ export class CameraRig {
     cam.position.copy(base).addScaledVector(_f, -this.dist);
 
     // No room behind: rise over the shoulder, so the Runner's back does not fill the picture.
-    const tight = close * C.tightLift;
+    const tight = close * (dive ? C.tightDiveLift : C.tightLift);
     let lift = 0;
     if (tight > 0.01) lift = Math.min(tight, this.physics.raycast(cam.position, Y, tight + C.collideR, Mask.Static, this.hit) ? Math.max(0, this.hit.dist - C.collideR) : tight);
     this.rise = damp(this.rise, lift, 9, dt);
@@ -166,7 +170,7 @@ export class CameraRig {
     if (dive) {
       const flat = Math.hypot(runner.chest.x - cam.position.x, runner.chest.z - cam.position.z);
       const low = Math.max(runner.pos.y + C.diveFloor, runner.chest.y + flat * Math.tan(this.fov * (Math.PI / 360) * C.diveFrame - p));
-      sink = Math.max(0, cam.position.y - low);
+      sink = Math.max(0, cam.position.y - low) * (1 - close);
     }
     this.sink = damp(this.sink, sink, sink > this.sink ? 14 : 5, dt);
     cam.position.y -= this.sink;
