@@ -190,9 +190,9 @@ vec4 dropLook(vec2 q, Light l, float pixels) {
   float r = length(q);
   if (r > 1.0) return vec4(0.0);
   vec3 all = l.c + (abs(l.x) + abs(l.y)) * 0.6;
-  float big = smoothstep(2.2, 5.0, pixels);
+  float big = smoothstep(1.7, 3.8, pixels);
   /* a point of light: round, soft, dim */
-  vec3 bead = all * exp(-r * r * 3.2) * (1.0 - r) * 0.85;
+  vec3 bead = mix(vec3(lum(all)), all, 0.40) * vec3(0.80, 0.92, 1.05) * exp(-r * r * 3.4) * (1.0 - r * r) * 0.62;
   if (big <= 0.0) return vec4(bead, 0.0);
   float body = 1.0 - smoothstep(1.0 - min(1.6 / pixels, 0.6), 1.0, r);
   vec2 from = vec2(lum(l.x), lum(l.y)) + vec2(0.02, 0.30) * lum(l.c);
@@ -204,7 +204,7 @@ vec4 dropLook(vec2 q, Light l, float pixels) {
   vec2 g = q - from * 0.52;
   float glint = exp(-dot(g, g) * 46.0);
   float dark = smoothstep(0.25, 0.85, r) * (1.0 - 0.75 * crescent);
-  vec3 c = lit * (crescent * 2.1 + glint * 5.5) + all * rim * 0.7;
+  vec3 c = lit * (crescent * 3.4 + glint * 9.0) + all * rim * 1.1;
   return mix(vec4(bead, 0.0), vec4(c * body, body * (0.05 + 0.60 * dark)), big);
 }
 `;

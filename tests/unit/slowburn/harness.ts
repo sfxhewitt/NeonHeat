@@ -4,7 +4,7 @@ import { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { AudioApi, CharacterView, FrameLook, FxApi, InputApi, InputFrame, LevelId, LoadedLevel, PropDef, RenderApi, ScreenId, Settings, UiAction, UiApi, WeaponView } from '../../../apps/slowburn/src/core/contracts';
 import { createBus } from '../../../apps/slowburn/src/core/events';
 import { createAi } from '../../../apps/slowburn/src/ai';
-import { createAnimator, parseClips } from '../../../apps/slowburn/src/anim';
+import { createAnimator, parseClips, type ExtraBones } from '../../../apps/slowburn/src/anim';
 import { greybox, greyProps } from '../../../apps/slowburn/src/assets/greybox';
 import { Game } from '../../../apps/slowburn/src/game/game';
 import { createPhysics } from '../../../apps/slowburn/src/physics';
@@ -65,10 +65,22 @@ export async function harness(level: LoadedLevel | null = null, seed = 1): Promi
   } catch {
     /* no art yet */
   }
+  // Coat tails and hoods: the same loose bones the real models carry.
+  const loose = new Map<string, ExtraBones | undefined>();
+  const extra = (m: string): ExtraBones | undefined => {
+    if (!loose.has(m)) {
+      try {
+        loose.set(m, JSON.parse(readFileSync(`${root}public/assets/characters/${m}.json`, 'utf8')) as ExtraBones);
+      } catch {
+        loose.set(m, undefined);
+      }
+    }
+    return loose.get(m);
+  };
   const render = fakeRender();
   const game = new Game({
     render, physics, bus, fx, audio, ui, input, props, seed, createAi,
-    createAnimator: (m) => createAnimator(bank, { style: m === 'heavy' || m === 'boss' ? m : 'runner' }),
+    createAnimator: (m) => createAnimator(bank, { style: m, extra: extra(m) }),
     loadLevel: async (_id: LevelId) => level ?? greybox(),
   });
   await game.start();

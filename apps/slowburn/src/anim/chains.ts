@@ -197,6 +197,8 @@ export class Chains {
             }
           }
         }
+        // Length has the last word: the floor may hold a hem back, but cloth never stretches.
+        for (let ci = 0; ci < L.length; ci++) { const c = L[ci]!; for (let k = 1; k < c.n; k++) this.length(c.at + k); }
         const ih = 1 / h;
         for (let ci = 0; ci < L.length; ci++) { const c = L[ci]!; for (let i = (c.at + 1) * 3; i < (c.at + c.n) * 3; i++) V[i] = (X[i]! - O[i]!) * ih * damp; }
       }

@@ -54,7 +54,7 @@ export class PropViews {
   private readonly shapes = new Map<string, Shape[]>();
   private readonly glows: { light: HeldLight; body: number; level: number }[] = [];
   private readonly meshes: { mesh: Mesh; geos: BufferGeometry[] }[] = [];
-  private readonly coarse = new Map<BufferGeometry, [BufferGeometry, BufferGeometry]>();
+  private readonly coarse = new Map<BufferGeometry, BufferGeometry[]>();
 
   constructor(private readonly scene: Scene, private readonly reg: Registry, private readonly mats: () => PropMaterials, private readonly pack: () => PropPack | null, private readonly lights: LightPool, private readonly rows: Rows) {}
 
@@ -91,10 +91,10 @@ export class PropViews {
   }
 
   /** Copies for the mirror and for shadows: small parts folded away. Painted props only, the stand-ins are plain already. */
-  private lods(s: Shape): [BufferGeometry, BufferGeometry] {
-    if (s.kind !== 'painted') return [s.geo, s.geo];
+  private lods(s: Shape): BufferGeometry[] {
+    if (s.kind !== 'painted') return [s.geo, s.geo, s.geo];
     let l = this.coarse.get(s.geo);
-    if (!l) this.coarse.set(s.geo, (l = [simplify(s.geo, s.geo.getIndex(), CFG.props.lod[0], true), simplify(s.geo, s.geo.getIndex(), CFG.props.lod[1], false)]));
+    if (!l) this.coarse.set(s.geo, (l = CFG.props.lod.map((cube, i) => simplify(s.geo, s.geo.getIndex(), cube, i === 0))));
     return l;
   }
 
@@ -122,15 +122,14 @@ export class PropViews {
     const mats = this.mats();
     for (const [kind, list] of lists) {
       const full = herd(list.map((x) => ({ geo: x.shape.geo, row: x.row })));
-      const mirror = herd(list.map((x) => ({ geo: this.lods(x.shape)[0], row: x.row })));
-      const shade = herd(list.map((x) => ({ geo: this.lods(x.shape)[1], row: x.row })));
+      const [mirror, depth, ground] = [0, 1, 2].map((i) => herd(list.map((x) => ({ geo: this.lods(x.shape)[i]!, row: x.row })))) as [BufferGeometry, BufferGeometry, BufferGeometry];
       const mesh = new Mesh(full);
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.name = `props:${kind}`;
-      this.reg.add(mesh, mats[kind] ?? mats.solid, { shapes: { mirror, depth: shade, ground: shade }, reach: { mirror: CFG.props.reach[0], depth: CFG.props.reach[1] } });
+      this.reg.add(mesh, mats[kind] ?? mats.solid, { shapes: { mirror, depth, ground }, reach: { mirror: CFG.props.reach[0], depth: CFG.props.reach[1] } });
       this.scene.add(mesh);
-      this.meshes.push({ mesh, geos: [full, mirror, shade] });
+      this.meshes.push({ mesh, geos: [full, mirror, depth, ground] });
     }
   }
 

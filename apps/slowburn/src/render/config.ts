@@ -43,14 +43,14 @@ interface Config {
   grime: { variation: number; streaks: number; scale: number; foot: number };
   spec: { environment: number; occlusion: number; glint: number; mirrorBoost: number };
   mirror: { strength: number; distortion: number; levels: number; clip: number; reach: number };
-  /** The level's cells (cells.ts): width and height in m, cubes per coarser level of detail, least width and area in blurred passes. */
-  cells: { size: [number, number]; cubes: number[]; signCubes: number[]; bold: [number, number] };
-  /** Cubes (m) that details fold into in the mirror and in shadows; metres past which they drop out of each. */
-  props: { lod: [number, number]; reach: [number, number] };
+  /** The level's cells (cells.ts): width and height in m, cubes per coarser level of detail, and for blurred passes the least width and area, near and beyond `blurFar` m. */
+  cells: { size: [number, number]; cubes: number[]; signCubes: number[]; bold: [number, number][]; blurFar: number };
+  /** Cubes (m) that details fold into in the mirror, in shadows and in grounding; metres past which they drop out of the mirror and of the other two. */
+  props: { lod: [number, number, number]; reach: [number, number] };
   guns: { lod: [number, number]; reach: [number, number] };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
-  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number]; flash: number };
+  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number, number]; flash: number };
   env: { size: number; blend: number };
   neonLoss: number;
   looseLayers: string[];

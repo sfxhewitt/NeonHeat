@@ -92,12 +92,16 @@ export class Bodies {
   private show(c: Ctx, f: Foe): void {
     const r = f.ragdoll!;
     const a = f.anim;
+    // The falling body may bring its own room for the coat bones or not: either way the coat has to follow.
     if (a && a.pose.p.length > r.pose.p.length) {
       a.pose.p.set(r.pose.p);
       a.pose.q.set(r.pose.q);
       a.updateExtras(a.pose, c.dt, wind);
       f.pose = a.pose;
-    } else f.pose = r.pose;
+    } else {
+      f.pose = r.pose;
+      a?.updateExtras(r.pose, c.dt, wind);
+    }
     f.pos.set(r.pelvis.x, r.pelvis.y - 0.12, r.pelvis.z);
     f.chest.set(f.pose.p[9]!, f.pose.p[10]!, f.pose.p[11]!);
     headCentre(f.pose, f.head);

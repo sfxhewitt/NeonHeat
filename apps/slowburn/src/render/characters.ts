@@ -264,14 +264,15 @@ export class Bodies {
         const full = instanced(g, index);
         const mirror = simplify(g, index, CFG.body.lod[0], true);
         const shade = simplify(g, index, CFG.body.lod[1], false);
-        const geos = [full, instanced(mirror, mirror.getIndex()), instanced(shade, shade.getIndex())];
+        const blot = simplify(g, index, CFG.body.lod[2], false);
+        const geos = [full, ...[mirror, shade, blot].map((x) => instanced(x, x.getIndex()))];
         const mesh = new Mesh<BufferGeometry>(full);
         mesh.name = `${id}:${src.name}${kit ? `:${kit}` : ''}`;
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
         const worn = src.name === 'glow' ? lit : mats;
         // Pads and pouches are too small to matter in shadows and puddles: one draw each, not four.
-        this.reg.add(mesh, kit ? { main: worn.main } : worn, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[2] } });
+        this.reg.add(mesh, kit ? { main: worn.main } : worn, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[3] } });
         this.scene.add(mesh);
         pieces.push({ name: src.name, kit, mesh, geos, count: 0, rows });
       }

@@ -44,7 +44,7 @@ bool drop(out vec3 p, out vec3 dir, out float len, out float wide, out float edg
   len = uRain.y * s * uRain.z;
   /* streaks are all alike; hanging drops are mostly tiny, a few fat ones carry the picture */
   float h = fract(aI.y * 5.17 + aI.x);
-  wide = mix(uRain.w * (0.7 + 0.5 * h), 0.0021 + 0.0078 * h * h * h * h, uBurn);
+  wide = mix(uRain.w * (0.7 + 0.5 * h), (close ? 0.0036 : 0.0028) + (close ? 0.0105 : 0.004) * h * h * h, uBurn);
   return edge > 0.002;
 }
 `;
@@ -75,6 +75,7 @@ void main() {
   vS = vec3(corner, 0.0);
   if (kind == 0 || kind == 4) {
     float edge;
+    /* in Slowburn the far rain thins to nothing: only what hangs around the Runner is worth seeing */
     if (!drop(p, dir, len, wide, edge)) GONE
     vec3 to = cameraPosition - p;
     float dist = length(to);
@@ -89,7 +90,7 @@ void main() {
     vS = vec3(corner.x, corner.y * (L * 0.5 + 1.0), L * 0.5);
     phase = wide / (uPx * dist);
     /* a streak spreads the same light over its length */
-    bright = pow(1.0 / fat, mix(1.2, 2.0, uBurn)) * mix(1.0 / (1.0 + L * 0.10), 0.5, uBurn) * smoothstep(0.25, 0.8, dist) * edge * ${R.bright.toFixed(2)};
+    bright = pow(1.0 / fat, mix(1.2, 1.5, uBurn)) * mix(1.0 / (1.0 + L * 0.10), 0.62, uBurn) * smoothstep(0.25, 0.8, dist) * edge * mix(1.0, kind == 4 ? smoothstep(5.2, 2.6, dist) : 0.22, uBurn) * ${R.bright.toFixed(2)};
     Light l = lightAt(p);
     vec3 kd, ke = keyAt(p, kd);
     addLamp(l, kd, ke * inBeam(p));
@@ -302,7 +303,7 @@ export class Weather {
     this.uFront.value.copy(env.eye).addScaledVector(env.ahead, R.close[0] * 0.42);
     const b = env.burn;
     // The shutter follows the world: long streaks at full speed, round drops when it crawls.
-    this.uRain.value.set(this.fallen, R.speed, (R.shutter * (1 - b) + 0.007 * b) * env.scale, R.width * (1 + 2.1 * b));
+    this.uRain.value.set(this.fallen, R.speed, (R.shutter * (1 - b) + 0.0022 * b) * env.scale, R.width * (1 + 2.1 * b));
     this.lens.visible = this.wet > 0 && b > 0.05;
   }
 

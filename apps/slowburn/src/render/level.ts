@@ -116,12 +116,12 @@ export class LevelView {
     // Everything that stays put becomes one mesh per material, cut into cells (cells.ts).
     const c = CFG.cells;
     this.join('static', fixed, ['position', 'normal', 'uv', 'uv1', 'color', '_mat'], (g) => {
-      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.cubes, bold: c.bold }), this.sights(detail, c.cubes.length + 1));
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.cubes, bold: c.bold }), this.sights(detail, c.cubes.length + 1, [c.blurFar]));
       reg.add(mesh, m.level, { staticCaster: true });
       return mesh;
     });
     this.join('emit', signs, ['position', 'normal', 'color', 'uv', '_fx', '_grp', '_neon'], (g) => {
-      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.signCubes }), this.sights(detail, c.signCubes.length));
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.signCubes }), this.sights(detail, c.signCubes.length, []));
       reg.add(mesh, m.emit);
       return mesh;
     });
@@ -154,10 +154,10 @@ export class LevelView {
   }
   private readonly parts: Mesh[] = [];
   /** What each pass needs to see: detail falls with distance in the picture itself, blurred passes start with the least. */
-  private sights(detail: readonly number[], blurred: number): () => Sight {
+  private sights(detail: readonly number[], blurred: number, steps: readonly number[]): () => Sight {
     const sharp: Sight = { first: 0, steps: detail, end: Infinity };
     const all: Sight = { first: 0, steps: [], end: Infinity };
-    const soft: Sight = { first: blurred, steps: [], end: Infinity };
+    const soft: Sight = { first: blurred, steps, end: Infinity };
     const by: Record<PassName, Sight> = { main: sharp, mirror: { ...soft, end: CFG.mirror.reach }, capture: soft, depth: all, ground: all };
     return () => by[this.reg.current];
   }

@@ -38,7 +38,18 @@ describe('the whole game, headless, in the proving ground', () => {
     const h = await harness(null, 3);
     h.game.pilot = createBot({ god: true });
     h.game.jumpIn();
-    h.run(150, () => (h.counts.encounterClear ?? 0) > 0);
+    // Nobody comes apart: every bone, coat tails included, stays within arm's reach of its own hips.
+    let span = 0;
+    h.run(150, () => {
+      for (const e of h.game.ai!.enemies) {
+        if (!e.present) continue;
+        const p = e.pose.p;
+        for (let i = 3; i < p.length; i += 3) span = Math.max(span, Math.hypot(p[i]! - p[0]!, p[i + 1]! - p[1]!, p[i + 2]! - p[2]!));
+      }
+      return (h.counts.encounterClear ?? 0) > 0;
+    });
+    expect(span).toBeGreaterThan(0.8);
+    expect(span).toBeLessThan(1.6);
     expect(h.counts.encounterStart).toBeGreaterThan(0);
     expect(h.counts.encounterClear).toBe(1);
     expect(h.counts.enemyDown).toBeGreaterThanOrEqual(10);

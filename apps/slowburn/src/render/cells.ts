@@ -142,8 +142,8 @@ export interface CellOptions {
   cell: readonly [number, number];
   /** Metres: size of the cubes that corners are gathered in, one per coarser level of detail. */
   cubes: readonly number[];
-  /** A last level for blurry eyes (mirror, reflection maps): only triangles this wide (m) and this big (square m). */
-  bold?: readonly [number, number];
+  /** Last levels for blurry eyes (mirror, reflection maps): only triangles this wide (m) and this big (square m). */
+  bold?: readonly (readonly [number, number])[];
 }
 /** Sort a geometry's triangles by cell and level of detail, in place. */
 export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
@@ -163,9 +163,9 @@ export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
     }
     levels.push(low.index);
   }
-  if (o.bold) {
+  for (const [wide, area] of o.bold ?? []) {
     const keep = Int32Array.from(src);
-    for (let i = 0; i < keep.length; i += 3) if (!isBold(pos, src[i]!, src[i + 1]!, src[i + 2]!, o.bold[0], o.bold[1])) keep[i] = -1;
+    for (let i = 0; i < keep.length; i += 3) if (!isBold(pos, src[i]!, src[i + 1]!, src[i + 2]!, wide, area)) keep[i] = -1;
     levels.push(keep);
   }
   const keys = new Map<number, number>();
