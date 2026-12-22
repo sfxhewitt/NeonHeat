@@ -82,13 +82,13 @@ void main() {
     i = (core * 0.85 + haze) * along * (left < 1.0 ? 0.0 : 1.0);
     h = sat(0.18 + 0.95 * core * pow(1.0 - t, 2.2));
     /* two threads of vapour wound round the path, fixed in the world */
-    float turns = (vL.w - back) * 6.2832 * 5.5, reach = vL.y * 0.62 * smoothstep(0.0, 0.5, back) * mix(1.0, 1.35, 1.0 - left);
+    float turns = (vL.w - back) * 6.2832 * 5.5, reach = vL.y * 0.40 * smoothstep(0.0, 0.5, back) * mix(1.0, 1.35, 1.0 - left);
     float air = uBurn * vFine * exp(-back * 0.75) * smoothstep(0.02, 0.16, back) * smoothstep(1.0, 0.8, t) * left * left;
     vec4 g = texture(tGrain, vec2(x * 3.0, (vL.w - back) * 0.45) + vK.w);
     for (int k = 0; k < 2; k++) {
       float a = turns + float(k) * PI, xh = sin(a) * reach, front = 0.62 + 0.38 * cos(a);
       float th = 0.0022 + 0.0035 * back + 0.004 * (1.0 - left);
-      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * smoothstep(0.30, 0.75, g.g) * 0.42;
+      extra += vCol.rgb * exp(-(x - xh) * (x - xh) / (th * th)) * front * air * smoothstep(0.30, 0.75, g.g) * 0.30;
     }
     extra += vCol.rgb * air * exp(-x * x / (reach * reach + 1e-5) * 1.6) * 0.055 * (0.4 + g.r);
   } else if (vK.x < 1.5) {

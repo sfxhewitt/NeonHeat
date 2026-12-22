@@ -363,6 +363,10 @@ export class Game {
     await this.load(this.progress.data.level, 'Vey City');
     this.mode = 'title';
     this.titleT = 0;
+    // Turn the Runner round so the camera in front looks past them, down the lit route ahead.
+    const l = this.level!;
+    this.runner.spawn(_v.fromArray(l.playerStart.pos), l.playerStart.yaw + Math.PI);
+    this.aim.reset(l.playerStart.yaw + Math.PI);
     this.d.ui.show('title', { canContinue: this.progress.started, unlocked: this.progress.data.unlocked, bests: this.progress.data.best, waves: this.progress.data.bestWave });
     this.d.audio.music('title', 0.5);
   }

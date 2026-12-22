@@ -124,33 +124,3 @@ export function simplify(g: BufferGeometry, index: BufferAttribute | null, cell:
   out.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), 1));
   return out;
 }
-
-/**
- * Level geometry for blurry eyes (mirror floor, reflection maps): the same vertices, without the slivers. Everything in a
- * level has bevelled edges, bolts, clips and cables; they are most of its triangles and none of what a puddle shows.
- * Keeps triangles at least `wide` metres across and `area` square metres big.
- */
-export function thin(g: BufferGeometry, wide: number, area: number): BufferGeometry {
-  const pos = g.getAttribute('position');
-  const index = g.getIndex();
-  const n = index ? index.count : pos.count;
-  const keep: number[] = [];
-  for (let i = 0; i + 2 < n; i += 3) {
-    const a = index ? index.getX(i) : i, b = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
-    const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-    const ux = pos.getX(b) - ax, uy = pos.getY(b) - ay, uz = pos.getZ(b) - az;
-    const vx = pos.getX(c) - ax, vy = pos.getY(c) - ay, vz = pos.getZ(c) - az;
-    const s = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5;
-    if (s < area) continue;
-    const long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
-    if ((2 * s) / long < wide) continue;
-    keep.push(a, b, c);
-  }
-  const out = new BufferGeometry();
-  // The same attribute objects: the GPU keeps one copy of the vertices.
-  for (const k of Object.keys(g.attributes)) out.setAttribute(k, g.getAttribute(k));
-  out.setIndex(new BufferAttribute(pos.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1));
-  if (!g.boundingSphere) g.computeBoundingSphere();
-  out.boundingSphere = g.boundingSphere;
-  return out;
-}

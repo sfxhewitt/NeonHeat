@@ -1,16 +1,18 @@
 /** Turns a parsed level.glb into drawable meshes: which node is what, where the gates slide, which materials are used. */
-import { Group, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three';
+import { Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three';
 import type { LoadedLevel } from '../core/contracts';
 import { ensureAttribute, meshesOf } from '../assets/load';
+import { CellMesh, fuse, sortCells, type Sight } from './cells';
 import { CFG } from './config';
 import type { NeonTable } from './groups';
-import { thin } from './lod';
-import type { PassMaterials, Registry } from './materials';
+import type { PassMaterials, PassName, Registry } from './materials';
 
 export interface LevelMaterials {
   level: PassMaterials;
   solid: PassMaterials;
   emit: PassMaterials;
+  /** For glowing parts that move with a gate. */
+  loose: () => PassMaterials;
   decal: PassMaterials;
   glass: PassMaterials;
 }
@@ -62,15 +64,17 @@ export class LevelView {
   readonly layers = new Set<number>();
   private readonly gates = new Map<string, GateView>();
   private readonly meshes: Mesh[] = [];
-  private readonly extra: BufferGeometry[] = [];
   readonly counts: Record<string, number> = {};
   triangles = 0;
 
-  constructor(private readonly loaded: LoadedLevel, m: LevelMaterials, private readonly reg: Registry, neon: NeonTable) {
+  constructor(private readonly loaded: LoadedLevel, m: LevelMaterials, private readonly reg: Registry, neon: NeonTable, detail: readonly number[]) {
     const src = loaded.scene;
     this.root.name = 'level';
     this.root.add(src);
     this.root.updateMatrixWorld(true);
+    const fixed: Mesh[] = [];
+    const signs: Mesh[] = [];
+    const decals: Mesh[] = [];
     for (const mesh of meshesOf(src)) {
       const k = kindOf(mesh, src);
       if (!k) {
@@ -82,38 +86,51 @@ export class LevelView {
       const n = (mesh.geometry.getIndex()?.count ?? mesh.geometry.getAttribute('position').count) / 3;
       this.triangles += n;
       this.counts[k.kind] = (this.counts[k.kind] ?? 0) + 1;
-      this.meshes.push(mesh);
       switch (k.kind) {
         case 'static':
           ensureAttribute(mesh.geometry, 'uv1', 2, [0.5, 0.5]);
           layersIn(mesh.geometry, this.layers);
-          {
-            // The mirror and the reflection maps get the same walls without their slivers: a fifth of the triangles.
-            const plain = thin(mesh.geometry, CFG.mirror.thin[0], CFG.mirror.thin[1]);
-            this.extra.push(plain);
-            reg.add(mesh, m.level, { staticCaster: true, shapes: { mirror: plain, capture: plain }, reach: { mirror: CFG.mirror.reach, depth: Infinity } });
-          }
+          fixed.push(mesh);
           break;
         case 'emit':
           neon.measure(mesh.geometry);
-          reg.add(mesh, m.emit, { reach: { mirror: CFG.mirror.reach * 2, depth: Infinity } });
+          signs.push(mesh);
           break;
         case 'decal':
-          mesh.renderOrder = 10;
-          reg.add(mesh, m.decal);
+          decals.push(mesh);
           break;
         case 'glass':
           mesh.renderOrder = 20;
           reg.add(mesh, m.glass);
+          this.meshes.push(mesh);
           break;
         case 'gate':
           layersIn(mesh.geometry, this.layers);
-          reg.add(mesh, isEmitter(mesh.geometry) ? m.emit : m.solid);
+          reg.add(mesh, isEmitter(mesh.geometry) ? m.loose() : m.solid);
+          this.meshes.push(mesh);
           break;
       }
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;
     }
+    // Everything that stays put becomes one mesh per material, cut into cells (cells.ts).
+    const c = CFG.cells;
+    this.join('static', fixed, ['position', 'normal', 'uv', 'uv1', 'color', '_mat'], (g) => {
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.cubes, bold: c.bold }), this.sights(detail, c.cubes.length + 1));
+      reg.add(mesh, m.level, { staticCaster: true });
+      return mesh;
+    });
+    this.join('emit', signs, ['position', 'normal', 'color', 'uv', '_fx', '_grp', '_neon'], (g) => {
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.signCubes }), this.sights(detail, c.signCubes.length));
+      reg.add(mesh, m.emit);
+      return mesh;
+    });
+    this.join('decal', decals, ['position', 'normal', 'color', 'uv'], (g) => {
+      const mesh = new Mesh(g);
+      mesh.renderOrder = 10;
+      reg.add(mesh, m.decal);
+      return mesh;
+    });
     for (const g of loaded.data.gates) {
       const nodes: Object3D[] = [];
       src.traverse((o) => {
@@ -123,6 +140,26 @@ export class LevelView {
       for (const n of nodes) n.matrixAutoUpdate = true;
       this.gates.set(g.id, { nodes, home: nodes.map((n) => n.position.clone()), move: new Vector3().fromArray(g.move), t: 0 });
     }
+  }
+
+  private join(name: string, parts: Mesh[], names: readonly string[], make: (g: BufferGeometry) => Mesh): void {
+    if (!parts.length) return;
+    const mesh = make(fuse(parts, names));
+    mesh.name = `level:${name}`;
+    mesh.matrixAutoUpdate = false;
+    this.root.add(mesh);
+    this.meshes.push(mesh);
+    for (const p of parts) p.visible = false;
+    this.parts.push(...parts);
+  }
+  private readonly parts: Mesh[] = [];
+  /** What each pass needs to see: detail falls with distance in the picture itself, blurred passes start with the least. */
+  private sights(detail: readonly number[], blurred: number): () => Sight {
+    const sharp: Sight = { first: 0, steps: detail, end: Infinity };
+    const all: Sight = { first: 0, steps: [], end: Infinity };
+    const soft: Sight = { first: blurred, steps: [], end: Infinity };
+    const by: Record<PassName, Sight> = { main: sharp, mirror: { ...soft, end: CFG.mirror.reach }, capture: soft, depth: all, ground: all };
+    return () => by[this.reg.current];
   }
 
   /** 0 closed .. 1 open. */
@@ -138,7 +175,7 @@ export class LevelView {
       this.reg.remove(m);
       m.geometry.dispose();
     }
-    for (const g of this.extra) g.dispose();
+    for (const p of this.parts) p.visible = true;
     this.root.removeFromParent();
     this.loaded.lightmap.dispose();
     this.loaded.groupmap.dispose();

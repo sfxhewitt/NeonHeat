@@ -34,10 +34,20 @@ LX, LY0, LY1, LH = 6.0, 35.0, 44.0, 3.3   # lift hall: half width, south, north,
 LIFTS = (36.8, 39.5, 42.2)          # y of the lift doors on both sides
 DESK = (0.0, 21.4)
 
-# The key light: a searchlight on the tower across the street, 42 m away, so its shafts are all but parallel.
-EL, AZ = 26.0, 17.4                 # it falls at 26 degrees and drifts 17 degrees northwards
-DRIFT = math.tan(math.radians(AZ))
-SLOTS = [CY[0] - (W - CX) * DRIFT + BAY / 2 * k for k in range(5)]   # y of the slots: 1.96, 5.71, 9.46, 13.21, 16.96
+# The key light: a searchlight on a tower 150 m off. Any nearer and its shafts fan out and miss their columns.
+EL, AZ, FAR = 26.0, 17.4, 150.0     # it falls at 26 degrees and drifts 17 degrees northwards
+_e, _a = math.radians(EL), math.radians(AZ)
+AIM = (W, 9.46, 9.8)                # middle of the lit part of the east wall
+LAMP = (AIM[0] + FAR * math.cos(_e) * math.cos(_a), AIM[1] - FAR * math.cos(_e) * math.sin(_a), AIM[2] + FAR * math.sin(_e))
+
+
+def drift(y, x0, x):
+    """y of the light at x, for the ray that passes (x0, y)."""
+    return y + (x0 - x) * (y - LAMP[1]) / (LAMP[0] - x0)
+
+
+# Windows stand where a shaft must start to strike an east column (every other one) or to pass midway between two.
+SLOTS = [drift(CY[0] + BAY / 2 * k, CX, W) for k in range(5)]
 SLOT_W, SLOT_Z, SLOT_H = 1.2, 7.2, 5.2
 SQUARES = (7.25, 9.2, 11.15)        # sills of the three square windows in each slot, SLOT_W each way: the house shape, cast in light
 
@@ -47,15 +57,16 @@ SLATE = '#8d97a4'
 COLD, CITY, WARM, RED = '#e6eeff', '#b9cdff', '#ffc387', 'red'
 
 
-def shaft():
-    """Direction the key light travels."""
-    e, a = math.radians(EL), math.radians(AZ)
-    return (-math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), -math.sin(e))
+def ray(p):
+    """Unit direction of the key light at a point."""
+    d = [p[i] - LAMP[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in d))
+    return tuple(c / n for c in d)
 
 
 def landing_y(slot, x):
     """Where the shaft of a slot is, north to south, by the time it has crossed to x."""
-    return slot + (W - x) * DRIFT
+    return drift(slot, W, x)
 
 
 @contextmanager

@@ -42,7 +42,9 @@ bool drop(out vec3 p, out vec3 dir, out float len, out float wide, out float edg
   edge = 1.0 - smoothstep(0.68, 1.0, max(e.x, e.z));
   dir = normalize(v);
   len = uRain.y * s * uRain.z;
-  wide = uRain.w * (0.62 + 0.75 * aI.y * aI.y);
+  /* streaks are all alike; hanging drops are mostly tiny, a few fat ones carry the picture */
+  float h = fract(aI.y * 5.17 + aI.x);
+  wide = mix(uRain.w * (0.7 + 0.5 * h), 0.0021 + 0.0078 * h * h * h * h, uBurn);
   return edge > 0.002;
 }
 `;
@@ -79,7 +81,7 @@ void main() {
     to /= dist;
     side = normalize(cross(dir, to));
     up = cross(to, side);
-    float fat = max(1.0, uPx * dist * 0.75 / wide);
+    float fat = max(1.0, uPx * dist * mix(0.75, 1.15, uBurn) / wide);
     wide *= fat;
     len = max(len, wide * 0.2);
     float L = len / wide;
@@ -87,7 +89,7 @@ void main() {
     vS = vec3(corner.x, corner.y * (L * 0.5 + 1.0), L * 0.5);
     phase = wide / (uPx * dist);
     /* a streak spreads the same light over its length */
-    bright = pow(1.0 / fat, 1.2) * mix(1.0 / (1.0 + L * 0.10), 1.0, uBurn) * smoothstep(0.25, 0.8, dist) * edge * ${R.bright.toFixed(2)};
+    bright = pow(1.0 / fat, mix(1.2, 2.0, uBurn)) * mix(1.0 / (1.0 + L * 0.10), 0.5, uBurn) * smoothstep(0.25, 0.8, dist) * edge * ${R.bright.toFixed(2)};
     Light l = lightAt(p);
     vec3 kd, ke = keyAt(p, kd);
     addLamp(l, kd, ke * inBeam(p));
@@ -165,13 +167,16 @@ void main() {
   Light l = Light(vC, vX, vY, vZ);
   if (kind == 0 || kind == 4) {
     vec2 q = vec2(vS.x, vS.y - clamp(vS.y, -vS.z, vS.z));
+    /* fat drops wobble as they fall */
+    float shake = uBurn * 0.10 * sin(uNow * 34.0 + vKind.z * 60.0);
+    q *= vec2(1.0 + shake, 1.0 - shake);
     float d2 = dot(q, q);
     if (d2 > 1.0) discard;
     vec4 drop = dropLook(q, l, vKind.y);
     vec3 streak = (l.c * 1.2 + abs(l.x) * 0.7 + abs(l.y) * 0.4 + max(-l.z, vec3(0.0)) * 0.9) * (1.0 - d2) * (0.55 - 0.45 * vS.y / (vS.z + 1.0));
     float k = smoothstep(4.0, 1.2, vS.z);
     float o = vCol.a * seen;
-    oColor = vec4(mix(streak, drop.rgb * drop.a * 1.15, k) * o, mix(0.0, drop.a * 0.35, k) * sat(o));
+    oColor = vec4(mix(streak, drop.rgb, k) * o, drop.a * k * seen * sat(vCol.a * 2.0));
     return;
   }
   if (kind == 1) {
@@ -208,22 +213,24 @@ void main() {
   float dist = length(to);
   if (dist > 4.5) GONE
   to /= dist;
-  wide = max(wide, uPx * dist * 1.5);
+  float pixels = wide / (uPx * dist);
+  if (pixels < 2.6) GONE
   vec3 X = camX(), Y = camY();
-  vec4 v = viewMatrix * vec4(p - dir * len * 0.5 + (X * corner.x + Y * corner.y) * (wide * 1.05 + len * 0.3), 1.0);
+  vec4 v = viewMatrix * vec4(p - dir * len * 0.5 + (X * corner.x + Y * corner.y) * (wide + len * 0.25), 1.0);
   gl_Position = projectionMatrix * v;
   vClip = gl_Position.xyw;
   vQ = corner;
-  vK = uBurn * edge * smoothstep(4.5, 2.5, dist) * smoothstep(0.25, 0.6, dist) * 0.045 / dist;
+  vK = uBurn * edge * smoothstep(2.6, 5.5, pixels) * smoothstep(4.5, 2.8, dist) * smoothstep(0.25, 0.6, dist) * 0.045 / dist;
 }
 `;
 const LENS_FS = FRAG + /* glsl */ `
 in vec2 vQ; in vec3 vClip; flat in float vK;
 uniform vec2 uUvPerM;
 void main() {
-  float d2 = dot(vQ, vQ);
-  if (d2 > 1.0 || behind(vClip) < vClip.z) discard;
-  oColor = vec4(-vQ * (0.35 + d2) * vK * uUvPerM, 0.0, 0.0);
+  float r = length(vQ);
+  if (r > 0.9 || behind(vClip) < vClip.z) discard;
+  /* upside down inside, nothing at the rim: the rim is drawn, and must stay where it is */
+  oColor = vec4(-vQ * (0.55 + r * r) * smoothstep(0.88, 0.55, r) * vK * uUvPerM, 0.0, 0.0);
 }
 `;
 

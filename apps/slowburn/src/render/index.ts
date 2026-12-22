@@ -10,6 +10,7 @@ import { loadProps, loadWeapons, type PropPack, type WeaponPack } from '../asset
 import type { CharacterView, FrameLook, LevelData, LevelLight, LoadedLevel, ModelId, PostApi, PostInputs, PropBody, PropDef, Quality, RenderApi, WeaponView } from '../core/contracts';
 import { clamp } from '../core/math';
 import { Bodies, modelsOf, type BodyId } from './characters';
+import { CellMesh, type Sight } from './cells';
 import { CFG, featuresFor, type Features } from './config';
 import { EnvMaps } from './env';
 import { PlainPost, type PostModule } from './fallback-post';
@@ -23,6 +24,7 @@ import { LightPool } from './lights';
 import { Materials, Registry, type PassMaterials } from './materials';
 import { Mirror } from './mirror';
 import { PropViews } from './props';
+import { Rows } from './rigid';
 import { KeyShadow } from './shadow';
 import { asUniforms, createShared } from './shared';
 import { Squeezer } from './squeeze';
@@ -46,6 +48,8 @@ interface SignLight {
   full: number;
 }
 
+const SEE_ALL: Sight = { first: 0, steps: [], end: Infinity };
+
 export class SlowburnRenderer implements RenderApi {
   readonly gl: WebGLRenderer;
   readonly scene = new Scene();
@@ -64,6 +68,7 @@ export class SlowburnRenderer implements RenderApi {
   private readonly f: Features;
   private readonly reg = new Registry();
   private readonly mats: Materials;
+  private readonly rows = new Rows();
   private readonly sets: { level: PassMaterials; solid: PassMaterials; props: PassMaterials; emit: PassMaterials; emitProps: PassMaterials; decal: PassMaterials; glass: PassMaterials; sky: PassMaterials };
   private readonly bank: TextureBank;
   private readonly neon = new NeonTable();
@@ -106,6 +111,8 @@ export class SlowburnRenderer implements RenderApi {
   /** Where the last loadLevel spent its time, ms. */
   loadMs = { materials: 0, shaders: 0, reflections: 0, firstFrame: 0 };
   private compiled = new WeakSet<Material>();
+  /** Made only if some gate carries lamps. */
+  private looseSigns: PassMaterials | null = null;
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
     const q = quality;
@@ -122,7 +129,7 @@ export class SlowburnRenderer implements RenderApi {
     this.squeeze.init((globalThis as { __squeeze?: 'bc' | 'off' }).__squeeze ?? 'auto');
     this.mats = new Materials(this.s, q, this.f, this.squeeze.defines);
     const m = this.mats;
-    this.sets = { level: m.level(), solid: m.solid(false), props: m.solid(true), emit: m.emitter(false), emitProps: m.emitter(true), decal: m.decal(), glass: m.glass(), sky: m.sky() };
+    this.sets = { level: m.level(), solid: m.solid(false), props: m.solid(true), emit: m.signs(), emitProps: m.emitter(true), decal: m.decal(), glass: m.glass(), sky: m.sky() };
     this.bank = new TextureBank(this.gfx, this.s, this.f, this.squeeze);
     this.lights = new LightPool(q.dynamicLights);
     this.key = new KeyShadow(this.gfx, this.s, q.shadowSize);
@@ -131,8 +138,9 @@ export class SlowburnRenderer implements RenderApi {
     this.env = new EnvMaps(this.gfx, this.s, this.f);
     this.bodies = new Bodies(this.scene, this.reg, m, this.s, this.squeeze);
     this.bodies.onModel = () => this.compile();
-    this.props = new PropViews(this.scene, this.reg, () => ({ solid: this.sets.props, glow: this.sets.emitProps, painted: this.propPaint }), () => this.propPack, this.lights);
-    this.guns = new Weapons(this.scene, this.reg, () => ({ solid: this.sets.solid, glow: this.sets.emit, painted: this.gunPaint }), () => this.gunPack);
+    this.props = new PropViews(this.scene, this.reg, () => ({ solid: this.sets.props, glow: this.sets.emitProps, painted: this.propPaint }), () => this.propPack, this.lights, this.rows);
+    this.guns = new Weapons(this.scene, this.reg, () => ({ solid: this.sets.props, glow: this.sets.emitProps, painted: this.gunPaint }), () => this.gunPack, this.rows);
+    this.s.tRows.value = this.rows.texture;
     this.decode = this.gfx.pass('decode', DECODE, { tSrc: { value: null } });
     this.plain = new PlainPost(this.gfx);
     this.post = this.plain;
@@ -164,7 +172,7 @@ export class SlowburnRenderer implements RenderApi {
     this.allocate();
     [this.propPack, this.gunPack] = await Promise.all([loadProps(), loadWeapons()]);
     if (this.propPack?.atlas) this.propPaint = this.mats.solid(true, (this.propPack.atlas = this.squeeze.adopt(this.propPack.atlas)));
-    if (this.gunPack?.atlas) this.gunPaint = this.mats.solid(false, (this.gunPack.atlas = this.squeeze.adopt(this.gunPack.atlas)));
+    if (this.gunPack?.atlas) this.gunPaint = this.mats.solid(true, (this.gunPack.atlas = this.squeeze.adopt(this.gunPack.atlas)));
     await this.bank.loadSignage();
     // The POST module is optional at run time: without it, or if it throws, the plain tone map stays.
     const found = import.meta.glob<PostModule>('./post/index.ts');
@@ -188,7 +196,9 @@ export class SlowburnRenderer implements RenderApi {
     for (const m of this.mats.list) {
       if (this.compiled.has(m)) continue;
       this.compiled.add(m);
-      warm.add(new Mesh(g, m));
+      const x = this.mats.celled.has(m) ? new CellMesh(g, [], () => SEE_ALL) : new Mesh<BufferGeometry>(g);
+      x.material = m;
+      warm.add(x);
     }
     // Other modules' materials (glass, casings, sparks) hang in the two scenes by now: theirs as well, on their own objects.
     const jobs: Promise<unknown>[] = [this.gl.compileAsync(this.scene, this.camera), this.gl.compileAsync(this.fxScene, this.camera)];
@@ -206,7 +216,7 @@ export class SlowburnRenderer implements RenderApi {
     this.loaded = l;
     const d = l.data;
     this.neon.reset();
-    this.view = new LevelView(l, this.sets, this.reg, this.neon);
+    this.view = new LevelView(l, { ...this.sets, loose: () => (this.looseSigns ??= this.mats.emitter(false)) }, this.reg, this.neon, this.f.detail);
     this.scene.add(this.view.root);
     this.scene.updateMatrixWorld(true);
 
@@ -331,8 +341,8 @@ export class SlowburnRenderer implements RenderApi {
     if (el.width !== outW || el.height !== outH) this.gl.setSize(outW, outH, false);
     el.style.width = `${cw}px`;
     el.style.height = `${ch}px`;
-    const w = Math.max(16, Math.round(outW * this.scale));
-    const h = Math.max(16, Math.round(outH * this.scale));
+    const w = Math.max(16, Math.round(outW * this.scale * this.f.renderScale));
+    const h = Math.max(16, Math.round(outH * this.scale * this.f.renderScale));
     if (w === this.w && h === this.h && this.hdr) return;
     this.w = w;
     this.h = h;
@@ -403,6 +413,8 @@ export class SlowburnRenderer implements RenderApi {
     this.props.update(this.camera.position, t.realDt);
     s.uDlCount.value = this.lights.write(this.camera.position, _v, s.uDlPos.value, s.uDlColor.value);
     this.scene.updateMatrixWorld();
+    this.guns.update(this.camera.position, _v);
+    this.rows.upload();
   }
 
   private mark(name: string): void {
@@ -427,6 +439,7 @@ export class SlowburnRenderer implements RenderApi {
     const level = this.loaded?.data ?? null;
     const cold = this.cold;
     if (cold) this.reg.cull(false);
+    else this.reg.range(camera.position);
 
     if (level) {
       this.key.render(scene, reg);

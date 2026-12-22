@@ -23,6 +23,8 @@ export interface Features {
   envSamples: number;
   /** Extra shrink of the 3D picture against the canvas. */
   renderScale: number;
+  /** Metres from the eye at which the level's next coarser version takes over. */
+  detail: number[];
   textureSize: number;
   aniso: number;
 }
@@ -40,7 +42,12 @@ interface Config {
   wet: { scale: number; puddles: number; ripple: number; rainFloor: number };
   grime: { variation: number; streaks: number; scale: number; foot: number };
   spec: { environment: number; occlusion: number; glint: number; mirrorBoost: number };
-  mirror: { strength: number; distortion: number; levels: number; clip: number; thin: [number, number]; reach: number };
+  mirror: { strength: number; distortion: number; levels: number; clip: number; reach: number };
+  /** The level's cells (cells.ts): width and height in m, cubes per coarser level of detail, least width and area in blurred passes. */
+  cells: { size: [number, number]; cubes: number[]; signCubes: number[]; bold: [number, number] };
+  /** Cubes (m) that details fold into in the mirror and in shadows; metres past which they drop out of each. */
+  props: { lod: [number, number]; reach: [number, number] };
+  guns: { lod: [number, number]; reach: [number, number] };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
   body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number]; flash: number };

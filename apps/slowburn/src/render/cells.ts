@@ -72,7 +72,7 @@ export function fuse(parts: readonly Mesh[], names: readonly string[]): BufferGe
  * the big faces on either side still meet. Returns three corners per triangle, or -1 for one that vanished, and
  * the vertices that had to be added because their corner moved.
  */
-export function collapse(g: BufferGeometry, cube: number): { index: Int32Array; from: number[]; to: number[] } {
+export function collapse(g: BufferGeometry, cube: number, next = g.getAttribute('position').count): { index: Int32Array; from: number[]; to: number[] } {
   const pos = g.getAttribute('position').array as Float32Array;
   const src = g.getIndex()!.array as Uint32Array;
   const n = pos.length / 3;
@@ -115,7 +115,7 @@ export function collapse(g: BufferGeometry, cube: number): { index: Int32Array; 
     const s = star[of[v]!]!;
     let r = v;
     if (pos[s * 3] !== pos[v * 3] || pos[s * 3 + 1] !== pos[v * 3 + 1] || pos[s * 3 + 2] !== pos[v * 3 + 2]) {
-      r = n + from.length;
+      r = next + from.length;
       from.push(v);
       to.push(s);
     }
@@ -134,22 +134,40 @@ export function collapse(g: BufferGeometry, cube: number): { index: Int32Array; 
 interface Cell {
   box: Box3;
   size: number;
-  /** First index and number of indices, as is and coarse. */
-  fine: [number, number];
-  coarse: [number, number];
+  /** First index and number of indices per level of detail, finest first. */
+  lods: [number, number][];
 }
 export interface CellOptions {
   /** Metres: how wide and how high a cell is. */
   cell: readonly [number, number];
-  /** Metres: cubes for the coarse copy, 0 = none. */
-  cube: number;
+  /** Metres: size of the cubes that corners are gathered in, one per coarser level of detail. */
+  cubes: readonly number[];
+  /** A last level for blurry eyes (mirror, reflection maps): only triangles this wide (m) and this big (square m). */
+  bold?: readonly [number, number];
 }
-/** Sort a geometry's triangles by cell, in place. */
+/** Sort a geometry's triangles by cell and level of detail, in place. */
 export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
   const pos = g.getAttribute('position').array as Float32Array;
   const src = g.getIndex()!.array as Uint32Array;
   const tris = src.length / 3;
-  const low = o.cube > 0 ? collapse(g, o.cube) : null;
+  const base = pos.length / 3;
+  const from: number[] = [];
+  const to: number[] = [];
+  // Every level names its three corners per triangle, or -1: the triangle is gone.
+  const levels: ArrayLike<number>[] = [src];
+  for (const cube of o.cubes) {
+    const low = collapse(g, cube, base + from.length);
+    for (let i = 0; i < low.from.length; i++) {
+      from.push(low.from[i]!);
+      to.push(low.to[i]!);
+    }
+    levels.push(low.index);
+  }
+  if (o.bold) {
+    const keep = Int32Array.from(src);
+    for (let i = 0; i < keep.length; i += 3) if (!isBold(pos, src[i]!, src[i + 1]!, src[i + 2]!, o.bold[0], o.bold[1])) keep[i] = -1;
+    levels.push(keep);
+  }
   const keys = new Map<number, number>();
   const cells: Cell[] = [];
   const cellOf = new Int32Array(tris);
@@ -161,59 +179,68 @@ export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
     if (k === undefined) {
       k = cells.length;
       keys.set(key, k);
-      cells.push({ box: new Box3(), size: 0, fine: [0, 0], coarse: [0, 0] });
+      cells.push({ box: new Box3(), size: 0, lods: levels.map(() => [0, 0]) });
     }
     cellOf[t] = k;
+    // Every level files a triangle under the same cell, so no hole opens where two levels meet.
     const cell = cells[k]!;
-    cell.fine[1] += 3;
-    if (low && low.index[t * 3]! >= 0) cell.coarse[1] += 3;
-    for (const v of [a, b, c]) cell.box.expandByPoint(_v.set(pos[v]!, pos[v + 1]!, pos[v + 2]!));
+    for (let l = 0; l < levels.length; l++) if (levels[l]![t * 3]! >= 0) cell.lods[l]![1] += 3;
+    cell.box.expandByPoint(_v.fromArray(pos, a)).expandByPoint(_v.fromArray(pos, b)).expandByPoint(_v.fromArray(pos, c));
   }
   // Neighbours lie next to each other in the index, so ranges can grow together.
-  const order = [...keys.entries()].sort((p, q) => p[0] - q[0]).map((e) => e[1]);
+  const order = [...keys.entries()].sort((p, q) => p[0] - q[0]).map((e) => cells[e[1]]!);
   let n = 0;
-  for (const k of order) {
-    cells[k]!.fine[0] = n;
-    n += cells[k]!.fine[1];
+  for (let l = 0; l < levels.length; l++) for (const c of order) {
+    c.lods[l]![0] = n;
+    n += c.lods[l]![1];
   }
-  for (const k of order) {
-    const c = cells[k]!;
-    if (!low) c.coarse = c.fine;
-    else {
-      c.coarse[0] = n;
-      n += c.coarse[1];
-    }
-    c.size = c.box.getSize(_v).length();
-    c.box.expandByScalar(o.cube);
-  }
-  const verts = pos.length / 3 + (low?.from.length ?? 0);
+  const verts = base + from.length;
   const out = verts > 65535 ? new Uint32Array(n) : new Uint16Array(n);
-  const f = cells.map((c) => c.fine[0]);
-  const l = cells.map((c) => c.coarse[0]);
-  for (let t = 0; t < tris; t++) {
-    const k = cellOf[t]!;
-    for (let i = 0; i < 3; i++) out[f[k]!++] = src[t * 3 + i]!;
-    if (low && low.index[t * 3]! >= 0) for (let i = 0; i < 3; i++) out[l[k]!++] = low.index[t * 3 + i]!;
+  levels.forEach((level, l) => {
+    const at = cells.map((c) => c.lods[l]![0]);
+    for (let t = 0; t < tris; t++) {
+      if (level[t * 3]! < 0) continue;
+      const k = cellOf[t]!;
+      for (let i = 0; i < 3; i++) out[at[k]!++] = level[t * 3 + i]!;
+    }
+  });
+  const slack = Math.max(0, ...o.cubes);
+  for (const c of cells) {
+    c.size = c.box.getSize(_v).length();
+    c.box.expandByScalar(slack);
   }
   g.setIndex(new BufferAttribute(out, 1));
-  if (low?.from.length) {
+  if (from.length) {
     for (const name of Object.keys(g.attributes)) {
       const a = g.getAttribute(name) as BufferAttribute;
       const s = a.itemSize;
       const grown = new (a.array.constructor as ArrayType)(verts * s);
       grown.set(a.array);
-      const take = name === 'position' ? low.to : low.from;
+      const take = name === 'position' ? to : from;
       let w = a.array.length;
       for (const v of take) for (let i = 0; i < s; i++) grown[w++] = a.array[v * s + i]!;
       g.setAttribute(name, new BufferAttribute(grown, s, a.normalized));
     }
   }
-  return order.map((k) => cells[k]!);
+  return order;
+}
+/** Is a triangle wide and big enough to show in a blurred picture? */
+function isBold(pos: Float32Array, a: number, b: number, c: number, wide: number, area: number): boolean {
+  const ax = pos[a * 3]!, ay = pos[a * 3 + 1]!, az = pos[a * 3 + 2]!;
+  const ux = pos[b * 3]! - ax, uy = pos[b * 3 + 1]! - ay, uz = pos[b * 3 + 2]! - az;
+  const vx = pos[c * 3]! - ax, vy = pos[c * 3 + 1]! - ay, vz = pos[c * 3 + 2]! - az;
+  const s = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5;
+  const long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
+  return s >= area && 2 * s >= wide * long;
 }
 
-/** How a pass wants its level: metres from the eye where the coarse copy takes over, and where nothing is drawn any more. */
+/** How a pass sees the level. */
 export interface Sight {
-  coarse: number;
+  /** Level of detail next to the eye. */
+  first: number;
+  /** Metres from the eye at which each following level takes over. */
+  steps: readonly number[];
+  /** Metres beyond which nothing is drawn, give or take the size of the cell: a skyline stays. */
   end: number;
 }
 
@@ -247,7 +274,7 @@ export class CellMesh extends Mesh {
     _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     _eye.setFromMatrixPosition(camera.matrixWorld);
     const all = this.userData.all === true;
-    const { coarse, end } = this.sight();
+    const { first, steps, end } = this.sight();
     const { cells, seen, far } = this;
     // Nearest first: what they hide is never shaded.
     let n = 0;
@@ -269,7 +296,11 @@ export class CellMesh extends Mesh {
     let last = -1;
     for (let k = 0; k < n; k++) {
       const c = cells[seen[k]!]!;
-      const [from, count] = far[seen[k]!]! > coarse ? c.coarse : c.fine;
+      let lod = first;
+      for (let i = 0; i < steps.length && far[seen[k]!]! > steps[i]!; i++) lod++;
+      const r = c.lods[Math.min(lod, c.lods.length - 1)]!;
+      const from = r[0];
+      const count = r[1];
       if (!count) continue;
       if (m && (from === last || (!many && from > last && from - last < 1500))) counts[m - 1] = counts[m - 1]! + from - last + count;
       else {

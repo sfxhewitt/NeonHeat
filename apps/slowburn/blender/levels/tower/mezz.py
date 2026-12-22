@@ -105,7 +105,7 @@ def rooms(L):
         L.span((x0, RY, MZ), (x1, D, z1 + 0.24), 0.02, mat='marble_white', lm=0.9)
         L.span((x0 - 0.02, RY - 0.03, MZ), (x1 + 0.02, D, MZ + 0.1), 0.006, mat='metal_brushed', collide=None, lm=0.4)
         L.text('MEETING ROOMS', (x1, 31.0, MZ + 2.05), 0.15, '+x', mat='metal_painted', tint=INK, depth=0.02)
-        L.span((-7.06, RY, MZ), (-6.94, D, z1), 0.01, mat='metal_painted', tint=GRAPH, lm=0.6)     # between B and C
+        L.span((-7.06, RY, MZ), (-6.94, D, z1), 0.01, mat='plaster', lm=0.7)     # between B and C
     for k, (a, b) in ROOMS.items():
         room(L, k, a, b)
     # A and B: door beside the end, one great pane, and another towards the hall. C: two panes and a door between.
@@ -150,7 +150,7 @@ def front(L, k, sheets, posts):
 
 def room(L, k, a, b):
     z0, z1 = MZ, MZ + RH
-    xc, w = (a + b) / 2, b - a
+    xc, w, y = (a + b) / 2, b - a, (RY + D) / 2 - 0.1
     hall = {'A': a, 'B': b}.get(k)
     lo, hi = a + (0.06 if k != 'C' else 0), b - (0.0 if k == 'C' else 0.06)
     with L.chunk('rooms'):
@@ -164,14 +164,20 @@ def room(L, k, a, b):
         with L.at((xc, D - 0.07, z0)):
             ribs(L, w - 0.3, RH, lm=0.8, tint='#ffeedd')
         L.text(NAMES[k], ({'A': 6.1, 'B': -6.1, 'C': -10.1}[k], RY - 0.142, z1 + 0.045), 0.13, mat='metal_painted', tint=INK, depth=0.012)
+        for q in (-1, 1):                                    # steel edge round the luminous ceiling
+            L.box((xc, y + q * 0.775, z1 - 0.035), (w - 1.2, 0.05, 0.035), mat='metal_brushed', collide=None, bevel=0.006, lm=0.4)
+            L.box((xc + q * (w - 1.3 + 0.05) / 2, y, z1 - 0.035), (0.05, 1.5, 0.035), mat='metal_brushed', collide=None, bevel=0.006, lm=0.3)
+        if k == 'C':                                         # the boardroom gets stone on its outer wall
+            with L.at((-W, 0, 0), '+x'):
+                cladding(L, RY + 0.08, D - 0.14, (z0 + 0.02, z1 - 0.02), t=0.05, mat='marble_white', lm=0.8)
     # screen on the ribs
     with L.chunk('rooms'):
         pic, sw, sh = {'A': ('screen_noticed', 1.9, 1.07), 'B': ('screen_face', 0.92, 1.25), 'C': ('screen_noticed', 1.9, 1.07)}[k]
         L.screen(region(pic), (xc, D - 0.22, z0 + 1.6), sw, sh, intensity=1.7, light=0.6)
-    y = (RY + D) / 2 - 0.1
     with glow(L):
-        line(L, (xc, y, z1 - 0.012), min(3.4, w - 1.2), col=WARM, light=1.15, intensity=6.0, w=0.12, group=2, haze=True)
-        line(L, (xc, D - 0.2, z1 - 0.012), w - 0.5, col=WARM, light=0.95, intensity=4.5, w=0.05, group=2)
+        # a whole ceiling of light: the hall looks up into these rooms, so this is what makes them lanterns
+        L.glow_panel((xc, y, z1 - 0.022), w - 1.3, 1.5, tilt=90, col=WARM, intensity=1.9, light=2.6 * (w - 1.3), group=2, glow=True)
+        line(L, (xc, D - 0.2, z1 - 0.012), w - 0.5, col=WARM, light=1.5, intensity=4.5, w=0.05, group=2)
     n = 1 if w < 4 else 2
     for i in range(n):
         x = xc + (i - (n - 1) / 2) * 1.62
@@ -189,7 +195,7 @@ def portal(L):
             for s in (-1, 1):
                 L.box((s * (PW / 2 + 0.02), 0.47, 0), (0.09, 1.16, PH), mat='metal_brushed', uvrot=90, collide=None, lm=0.8)
             L.box((0, 0.47, PH - 0.04), (PW, 1.16, 0.09), mat='metal_brushed', collide=None, lm=0.7)
-            L.box((0, 0.5, -0.2), (PW, 1.06, 0.2), mat='marble_black', collide='box', bevel=0.002, lm=0.8)
+            L.box((0, 0.5, -0.2), (PW, 1.06, 0.196), mat='marble_black', collide='box', bevel=0.002, lm=0.8)
             for s in (-1, 1):
                 L.box((s * (PW / 2 + 0.33), -0.05, 0), (0.55, 0.1, PH + 0.42), mat='marble_white', collide=None, bevel=0.012, lm=0.8)
             L.box((0, -0.05, PH + 0.02), (PW + 0.1, 0.1, 0.4), mat='marble_white', collide=None, bevel=0.012, lm=0.8)

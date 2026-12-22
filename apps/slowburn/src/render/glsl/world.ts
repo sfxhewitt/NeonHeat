@@ -8,6 +8,13 @@ export const QUAT = /* glsl */ `
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 `;
 
+/** Rigid things that move (props, guns): which row of tRows each vertex or instance follows. */
+export const ROW = /* glsl */ `in float aRow;
+uniform highp sampler2D tRows;
+#define iPos texelFetch(tRows, ivec2(0, int(aRow + 0.5)), 0)   /* xyz, scale */
+#define iQuat texelFetch(tRows, ivec2(1, int(aRow + 0.5)), 0)
+`;
+
 /** Shared by every pass of these meshes, so depth, grounding, mirror and main image agree to the bit. */
 export const WORLD_VERTEX = /* glsl */ `
 precision highp float;
@@ -17,12 +24,7 @@ uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 in vec3 position;
 #ifdef INSTANCED
-in vec4 iPos;   /* xyz, scale */
-in vec4 iQuat;
-#ifdef PROXY
-in vec3 iSize;  /* half extents */
-#endif
-#endif
+${ROW}#endif
 out vec3 vPos;
 #ifdef GROUND_PASS
 out float vSolid;
@@ -49,11 +51,7 @@ out vec2 vUv1;
 ${QUAT}
 void main() {
 #ifdef INSTANCED
-#ifdef PROXY
-  vec3 p = iPos.xyz + qrot(iQuat, position * iSize);
-#else
   vec3 p = iPos.xyz + qrot(iQuat, position * iPos.w);
-#endif
 #else
   vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
 #endif

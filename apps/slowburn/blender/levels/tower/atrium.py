@@ -174,7 +174,7 @@ def facade(L):
         for a, b in ((-W, -VW - 0.3), (VW + 0.3, W)):
             L.span((a, 0.0, 0), (b, 0.2, 0.12), mat='metal_brushed', collide=None, lm=0.5)
         for s in (-1, 1):                                    # the side walls run on into the street: they frame the city, and the eastern one
-            L.box((s * (W + 0.2), -2.75, 0), (0.4, 5.5, H + 0.4), mat='marble_black', bevel=0.02, lm=0.35)     # keeps the searchlight out of the facade
+            L.box((s * (W + 0.2), -2.75, 0), (0.42, 5.5, H + 0.37), mat='marble_black', bevel=0.02, lm=0.35)     # keeps the searchlight out of the facade
         # the mouth of the vestibule: a black stone frame
         for s in (-1, 1):
             L.box((s * (VW + 0.15), -0.02, 0), (0.33, 0.64, top), mat='marble_black', bevel=0.02)

@@ -38,6 +38,8 @@ export class Materials {
   private readonly lite: Defines;
   private readonly all: RawShaderMaterial[] = [];
   private readonly mirrors: boolean;
+  /** Materials worn by cell meshes: three.js keeps separate programs for those, so warm them on the right kind of mesh. */
+  readonly celled = new Set<Material>();
 
   /** `packed`: defines for textures that were squeezed, empty when nothing is. */
   constructor(private readonly s: Shared, q: Quality, f: Features, private readonly packed: Record<string, string>) {
@@ -81,12 +83,20 @@ export class Materials {
   /** Lightmapped level geometry. */
   level(): PassMaterials {
     const d = { LIGHTMAP: 1 };
-    return {
+    return this.inCells({
       main: this.make('level', W.WORLD_VERTEX, W.WORLD_FRAGMENT, { ...this.heavy, ...d, ...this.packed }),
       ...(this.mirrors ? { mirror: this.make('level-mirror', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }) } : {}),
       capture: this.make('level-capture', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d, CAPTURE: 1 }),
       depth: this.depth('level', W.WORLD_VERTEX, {}),
-    };
+    });
+  }
+  private inCells(m: PassMaterials): PassMaterials {
+    for (const x of Object.values(m)) if (x) this.celled.add(x as Material);
+    return m;
+  }
+  /** Glowing parts of the level, all in one mesh. */
+  signs(): PassMaterials {
+    return this.inCells(this.emitter(false));
   }
   /**
    * Probe-lit things: gates and guns (one mesh each) or props (instanced). Made of the level's material layers, or
@@ -102,14 +112,9 @@ export class Materials {
     return {
       main: this.make(n, W.WORLD_VERTEX, W.WORLD_FRAGMENT, heavy, own),
       ...(this.mirrors ? { mirror: this.make(`${n}-mirror`, W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }, own) } : {}),
-      // Props throw their shadows as plain boxes and drums (see proxy), all in two draws.
-      ...(instanced ? {} : { depth: this.depth(n, W.WORLD_VERTEX, d), ground: this.groundMap(n, W.WORLD_VERTEX, d) }),
+      depth: this.depth(n, W.WORLD_VERTEX, d),
+      ground: this.groundMap(n, W.WORLD_VERTEX, d),
     };
-  }
-  /** Stand-ins for all loose things in the passes that only see outlines: a unit shape stretched per instance. */
-  proxy(): PassMaterials {
-    const d: Defines = { INSTANCED: 1, PROXY: 1 };
-    return { depth: this.depth('proxy', W.WORLD_VERTEX, d), ground: this.groundMap('proxy', W.WORLD_VERTEX, d) };
   }
   body(t: SkinTextures, o: { standin: boolean; rigid: boolean; tangents: boolean }): PassMaterials {
     const own = texturesOf(t);
@@ -182,7 +187,7 @@ interface Entry {
   mask: number;
   reach: Reach | null;
 }
-/** Metres from the eye past which a thing drops out of the mirror and out of the key light's moving shadows. */
+/** Metres from the eye past which a thing drops out of the mirror, and out of moving shadows and grounding. */
 export interface Reach {
   mirror: number;
   depth: number;
@@ -191,7 +196,7 @@ const _c = new Vector3();
 /** Meshes the renderer owns, with the material each wears in each pass. Layers decide who shows up where. */
 export class Registry {
   private readonly items: Entry[] = [];
-  private current: PassName = 'main';
+  current: PassName = 'main';
 
   add(mesh: Mesh, mats: PassMaterials, o: { staticCaster?: boolean; noShadow?: boolean; shapes?: PassShapes; reach?: Reach } = {}): void {
     let mask = 0;
@@ -233,13 +238,17 @@ export class Registry {
       }
       let m = e.mask;
       if (d > r.mirror) m &= ~BIT.mirror;
-      if (d > r.depth) m &= ~BIT.depth;
+      if (d > r.depth) m &= ~(BIT.depth | BIT.ground);
       e.mesh.layers.mask = m;
     }
   }
   /** Turn frustum culling off for one frame, and back to what each mesh had. */
   cull(on: boolean): void {
-    for (const e of this.items) e.mesh.frustumCulled = on && e.culled;
+    for (const e of this.items) {
+      e.mesh.frustumCulled = on && e.culled;
+      e.mesh.userData.all = !on;
+      if (!on) e.mesh.layers.mask = e.mask;
+    }
   }
   get entries(): readonly Entry[] {
     return this.items;

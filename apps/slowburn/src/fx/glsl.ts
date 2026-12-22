@@ -48,7 +48,7 @@ float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /* White hot at h = 1, sinking through its own hue to nothing. */
 vec3 hot(vec3 hue, float h) { return pow(vec3(max(h, 0.0)), 1.0 + 3.4 * (1.0 - hue)); }
 /* Burning gas: its own colour where it is thin, paling towards white only where it is densest. */
-vec3 fire(vec3 hue, float h) { float k = h * h; return hue * (h * 0.9) + mix(hue, vec3(1.0), 0.40) * (k * k * h * 1.5); }
+vec3 fire(vec3 hue, float h) { float k = h * h; return hue * (k * 1.05) + mix(hue, vec3(1.0), 0.46) * (k * k * k * 3.4); }
 mat3 turn(vec3 a, float r) {
   float c = cos(r), s = sin(r), k = 1.0 - c;
   return mat3(c + a.x * a.x * k, a.y * a.x * k + a.z * s, a.z * a.x * k - a.y * s,
@@ -180,23 +180,32 @@ float behind(vec3 clip) {
 `;
 
 /**
- * A drop of water: the world behind it, upside down, with a hard rim and two bright windows. q = place in the drop
- * (-1..1, y up), light in the drop's own axes. Returns colour and cover.
+ * A drop of water. Clear in the middle (what is behind it is bent by the distortion pass), darkening towards the edge, with
+ * a bright crescent inside the side away from the light, a hair of rim and one hard glint towards the light. Below a few
+ * pixels all of that is noise, so it becomes a faint point instead. q = place in the drop (-1..1, y up), light in the
+ * drop's own axes, pixels = its radius on screen. Returns colour (already covered) and how much it hides.
  */
 export const DROP = /* glsl */ `
 vec4 dropLook(vec2 q, Light l, float pixels) {
-  float d2 = dot(q, q);
-  if (d2 > 1.0) return vec4(0.0);
-  float big = smoothstep(3.0, 8.0, pixels);
-  vec3 bead = (l.c * 1.7 + abs(l.x) * 0.9 + abs(l.y) * 0.9 + max(-l.z, vec3(0.0)) * 0.6) * (exp(-d2 * 2.2) + 1.6 * exp(-dot(q - vec2(-0.2, 0.25), q - vec2(-0.2, 0.25)) * 14.0));
-  if (big <= 0.0) return vec4(bead, 1.0 - d2);
-  float edge = sqrt(d2), a = smoothstep(1.0, 0.80, edge);
-  vec3 dir = normalize(vec3(-q * 1.7, -0.55));
-  vec3 inside = max(l.c + l.x * (dir.x * 2.0) + l.y * (dir.y * 2.0) + l.z * (dir.z * 1.2), vec3(0.0));
-  vec3 rim = max(l.c + l.x * (q.x * 1.6) + l.y * (q.y * 1.6), vec3(0.0)) * pow(edge, 5.0) * 1.4;
-  vec2 g0 = q - vec2(-0.32, 0.36), g1 = q - vec2(0.28, -0.52);
-  float glint = exp(-dot(g0, g0) * 26.0) * 5.0 + exp(-dot(g1, g1) * 34.0) * 2.0;
-  return mix(vec4(bead, 1.0 - d2), vec4(inside * 0.75 + rim + (l.c + abs(l.x) + abs(l.y)) * glint, a), big);
+  float r = length(q);
+  if (r > 1.0) return vec4(0.0);
+  vec3 all = l.c + (abs(l.x) + abs(l.y)) * 0.6;
+  float big = smoothstep(2.2, 5.0, pixels);
+  /* a point of light: round, soft, dim */
+  vec3 bead = all * exp(-r * r * 3.2) * (1.0 - r) * 0.85;
+  if (big <= 0.0) return vec4(bead, 0.0);
+  float body = 1.0 - smoothstep(1.0 - min(1.6 / pixels, 0.6), 1.0, r);
+  vec2 from = vec2(lum(l.x), lum(l.y)) + vec2(0.02, 0.30) * lum(l.c);
+  from /= max(length(from), 1e-4);
+  float side = dot(q / max(r, 1e-3), from);
+  vec3 lit = max(l.c + l.x * from.x + l.y * from.y, vec3(0.0));
+  float crescent = smoothstep(0.35, 0.80, r) * smoothstep(1.0, 0.86, r) * pow(sat(-side * 0.6 + 0.4), 2.2);
+  float rim = smoothstep(0.80, 0.93, r) * (0.18 + 0.5 * sat(side));
+  vec2 g = q - from * 0.52;
+  float glint = exp(-dot(g, g) * 46.0);
+  float dark = smoothstep(0.25, 0.85, r) * (1.0 - 0.75 * crescent);
+  vec3 c = lit * (crescent * 2.1 + glint * 5.5) + all * rim * 0.7;
+  return mix(vec4(bead, 0.0), vec4(c * body, body * (0.05 + 0.60 * dark)), big);
 }
 `;
 

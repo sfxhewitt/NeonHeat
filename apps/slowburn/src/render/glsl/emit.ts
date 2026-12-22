@@ -3,7 +3,7 @@ import { BRDF, COMMON } from './common';
 import { LIGHT_FUNCTIONS, LIGHT_UNIFORMS } from './light';
 import { PROBE_FUNCTIONS, PROBE_UNIFORMS } from './probes';
 import { PLANAR } from './surface';
-import { QUAT } from './world';
+import { QUAT, ROW } from './world';
 
 export const EMIT_VERTEX = /* glsl */ `
 precision highp float;
@@ -22,9 +22,7 @@ in float _fx;
 in float _grp;
 in float _neon;
 #ifdef INSTANCED
-in vec4 iPos;
-in vec4 iQuat;
-#endif
+${ROW}#endif
 out vec3 vPos;
 out vec3 vNor;
 out vec2 vUv;

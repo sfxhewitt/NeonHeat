@@ -1,11 +1,14 @@
-/** Guns: a mesh with three marked points. Drawn stand-ins until the armoury arrives. */
-import { BoxGeometry, CylinderGeometry, Group, Matrix4, Mesh, type BufferGeometry, type Scene, type Vector3 } from 'three';
+/** Guns: a mesh with three marked points, all guns of a kind in one draw. Drawn stand-ins until the armoury arrives. */
+import { BoxGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Object3D, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ensureAttribute, vec3, type WeaponPack } from '../assets/load';
 import type { WeaponView } from '../core/contracts';
+import { CFG } from './config';
 import { dress, isEmitter, layersIn } from './level';
+import { simplify } from './lod';
 import type { Registry } from './materials';
 import { flatten, type PropMaterials } from './props';
+import type { Rows } from './rigid';
 
 type Bit = { box?: [number, number, number]; tube?: [number, number]; at: [number, number, number]; mat?: number; rgb?: [number, number, number]; glow?: [number, number, number]; tilt?: number };
 const steel = 6;
@@ -76,9 +79,26 @@ interface Pattern {
   eject: Vector3;
   support: Vector3;
 }
+interface Gun {
+  object: Group;
+  row: number;
+}
+/** All guns of one kind: one instanced mesh per part, listing the rows of those in sight. */
+interface Rack {
+  meshes: Mesh[];
+  geos: InstancedBufferGeometry[];
+  list: InstancedBufferAttribute;
+  guns: Gun[];
+}
+const SHOWN = 32;
+const _p = new Vector3();
+const _q = new Quaternion();
+const _s = new Vector3();
+
 export class Weapons {
   private readonly patterns = new Map<string, Pattern>();
-  constructor(private readonly scene: Scene, private readonly reg: Registry, private readonly mats: () => PropMaterials, private readonly pack: () => WeaponPack | null) {}
+  private readonly racks = new Map<string, Rack>();
+  constructor(private readonly scene: Scene, private readonly reg: Registry, private readonly mats: () => PropMaterials, private readonly pack: () => WeaponPack | null, private readonly rows: Rows) {}
 
   private pattern(id: string): Pattern {
     const had = this.patterns.get(id);
@@ -109,20 +129,90 @@ export class Weapons {
     return p;
   }
 
+  private rack(id: string): Rack {
+    const had = this.racks.get(id);
+    if (had) return had;
+    const list = new InstancedBufferAttribute(new Float32Array(SHOWN), 1);
+    list.setUsage(DynamicDrawUsage);
+    const r: Rack = { meshes: [], geos: [], list, guns: [] };
+    const many = (from: BufferGeometry): InstancedBufferGeometry => {
+      const g = new InstancedBufferGeometry();
+      g.setIndex(from.getIndex());
+      for (const k of Object.keys(from.attributes)) g.setAttribute(k, from.getAttribute(k));
+      g.setAttribute('aRow', list);
+      g.instanceCount = 0;
+      r.geos.push(g);
+      return g;
+    };
+    const mats = this.mats();
+    for (const { geo, kind } of this.pattern(id).parts) {
+      const full = many(geo);
+      const plain = kind === 'painted';
+      const mirror = plain ? many(simplify(geo, geo.getIndex(), CFG.guns.lod[0], true)) : full;
+      const shade = plain ? many(simplify(geo, geo.getIndex(), CFG.guns.lod[1], false)) : full;
+      const mesh = new Mesh<BufferGeometry>(full);
+      mesh.name = `gun:${id}`;
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.visible = false;
+      this.reg.add(mesh, mats[kind] ?? mats.solid, { shapes: { mirror, depth: shade, ground: shade }, reach: { mirror: CFG.guns.reach[0], depth: CFG.guns.reach[1] } });
+      this.scene.add(mesh);
+      r.meshes.push(mesh);
+    }
+    this.racks.set(id, r);
+    return r;
+  }
+
   create(id: string): WeaponView {
     const p = this.pattern(id);
+    const rack = this.rack(id);
     const object = new Group();
     object.name = `gun:${id}`;
-    const mats = this.mats();
-    for (const { geo, kind } of p.parts) {
-      const m = new Mesh(geo);
-      m.name = object.name;
-      this.reg.add(m, mats[kind] ?? mats.solid);
-      object.add(m);
-    }
+    const gun: Gun = { object, row: -1 };
+    // In the scene it has a row, wherever it hangs; taken out, it gives the row back.
+    object.addEventListener('added', () => {
+      if (gun.row >= 0) return;
+      gun.row = this.rows.take();
+      rack.guns.push(gun);
+    });
+    object.addEventListener('removed', () => {
+      this.rows.give(gun.row);
+      gun.row = -1;
+      const i = rack.guns.indexOf(gun);
+      if (i >= 0) rack.guns.splice(i, 1);
+    });
     this.scene.add(object);
-    object.addEventListener('removed', () => this.reg.removeUnder(object));
     return { object, muzzle: p.muzzle.clone(), eject: p.eject.clone(), support: p.support.clone() };
+  }
+
+  /** Where is every gun? After the scene's matrices are up to date. */
+  update(eye: Vector3, forward: Vector3): void {
+    for (const r of this.racks.values()) {
+      let n = 0;
+      let near = Infinity;
+      for (let i = 0; i < r.guns.length && n < SHOWN; i++) {
+        const g = r.guns[i]!;
+        if (g.row < 0 || !this.shown(g.object)) continue;
+        g.object.matrixWorld.decompose(_p, _q, _s);
+        const d = _p.distanceTo(eye);
+        // Behind the camera and too far for a shadow or a reflection.
+        if (d > CFG.guns.reach[0] + 1 && (_p.x - eye.x) * forward.x + (_p.y - eye.y) * forward.y + (_p.z - eye.z) * forward.z < 0) continue;
+        this.rows.put(g.row, _p, _q, _s.x);
+        (r.list.array as Float32Array)[n++] = g.row;
+        near = Math.min(near, d);
+      }
+      for (let i = 0; i < r.geos.length; i++) r.geos[i]!.instanceCount = n;
+      for (let i = 0; i < r.meshes.length; i++) {
+        r.meshes[i]!.visible = n > 0;
+        r.meshes[i]!.userData.near = near;
+      }
+      if (n) r.list.needsUpdate = true;
+    }
+  }
+  private shown(o: Object3D): boolean {
+    let p: Object3D | null = o;
+    for (; p && p !== this.scene; p = p.parent) if (!p.visible) return false;
+    return p !== null;
   }
   /** Material layers every gun together needs. */
   layers(into: Set<number>): void {

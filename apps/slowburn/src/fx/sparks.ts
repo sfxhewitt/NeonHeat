@@ -112,8 +112,7 @@ void main() {
   float along = vS.z > 0.01 ? sat(vS.x / vS.z) : 1.0;
   if (vKind.x > 0.5 && vKind.x < 1.5) {
     vec4 c = dropLook(vTurn.xy * vS.y + vTurn.zw * over, Light(vC, vX, vY, vZ), vPix);
-    float o = c.a * vCol.a * vKind.y * seen;
-    oColor = vec4(c.rgb * vCol.rgb * o, o * 0.42);
+    oColor = vec4(c.rgb * vCol.rgb * vCol.a * vKind.y * seen, c.a * vKind.y * seen);
     return;
   }
   float core = exp(-d2 * 7.0), halo = exp(-d2 * 2.2) * 0.16;

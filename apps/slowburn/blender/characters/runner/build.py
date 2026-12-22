@@ -19,7 +19,7 @@ from scipy.spatial import cKDTree                                             # 
 
 from common import mesh as M                                                  # noqa: E402
 from common.model import Model, model_ao                                      # noqa: E402
-from common.paint import Canvas, Sheet, save_avif                                    # noqa: E402
+from common.paint import Canvas, Sheet, save_avif, save_webp                                    # noqa: E402
 from common.rig import CHARS, Clips                                           # noqa: E402
 from runner import assemble as A, body as bd, coat as ct, coat_cage as cc, hood as hd, limbs, lines as LN, paint as PT, tails as tl   # noqa: E402
 from runner.zones import Z                                                    # noqa: E402
@@ -120,7 +120,7 @@ def main():
     a.add_argument('--fresh-ao', action='store_true')
     a.add_argument('--no-ao', action='store_true')
     a.add_argument('--keep-ao', action='store_true', help='reuse the last occlusion bake after small changes')
-    a.add_argument('--quality', type=int, nargs=3, default=(78, 80, 78))
+    a.add_argument('--quality', type=int, nargs=2, default=(80, 82), help='AVIF quality of albedo and normals')
     o = a.parse_args()
     t0 = time.time()
     say = lambda *x: print(f'[{time.time() - t0:6.1f}s]', *x, flush=True)
@@ -189,11 +189,19 @@ def main():
         Image.fromarray(im).save(f'{tmp}/runner_{n}.png', compress_level=1)
     size = 0
     if not o.draft:
-        for n, im, q in zip(('albedo', 'nrm', 'mask'), (al, nr, mk), o.quality):
+        for n, im, q in zip(('albedo', 'nrm'), (al, nr), o.quality):
             b = save_avif(f'{out}/runner_{n}.avif', im, q)
             size += b
             say(f'runner_{n}.avif {b / 1024:.0f} KB')
-    size += m.export(f'{out}/runner.glb')
+        # occlusion only needs 6 bits; the glow and metal channels stay exact
+        mk = mk.copy()
+        mk[..., 2] = np.clip((mk[..., 2].astype(int) + 2) // 4 * 4, 0, 255)
+        b = save_webp(f'{out}/runner_mask.webp', mk)
+        size += b
+        say(f'runner_mask.webp {b / 1024:.0f} KB')
+        if os.path.exists(f'{out}/runner_mask.avif'):
+            os.remove(f'{out}/runner_mask.avif')
+    size += m.export(f'{out}/runner.glb', None if o.draft else {'textures': {'mask': 'runner_mask.webp'}})
     if out != tmp:
         m.export(f'{tmp}/runner.glb')
     import resource

@@ -305,3 +305,11 @@ def save_avif(path, im, quality=80, speed=4):
     import os
     Image.fromarray(im).save(path, quality=quality, speed=speed, subsampling='4:4:4', range='full')
     return os.path.getsize(path)
+
+
+def save_webp(path, im):
+    """Lossless: for maps whose channels must not leak into each other (metal, glow, occlusion)."""
+    from PIL import Image
+    import os
+    Image.fromarray(im).save(path, lossless=True, quality=100, method=6, exact=True)
+    return os.path.getsize(path)
