@@ -201,13 +201,16 @@ export class Game {
       this.d.physics.setGate(e.id, e.open);
     });
     bus.on('encounterStart', (e) => {
+      if (this.heatwave) return;
       this.say(`enc:${e.id}`);
       this.heat = clamp((this.ai.encounter?.index ?? 0) + 1 + STORY.indexOf(this.levelId), 1, 5);
     });
     bus.on('encounterClear', (e) => {
+      // Heatwave has no last fight: it goes on until the Runner is down.
+      if (this.heatwave) return;
       this.say(`clear:${e.id}`);
       const last = this.d.physics.ragdolls.find((r) => r.id === e.lastId);
-      if (last && this.runner.alive && !this.heatwave) {
+      if (last && this.runner.alive) {
         this.score.lastDown(last.pelvis);
         this.slow.cinematic();
         this.rig.cinematic(() => last.pelvis, 'last');

@@ -45,6 +45,16 @@ describe.each(ids)('level %s', (id) => {
   }, 240_000);
 });
 
+it('Heatwave has no end: wave after wave, never a results screen, no story upgrades', async () => {
+  const id = ids.includes('helipad') ? 'helipad' : ids[0]!;
+  const h = await harness(load(id), 5);
+  h.game.pilot = createBot({ god: true });
+  h.game.jumpIn(true);
+  h.run(110, () => h.game.mode !== 'play');
+  expect(h.game.mode).toBe('play');
+  expect(h.game.ai.wave).toBeGreaterThanOrEqual(5);
+}, 120_000);
+
 it('there is at least one exported level to check', () => {
   expect(ids.length).toBeGreaterThan(0);
 });

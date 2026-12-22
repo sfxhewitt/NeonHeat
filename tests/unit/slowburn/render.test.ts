@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { greybox } from '../../../apps/slowburn/src/assets/greybox';
 import type { LevelData, LightGroup, LoadedLevel, PropBody, PropDef, Tier } from '../../../apps/slowburn/src/core/contracts';
 import { tierFor } from '../../../apps/slowburn/src/render/bench';
-import { CellMesh, fuse, sortCells, type Sight } from '../../../apps/slowburn/src/render/cells';
+import { CellMesh, collapse, fuse, sortCells, type Sight } from '../../../apps/slowburn/src/render/cells';
 import { CFG, featuresFor, LAYER_COUNT, qualityFor } from '../../../apps/slowburn/src/render/config';
 import { probeLevel } from '../../../apps/slowburn/src/render/env';
 import { BODY_LIGHT, fillProbes, LightField } from '../../../apps/slowburn/src/render/field';
@@ -260,7 +260,7 @@ describe('level cells', () => {
   const cut = (cubes: number[]): { g: BufferGeometry; cells: ReturnType<typeof sortCells>; tris: number } => {
     const g = fuse(street(), ['position', 'normal']);
     const tris = g.getIndex()!.count / 3;
-    return { g, cells: sortCells(g, { cell: [4, 4], cubes, bold: [[0.04, 0.003]] }), tris };
+    return { g, cells: sortCells(g, { cell: [4, 4], cubes, sink: cubes.map(() => 0.02), bold: [[0.04, 0.003]] }), tris };
   };
   const draw = (m: CellMesh, eye: PerspectiveCamera, multi = true): number => {
     m.onBeforeRender({ extensions: { has: () => multi } } as unknown as WebGLRenderer, null, eye);
@@ -299,6 +299,34 @@ describe('level cells', () => {
     expect(seen.every((x) => x === 1)).toBe(true);
     const p = g.getAttribute('position');
     for (let i = 0; i < index.count; i++) expect(index.getX(i)).toBeLessThan(p.count);
+  });
+  it('never brings a face forward, however coarse: a panel in a raised frame stays behind its sign', () => {
+    // Panel at z = 0, frame 2 cm proud of it, a pipe across: everything the old version got wrong.
+    const parts = [
+      new BoxGeometry(1, 0.6, 0.1).translate(0, 0, -0.05), new BoxGeometry(1.04, 0.03, 0.14).translate(0, 0.315, -0.05), new BoxGeometry(0.03, 0.6, 0.14).translate(0.515, 0, -0.05),
+      new SphereGeometry(0.05, 16, 12).translate(-0.3, 0.1, 0.02),
+    ].map((g) => new Mesh(g));
+    const g = fuse(parts, ['position', 'normal']);
+    const pos = g.getAttribute('position').array as Float32Array;
+    const src = g.getIndex()!.array;
+    for (const [cube, sink] of [[0.05, 0.004], [0.08, 0.012], [0.16, 0.03]] as const) {
+      const low = collapse(g, cube, sink);
+      const at = (i: number): Vector3 => (i < pos.length / 3 ? new Vector3().fromArray(pos, i * 3) : new Vector3().fromArray(low.to, (i - pos.length / 3) * 3));
+      let left = 0;
+      for (let i = 0; i < src.length; i += 3) {
+        if (low.index[i]! < 0) continue;
+        left++;
+        const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(pos, src[i + k]! * 3)) as [Vector3, Vector3, Vector3];
+        const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        for (const [k, old] of [a, b, c].entries()) {
+          const out = at(low.index[i + k]!).sub(old).dot(n);
+          expect(out).toBeLessThan(0.0016);
+          expect(out).toBeGreaterThan(-sink - 1e-4);
+        }
+      }
+      expect(left).toBeGreaterThan(10);
+      expect(left).toBeLessThan(src.length / 3);
+    }
   });
   it('draws what is in view, coarser far away, and everything when asked', () => {
     const { g, cells, tris } = cut([0.03]);
