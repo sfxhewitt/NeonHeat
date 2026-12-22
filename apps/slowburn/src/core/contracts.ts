@@ -544,3 +544,208 @@ export interface AudioApi {
   /** 0..1 decaying beat pulse of the playing track. */
   readonly beat: number;
 }
+
+/* ------------------------------------------------------------------ weapons (content/weapons.json, lead) */
+export interface WeaponDef {
+  id: WeaponId;
+  name: string;
+  blurb: string;
+  damage: number; // per bullet or pellet; a gunner has 100 hp
+  headshot: number; // multiplier
+  pellets: number;
+  rpm: number;
+  auto: boolean;
+  spread: number; // radians, half cone
+  speed: number; // m/s
+  mag: number;
+  reserve: number; // -1 endless
+  reload: number; // seconds
+  push: number; // whole-body m/s per hit on a ragdoll
+  lift: number;
+  spin: number;
+  stack: number; // m/s banked per hit in Slowburn
+  recoil: number;
+  pierce: number; // bodies it passes through
+  blast: number; // explosion radius on impact, 0 = none
+  dual: boolean;
+  sway: number;
+}
+
+/* ------------------------------------------------------------------ enemies (src/ai) */
+export interface ActorHit {
+  id: number;
+  bone: number;
+  zone: HitZone;
+  point: Vector3;
+  dist: number;
+}
+export interface Enemy {
+  readonly id: number;
+  readonly type: EnemyType;
+  readonly faction: FactionId;
+  readonly model: ModelId | 'drone';
+  /** Which outfit variation, 0..3 (kit pieces and tint). */
+  readonly variant: number;
+  alive: boolean;
+  /** Still in the world (living, ragdoll or being cleared away). */
+  present: boolean;
+  hp: number;
+  maxHp: number;
+  readonly pos: Vector3; // feet (or drone centre)
+  readonly chest: Vector3; // aim point
+  readonly head: Vector3;
+  yaw: number;
+  /** What to draw: the animator's pose while up, the ragdoll's when down. */
+  pose: WorldPose;
+  ragdoll: Ragdoll | null;
+  readonly weapon: 'enemy_smg' | 'enemy_shotgun' | 'enemy_rifle' | 'enemy_cannon' | 'enemy_pistol' | null;
+  /** Weapon in hand (false once dropped: it becomes a prop-like body handled by the AI module). */
+  weaponPos: Vector3;
+  weaponQuat: Quaternion;
+  glow: number; // 0..1 accent light level
+  flash: number; // 0..1 hit flash, decays
+  dissolve: number; // 0..1 clearing up
+  aware: boolean;
+  /** 0..1 how close it is to shooting at the Runner (telegraph for UI and FX). */
+  threat: number;
+}
+/** What the enemies may know about the Runner. */
+export interface HeroInfo {
+  readonly pos: Vector3;
+  readonly vel: Vector3;
+  readonly chest: Vector3;
+  yaw: number;
+  alive: boolean;
+  diving: boolean;
+}
+export interface AiDeps {
+  physics: PhysicsApi;
+  bus: EventBus;
+  hero: HeroInfo;
+  createAnimator(model: ModelId): Animator;
+  /** Enemy bullets are real, slow enough to dodge in Slowburn. */
+  fire(o: { owner: number; type: EnemyType; from: Vector3; dir: Vector3; speed: number; damage: number }): void;
+  seed: number;
+}
+export interface AiApi {
+  init(): Promise<void>;
+  loadLevel(level: LevelData, nav: Uint8Array, difficulty: number): void;
+  clear(): void;
+  /** Slots are reused; check `present`. */
+  readonly enemies: readonly Enemy[];
+  update(time: TimeState): void;
+  /** Closest living body crossed by the segment (per-bone capsules from the current pose, padded by `fat` metres). */
+  hitTest(from: Vector3, to: Vector3, fat: number, out: ActorHit): boolean;
+  /** A Runner bullet landed on a living foe. Handles flinch, stagger, death into ragdoll (then the same HitOptions apply). */
+  damage(hit: ActorHit, dir: Vector3, amount: number, push: HitOptions, weapon: WeaponId, burn: number): { killed: boolean };
+  /** Explosion: hurts and throws living foes in range. */
+  blast(pos: Vector3, radius: number, damage: number, push: number, lift: number, weapon: WeaponId | 'explosion'): void;
+  /** The encounter director. */
+  readonly encounter: { id: string; title: string; active: boolean; left: number; index: number; total: number } | null;
+  /** Restart the current encounter after the Runner goes down: clears foes, reopens gates, returns where to stand. */
+  retry(): { pos: Vec3Tuple; yaw: number };
+  /** Endless mode: ignore the authored encounters and send growing waves. */
+  startHeatwave(): void;
+  readonly wave: number;
+  readonly bossInfo: { name: string; hp: number } | null;
+}
+
+/* ------------------------------------------------------------------ post (src/render/post) */
+export interface PostInputs {
+  color: Texture; // resolved HDR scene, RGBA16F, linear, exposure 1
+  depth: Texture;
+  /** Half-resolution RGBA16F: rg = screen-space uv offset (bullet wakes, heat haze), or null. */
+  distort: Texture | null;
+  camera: PerspectiveCamera;
+  look: FrameLook;
+  level: LevelData | null;
+  /** Current colour x brightness of the three light groups. */
+  groups: readonly Vector3[];
+  key: { light: KeyLight; map: Texture; matrix: Float32Array } | null; // matrix: world -> shadow uvz (column major)
+}
+export interface PostApi {
+  /** w,h: HDR target size. outW,outH: canvas pixels. */
+  resize(w: number, h: number, outW: number, outH: number): void;
+  /** Adds fog, light halos and shafts onto the resolved scene (called before fxScene is drawn). */
+  volumetrics(i: PostInputs, target: import('three').WebGLRenderTarget): void;
+  /** Distortion, depth of field, motion blur, bloom, grade, tone map, grain -> canvas. */
+  finish(i: PostInputs): void;
+  dispose(): void;
+}
+
+/* ------------------------------------------------------------------ fx (src/fx) */
+export interface FxApi {
+  init(): Promise<void>;
+  loadLevel(level: LevelData): void;
+  clear(): void;
+  /** Reads bullets each frame (pool owned by the game) and advances everything by time.worldDt. */
+  update(time: TimeState): void;
+  bullets: readonly BulletView[];
+}
+export interface BulletView {
+  active: boolean;
+  hero: boolean;
+  weapon: WeaponId | EnemyType;
+  pos: Vector3;
+  prev: Vector3; // tail
+  dir: Vector3;
+  age: number; // world seconds
+  speed: number;
+}
+
+/* ------------------------------------------------------------------ input and UI */
+export interface InputApi {
+  attach(el: HTMLElement): void;
+  /** Collects everything since the last call. The same object is reused. */
+  sample(realDt: number): InputFrame;
+  /** The game tells input whether a foe is under a screen point (NDC), with a fat-finger margin. */
+  pick: (x: number, y: number) => boolean;
+  setEnabled(on: boolean): void;
+  /** Stick and buttons drawn by the UI read this. */
+  readonly touch: { stick: { active: boolean; x: number; y: number; dx: number; dy: number }; lastDevice: 'touch' | 'mouse' | 'pad' };
+}
+export interface Settings {
+  sensitivity: number; // 0.4..2.5
+  invertY: boolean;
+  autoFire: boolean;
+  aimAssist: number; // 0..1
+  leftHanded: boolean;
+  shake: number; // 0..1
+  haptics: boolean;
+  quality: 'auto' | Tier;
+  showFps: boolean;
+  volumes: { master: number; music: number; sfx: number };
+}
+export type UiAction =
+  | { type: 'play'; level: LevelId; mode: 'story' | 'heatwave' }
+  | { type: 'continue' } | { type: 'resume' } | { type: 'retry' } | { type: 'restart' } | { type: 'quit' } | { type: 'next' }
+  | { type: 'pause' } | { type: 'slowburn' } | { type: 'weapon' }
+  | { type: 'upgrade'; id: string }
+  | { type: 'settings'; settings: Settings }
+  | { type: 'gesture' }; // first touch: unlock sound
+export interface UpgradeCard {
+  id: string;
+  name: string;
+  text: string;
+  level: number; // 0..max owned
+  max: number;
+}
+export interface ResultsData {
+  level: LevelId;
+  title: string;
+  score: number;
+  best: number;
+  grade: 'S' | 'A' | 'B' | 'C' | 'D';
+  stats: { label: string; value: string }[];
+  last: boolean; // final level of the story
+}
+export type ScreenId = 'title' | 'levels' | 'loading' | 'hud' | 'pause' | 'upgrade' | 'down' | 'results' | 'settings' | 'credits' | 'ending';
+export interface UiApi {
+  init(root: HTMLElement, input: InputApi, bus: EventBus): Promise<void>;
+  readonly screen: ScreenId;
+  readonly settings: Settings;
+  show(s: ScreenId, data?: { progress?: number; level?: LevelId; cards?: UpgradeCard[]; results?: ResultsData; unlocked?: LevelId[]; bests?: Partial<Record<LevelId, number>>; canContinue?: boolean; waves?: number }): void;
+  setLoading(f: number, label: string): void;
+  hud(s: HudState, realDt: number): void;
+  onAction(fn: (a: UiAction) => void): void;
+}
