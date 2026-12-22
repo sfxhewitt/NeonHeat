@@ -13,7 +13,7 @@ A mobile-first, landscape, third-person slow-motion shooter set in Vey City, aft
 | `src/anim`, `src/ai` | animation and aiming; foes, squads, encounters, boss |
 | `src/render`, `src/render/post`, `src/fx` | lighting, materials, reflections; bloom, haze and the Slowburn look; particles, glass, rain |
 | `src/input`, `src/ui`, `src/audio` | touch, HUD and menus; music and sound |
-| `blender` | Python that builds every model and level and bakes the light. `blender/lib/README.md` is the level guide |
+| `blender` | the scripts that make every model and level. Levels, guns and props are built in Blender and baked in Cycles; the characters are shaped, rigged and painted by our own Python, with Blender used for unwrapping, occlusion and clean-up. `blender/lib/README.md` is the level guide, `blender/blendfiles.py` writes editable .blend files |
 | `content` | every tuning number and the story lines |
 | `labs` | test page per module; `labs/game.html` is the whole game without sound |
 
