@@ -65,3 +65,19 @@ describe('the whole game, headless, in the proving ground', () => {
     expect(h.game.ai.enemies.filter((e) => e.present && e.alive).length).toBe(0);
   }, 60_000);
 });
+
+it('a rail round goes through one foe and still hits the next in line', async () => {
+  const h = await harness(null, 9);
+  h.game.jumpIn();
+  h.game.pilot = (g, i) => void (i.moveY = g.runner.pos.z < -6.5 ? 1 : 0);
+  h.run(3, () => h.game.ai.enemies.filter((e) => e.present && e.alive).length >= 2);
+  const [a, b] = h.game.ai.enemies.filter((e) => e.present && e.alive);
+  const out = { id: 0, bone: 0, zone: 'torso' as const, point: a!.chest.clone(), dist: 0 };
+  const dir = b!.chest.clone().sub(a!.chest).normalize();
+  const from = a!.chest.clone().addScaledVector(dir, -1);
+  const to = b!.chest.clone().addScaledVector(dir, 1);
+  expect(h.game.ai.hitTest(from, to, 0.03, out)).toBe(true);
+  expect(out.id).toBe(a!.id);
+  expect(h.game.ai.hitTest(out.point.clone(), to, 0.03, out, a!.id)).toBe(true);
+  expect(out.id).not.toBe(a!.id);
+}, 60_000);

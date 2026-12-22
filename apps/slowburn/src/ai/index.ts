@@ -320,8 +320,8 @@ class Ai implements AiApi {
   }
 
   /* ---------------------------------------------------------------- being shot */
-  hitTest(from: Vector3, to: Vector3, fat: number, out: ActorHit): boolean {
-    return hitFoes(this.enemies, from, to, fat, out);
+  hitTest(from: Vector3, to: Vector3, fat: number, out: ActorHit, skip = -1): boolean {
+    return hitFoes(this.enemies, from, to, fat, out, skip);
   }
 
   damage(hit: ActorHit, dir: Vector3, amount: number, push: HitOptions, weapon: WeaponId, burn: number): { killed: boolean } {

@@ -95,6 +95,7 @@ describe('fx.json', () => {
     const kinds = ['puffs', 'sparks', 'glows', 'solids', 'warps'] as const;
     for (const [name, r] of Object.entries(cfg.recipes)) {
       for (const k of kinds) for (const l of r[k] ?? []) expect(cfg[k][l.use], `${name}: ${k} "${l.use}"`).toBeDefined();
+      for (const l of r.pieces ?? []) if (l.or) expect(cfg.solids[l.or], `${name}: stand-in "${l.or}"`).toBeDefined();
       for (const m of r.marks ?? []) expect(cfg.marks[m.use], `${name}: mark "${m.use}"`).toBeDefined();
     }
     for (const s of Object.values(cfg.surfaces)) for (const n of [s.hit, s.slam]) expect(cfg.recipes[n], n).toBeDefined();

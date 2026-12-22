@@ -74,7 +74,7 @@ def organ(L):
         for s in (-1, 1):
             L.box((s * 4.75, 22.5, SZ), (3.9, 0.06, 0.16), mat='metal_painted', tint=INK, bevel=0.01, collide=None, lm=0.2)
             with L.at((s * 4.75, 22.56, SZ + 0.09), 180):
-                L.glow_panel((0, 0, 0), 3.8, 0.12, col=MAG, intensity=5, light=3.6, group=0, tilt=-58)
+                L.glow_panel((0, 0, 0), 3.8, 0.12, col=MAG, intensity=5, light=2.8, group=0, tilt=-58)
             L.box((s * 4.75, 22.1, 7.5), (4.0, 0.16, 0.14), mat='metal_painted', tint=INK, bevel=0.01, collide=None, lm=0.2)
             for q in (-1.4, 1.4):
                 L.tube([(s * 4.75 + q, 22.1, 7.62), (s * 4.75 + q, 22.1, LH)], 0.012, 5, mat='metal_brushed', lm=0.1, shadow=False)

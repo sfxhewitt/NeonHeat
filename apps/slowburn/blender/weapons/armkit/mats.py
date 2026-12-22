@@ -158,7 +158,7 @@ def embers(t, col='#ff6a1a'):
 
 def galv(t, col='#959ca4', rough=.40, k=3.0):
     """Hot-dip galvanised sheet with its frozen crystal pattern."""
-    metal(t, col, rough, '', .3, k, .5); a, b, i = t.cells(70 * 3 / k, 6); t.col *= (.80 + .42 * i)[:, None]; t.rough += .16 * (i - .5)
+    metal(t, col, rough, '', .3, k, .5); a, b, i = t.cells(70 * 3 / k, 6); t.col *= (.88 + .24 * i)[:, None]; t.rough += .14 * (i - .5)
 
 
 REG = dict(embers=embers, galv=galv, coat=coat, polymer=polymer, metal=metal, rubber=rubber, glow=glow, lens=lens, copper=copper, void=void, wood=wood, cloth=cloth, leather=leather, plastic=plastic, card=card, stone=stone, concrete=concrete, glassy=glassy, rust=rust)

@@ -70,7 +70,7 @@ def barrel():
     prof = [(0, 0), (0, 27), (1.2, 29), (3, r), (28, r), (29.2, 29), (31, 29), (32.2, r), (58, r), (59.2, 29), (61, 29), (62.2, r), (87, r), (88.8, 29), (90, 28.2), (90, 26.6), (87.4, 26), (87.4, 0)]
     m.add(lathe(prof, n, axis='y', rep=2, smooth=50, mats=['drum'] * 17, tag='drum').density(1.12))
     # bungs and the glowing gauge band
-    m.add(lathe([(87.4, 4.4), (89, 4.4), (89.6, 3.6), (89.6, 0)], 8, axis='y', at=(14, 0, 8), mat='steel', tag='bung'))
+    m.add(lathe([(87.4, 4.4), (89, 4.4), (89.6, 3.6), (89.6, 0)], 8, axis='y', at=(14, 0, 8), mat='steel', tag='bung'), mirror=True)
     g = band_patch(28.9, 36, 54, -38, 38, 4); m.add(g.named('label').mat('drum'))
     m.add(band_patch(28.6, 39, 51, 84, 96, 1).named('gauge').mat('hot')); m.add(band_patch(28.6, 39, 51, 264, 276, 1).named('gauge2').mat('hot'))
     m.stamp('grad', on=['drum'], dir='Y', f=(33, 34), col='#e9620f', chips=1, a=1, tol=.3) if False else None

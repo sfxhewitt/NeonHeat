@@ -363,24 +363,29 @@
     "scorched": { "marks": [ { "use": "scorch" } ] },
 
     "breakPlanks": {
-      "solids": [ { "use": "plank", "n": 9, "axis": "up", "speed": [1.2, 4.0], "cone": 1.4, "spread": 0.22, "fixed": true }, { "use": "splinter", "n": 24, "axis": "up", "speed": [1.2, 5.5], "cone": 1.6, "spread": 0.2 }, { "use": "card", "n": 5, "axis": "up", "speed": [1.5, 3.5], "cone": 0.9, "spread": 0.15 } ],
+      "pieces": [ { "use": "plank", "or": "plank", "n": 10, "axis": "up", "speed": [1.2, 4.0], "cone": 1.4, "spread": 0.22, "fixed": true } ],
+      "solids": [ { "use": "splinter", "n": 24, "axis": "up", "speed": [1.2, 5.5], "cone": 1.6, "spread": 0.2 }, { "use": "card", "n": 5, "axis": "up", "speed": [1.5, 3.5], "cone": 0.9, "spread": 0.15 } ],
       "puffs": [ { "use": "splinterDust", "n": 5, "axis": "up", "speed": [0.6, 1.8], "cone": 1.5, "spread": 0.2 } ]
     },
     "breakCard": {
-      "solids": [ { "use": "card", "n": 16, "axis": "up", "speed": [1.2, 4.2], "cone": 1.2, "spread": 0.2, "fixed": true } ],
+      "pieces": [ { "use": "card", "or": "card", "n": 7, "axis": "up", "speed": [1.2, 3.6], "cone": 1.2, "spread": 0.16, "fixed": true } ],
+      "solids": [ { "use": "card", "n": 10, "axis": "up", "speed": [1.2, 4.2], "cone": 1.2, "spread": 0.2 } ],
       "puffs": [ { "use": "dust", "n": 2, "axis": "up", "speed": [0.5, 1.2], "cone": 1.3, "spread": 0.15 } ]
     },
     "breakPlastic": {
-      "solids": [ { "use": "plastic", "n": 14, "axis": "up", "speed": [1.5, 5.0], "cone": 1.5, "spread": 0.18, "scale": [0.9, 2.2] } ],
+      "pieces": [ { "use": "plastic", "or": "plastic", "n": 7, "axis": "up", "speed": [1.5, 4.5], "cone": 1.5, "spread": 0.16, "fixed": true } ],
+      "solids": [ { "use": "plastic", "n": 9, "axis": "up", "speed": [1.5, 5.0], "cone": 1.5, "spread": 0.18, "scale": [0.9, 2.2] } ],
       "puffs": [ { "use": "dustSmall", "n": 3, "axis": "up", "speed": [0.5, 1.4], "cone": 1.5, "spread": 0.15 } ]
     },
     "breakMetal": {
-      "solids": [ { "use": "plate", "n": 12, "axis": "up", "speed": [1.5, 6.0], "cone": 1.5, "spread": 0.18, "scale": [1.0, 2.6] } ],
+      "pieces": [ { "use": "metal", "or": "plate", "n": 7, "axis": "up", "speed": [1.5, 5.5], "cone": 1.5, "spread": 0.16, "fixed": true } ],
+      "solids": [ { "use": "plate", "n": 8, "axis": "up", "speed": [1.5, 6.0], "cone": 1.5, "spread": 0.18, "scale": [1.0, 2.6] } ],
       "sparks": [ { "use": "spark", "n": 26, "axis": "up", "speed": [2, 9], "cone": 1.6, "spread": 0.12 } ],
       "puffs": [ { "use": "dust", "n": 2, "axis": "up", "speed": [0.5, 1.4], "cone": 1.5 } ]
     },
     "breakStone": {
-      "solids": [ { "use": "chunk", "n": 16, "axis": "up", "speed": [1.2, 4.5], "cone": 1.5, "spread": 0.2, "scale": [0.9, 2.2] }, { "use": "chip", "n": 18, "axis": "up", "speed": [1.5, 6.0], "cone": 1.5, "spread": 0.2 } ],
+      "pieces": [ { "use": "stone", "or": "chunk", "n": 11, "axis": "up", "speed": [1.2, 4.2], "cone": 1.5, "spread": 0.18, "fixed": true } ],
+      "solids": [ { "use": "chunk", "n": 8, "axis": "up", "speed": [1.2, 4.5], "cone": 1.5, "spread": 0.2, "scale": [0.9, 2.2] }, { "use": "chip", "n": 18, "axis": "up", "speed": [1.5, 6.0], "cone": 1.5, "spread": 0.2 } ],
       "puffs": [ { "use": "dustBig", "n": 3, "axis": "up", "speed": [0.5, 1.4], "cone": 1.4, "spread": 0.2, "scale": [0.6, 0.9] }, { "use": "dust", "n": 4, "axis": "up", "speed": [0.8, 2.0], "cone": 1.5 } ]
     },
     "breakGlass": {

@@ -7,7 +7,7 @@ from common.paint import Canvas, lin, smooth01
 from . import body as bd, coat as ct, lines as LN, pack as pk, prints, tails as tl, hood as hd, gear, limbs
 from .zones import Z
 
-PEARL = lin(221, 222, 227)
+PEARL = lin(212, 214, 220)      # about .67: light enough for neon to paint, dark enough to keep its shading in the game
 ICE = lin(171, 174, 184)
 SILICONE = (.50, .74, .80)
 INK = lin(58, 60, 70)
@@ -52,7 +52,7 @@ def paint(cv: Canvas, geo):
     c.albedo[ice] *= (1 + .05 * rib + .03 * mid)[ice][:, None]
     # small crinkles that a dense shell keeps between its big folds
     crk = np.abs(nz(Q, .050, 3, .55, (1, 1.7, 1)))
-    c.h += np.where(shell, np.minimum(crk, .5) * .00085, 0)
+    c.h += np.where(shell, np.minimum(crk, .5) * .00055, 0)
 
     lining = z(Z.LINING)
     c.fill(lining, lin(37, 38, 50), .46)
@@ -663,8 +663,8 @@ def rain(c, cloth, up, big, mid):
     d = np.where(shed, (.18 + .82 * smooth01(-.15, .75, up)) * (.25 + .75 * patch), 0)
     d = np.where(c.z(Z.PLASTIC, Z.BOOT, Z.VISOR, Z.PACKG, Z.PEAK), .30 * patch * (.4 + .6 * smooth01(-.1, .6, up)), d)
     d = np.where(c.on('hand*') | c.on('sole*'), 0, d)
-    cov = c.beads(d.astype(np.float32), .0008, .0030, 4, 11000, .34)
-    cov += c.beads((d * smooth01(.2, .9, up)).astype(np.float32), .0020, .0046, 5, 900, .30)
+    cov = c.beads(d.astype(np.float32), .0010, .0032, 4, 4200, .26)
+    cov += c.beads((d * smooth01(.2, .9, up)).astype(np.float32), .0022, .0048, 5, 700, .26)
     cov = np.clip(cov, 0, 1)
     c.albedo *= (1 - .06 * cov)[:, None]
     c.rough += cov * (.07 - c.rough)

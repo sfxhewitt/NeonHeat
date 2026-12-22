@@ -18,6 +18,8 @@ import { Env } from './env';
 import { Glass } from './glass';
 import { Glows } from './glows';
 import { makeGrain } from './grain';
+import { Pieces } from './pieces';
+import type { Pool } from './pool';
 import { Puffs } from './puffs';
 import { Solids } from './solids';
 import { Sparks } from './sparks';
@@ -59,6 +61,7 @@ export class Fx implements FxApi {
   private sparks!: Sparks;
   private glows!: Glows;
   private solids!: Solids;
+  private pieces!: Pieces;
   private decals!: Decals;
   private distort!: Distort;
   private rounds!: Bullets;
@@ -112,12 +115,14 @@ export class Fx implements FxApi {
     this.sparks = new Sparks(env, n(P.sparks), rng);
     this.glows = new Glows(env, P.glows, rng);
     this.solids = new Solids(env, n(P.solids), rng, linear);
+    this.pieces = new Pieces(env, rng, linear);
     this.decals = new Decals(env, tex, n(P.decals), rng, linear);
     this.distort = new Distort(env, P.warps);
     this.rounds = new Bullets(env, this.distort);
     this.glass = new Glass(env, this.decals, this.distort.uvPerM, rng, linear);
     this.weather = new Weather(env, this.distort.uvPerM, shadow);
-    this.burst = new Burst(env, { puffs: this.puffs, sparks: this.sparks, glows: this.glows, solids: this.solids, warps: this.distort, decals: this.decals }, rng);
+    this.burst = new Burst(env, { puffs: this.puffs, sparks: this.sparks, glows: this.glows, solids: this.solids, warps: this.distort, decals: this.decals, pieces: this.pieces }, rng);
+    this.all = [this.puffs.pool, this.sparks.pool, this.glows.pool, this.solids.pool, this.decals.pool, this.distort.pool, this.rounds.pool, ...[...this.pieces.families.values()].map((f) => f.pool)];
     this.listen();
     await this.warm();
     this.ready = true;
@@ -127,7 +132,7 @@ export class Fx implements FxApi {
   /** Builds every shader now, so the first shot of a fight does not hitch. */
   private async warm(): Promise<void> {
     const s = new Scene();
-    for (const m of [...this.pools.map((p) => p.mesh), ...this.glass.meshes, this.weather.mesh, this.weather.lens]) s.add(new Mesh(m.geometry, m.material));
+    for (const m of [...this.all.map((p) => p.mesh), ...this.glass.meshes, this.weather.mesh, this.weather.lens]) s.add(new Mesh(m.geometry, m.material));
     await this.render.gl.compileAsync(s, this.render.camera);
   }
 
@@ -160,7 +165,7 @@ export class Fx implements FxApi {
 
   clear(): void {
     if (!this.ready) return;
-    for (const p of this.pools) p.clear();
+    for (const p of this.all) p.clear();
     this.glass.clear();
     this.rounds.clear();
     this.env.clear();
@@ -172,9 +177,8 @@ export class Fx implements FxApi {
     if (this.level) this.weather.mesh.visible = this.weather.count > 0;
   }
 
-  private get pools() {
-    return [this.puffs.pool, this.sparks.pool, this.glows.pool, this.solids.pool, this.decals.pool, this.distort.pool, this.rounds.pool];
-  }
+  /** Every pool, in the order `measure` names them. */
+  private all: Pool[] = [];
 
   /* ---------------------------------------------------------------- frame */
   update(time: TimeState): void {
@@ -197,7 +201,7 @@ export class Fx implements FxApi {
     this.weather.update();
     this.glass.update();
     let calls = 0;
-    for (const p of this.pools) {
+    for (const p of this.all) {
       p.flush(env.now);
       if (p.mesh.visible) calls++;
     }
@@ -207,8 +211,8 @@ export class Fx implements FxApi {
   /** For the lab and budget checks. */
   measure(): FxStats {
     const { live, peak } = this.stats;
-    const names = ['puffs', 'sparks', 'glows', 'solids', 'decals', 'warps', 'bullets'];
-    this.pools.forEach((p, i) => {
+    const names = ['puffs', 'sparks', 'glows', 'solids', 'decals', 'warps', 'bullets', ...this.pieces.families.keys()];
+    this.all.forEach((p, i) => {
       live[names[i]!] = p.live;
       peak[names[i]!] = p.peak;
     });

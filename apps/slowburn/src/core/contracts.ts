@@ -634,8 +634,9 @@ export interface AiApi {
   /** Slots are reused; check `present`. */
   readonly enemies: readonly Enemy[];
   update(time: TimeState): void;
-  /** Closest living body crossed by the segment (per-bone capsules from the current pose, padded by `fat` metres). */
-  hitTest(from: Vector3, to: Vector3, fat: number, out: ActorHit): boolean;
+  /** Closest living body crossed by the segment (per-bone capsules from the current pose, padded by `fat` metres).
+   *  `skip`: one body to ignore, because the bullet has already gone through it. */
+  hitTest(from: Vector3, to: Vector3, fat: number, out: ActorHit, skip?: number): boolean;
   /** A Runner bullet landed on a living foe. Handles flinch, stagger, death into ragdoll (then the same HitOptions apply). */
   damage(hit: ActorHit, dir: Vector3, amount: number, push: HitOptions, weapon: WeaponId, burn: number): { killed: boolean };
   /** Explosion: hurts and throws living foes in range. */

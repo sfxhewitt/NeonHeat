@@ -143,6 +143,8 @@ export interface Recipe {
   sparks?: Layer[];
   glows?: Layer[];
   solids?: Layer[];
+  /** Real break pieces of the props; `or` is the solid to throw when the props have none. */
+  pieces?: (Layer & { or?: string })[];
   warps?: Layer[];
   marks?: { use: string; scale?: number; wait?: number }[];
   light?: LightSpec;

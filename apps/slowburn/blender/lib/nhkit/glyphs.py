@@ -1,6 +1,7 @@
 """Letters: a single-stroke neon alphabet of our own, and outlines or solids from any installed font."""
-import math
+import json
 import os
+import subprocess
 import numpy as np
 from . import geo as G
 
@@ -61,47 +62,97 @@ def stroke_text(text, height=0.4, spacing=0.2, radius=0.2, smooth=4):
 
 FONTS = {'sans': 'Anton', 'black': 'Archivo Black', 'kanji': 'Noto Sans CJK JP:style=Bold', 'kanji_black': 'Noto Sans CJK JP:style=Black',
          'serif': 'Noto Serif CJK JP:style=Bold', 'mono': 'DejaVu Sans Mono:style=Bold', 'round': 'Montserrat:style=Bold'}
-_cache = {}
+STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'glyphs.json')
+_store = None
 
 
-def _font_path(name):
-    import subprocess
-    name = FONTS.get(name, name)
-    if os.path.exists(name):
-        return name, 0
-    out = subprocess.run(['fc-match', '-f', '%{file}|%{index}', name], capture_output=True, text=True).stdout
-    path, idx = out.split('|')
-    return path, int(idx or 0) & 0xFFFF
+def _load():
+    global _store
+    if _store is None:
+        try:
+            with open(STORE, encoding='utf8') as f:
+                _store = json.load(f)
+        except (OSError, ValueError):
+            _store = {}
+    return _store
+
+
+def _open_font(name):
+    """The installed font, or a clear refusal: fontconfig itself would silently hand over some other typeface."""
+    from fontTools.ttLib import TTFont
+    want = FONTS.get(name, name)
+    if os.path.exists(want):
+        return TTFont(want, fontNumber=0, lazy=True)
+    family, _, style = want.partition(':style=')
+    try:
+        out = subprocess.run(['fc-match', '-f', '%{family}|%{style}|%{file}|%{index}', want], capture_output=True, text=True).stdout
+    except OSError:
+        out = '|||0'
+    fam, sty, path, idx = (out.split('|') + ['', '', '', '0'])[:4]
+    if family not in fam.split(',') or (style and style not in sty.split(',')):
+        return None
+    return TTFont(path, fontNumber=int(idx or 0) & 0xFFFF, lazy=True)
+
+
+def _glyphs(text, name):
+    """Outlines as they are in the font: {'upm', 'cap', 'g': {char: [advance, [[op, x, y, ...], ...]]}}. Everything a level ever used is
+    kept in glyphs.json next to this file, so a machine without our fonts (the cloud) builds exactly the same letters."""
+    st = _load()
+    have = st.get(name)
+    missing = sorted({c for c in text if have is None or c not in have['g']})
+    if not missing:
+        return have
+    from fontTools.pens.recordingPen import DecomposingRecordingPen
+    f = _open_font(name)
+    if f is None:
+        raise SystemExit(f"The letters {''.join(missing)!r} in font {name!r} ({FONTS.get(name, name)}) are not in {STORE}, and that font is not installed here. "
+                         'Run the level script once on a machine that has the font, then commit glyphs.json.')
+    gs, cmap = f.getGlyphSet(), f.getBestCmap()
+    have = have or {'upm': f['head'].unitsPerEm, 'cap': getattr(f['OS/2'], 'sCapHeight', 0) or 0, 'g': {}}
+    for c in missing:
+        gn = cmap.get(ord(c))
+        if gn is None:
+            raise ValueError(f'font {name!r} has no {c!r}')
+        pen = DecomposingRecordingPen(gs)
+        gs[gn].draw(pen)
+        ops = [[{'moveTo': 'M', 'lineTo': 'L', 'qCurveTo': 'Q', 'curveTo': 'C'}.get(op, 'Z'), *(None if p is None else [round(p[0], 1), round(p[1], 1)] for p in a)] for op, a in pen.value]
+        have['g'][c] = [gs[gn].width, ops]
+    st[name] = have
+    try:  # merge with what another script may have added meanwhile
+        with open(STORE, encoding='utf8') as h:
+            disk = json.load(h)
+    except (OSError, ValueError):
+        disk = {}
+    for k, v in st.items():
+        disk.setdefault(k, {**v, 'g': {}})['g'].update(v['g'])
+    try:
+        tmp = f'{STORE}.{os.getpid()}'
+        with open(tmp, 'w', encoding='utf8') as h:
+            h.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {{"upm": {v["upm"]}, "cap": {v["cap"]}, "g": {{\n' + ',\n'.join(f' {json.dumps(c, ensure_ascii=False)}: {json.dumps(g, separators=(",", ":"))}' for c, g in sorted(v['g'].items())) + '\n}}' for k, v in sorted(disk.items())) + '\n}\n')
+        os.replace(tmp, STORE)
+    except OSError:
+        pass
+    return have
 
 
 def outlines(text, font='sans', height=0.4, spacing=0.02, steps=6):
     """Glyph outlines from a font as [(outer, [holes]), ...] in 2D, centred on x = 0, capital height = `height`, plus the width."""
-    from fontTools.ttLib import TTFont
-    from fontTools.pens.recordingPen import DecomposingRecordingPen
-    path, idx = _font_path(font)
-    if (path, idx) not in _cache:
-        f = TTFont(path, fontNumber=idx, lazy=True)
-        _cache[(path, idx)] = (f, f.getGlyphSet(), f.getBestCmap())
-    f, gs, cmap = _cache[(path, idx)]
-    upm = f['head'].unitsPerEm
-    cap = getattr(f['OS/2'], 'sCapHeight', 0) or upm * 0.72
+    font_ = _glyphs(text, font)
+    upm = font_['upm']
+    cap = font_['cap'] or upm * 0.72
     if any(ord(c) > 0x2E80 for c in text):
         cap = upm * 0.88
     k = height / cap
     x, glyphs = 0.0, []
     for ch in text:
-        gn = cmap.get(ord(ch))
-        if gn is None:
-            raise ValueError(f'font {font!r} has no {ch!r}')
-        pen = DecomposingRecordingPen(gs)
-        gs[gn].draw(pen)
+        advance, ops = font_['g'][ch]
         loops, cur = [], []
-        for op, a in pen.value:
-            if op == 'moveTo':
+        for op, *a in ops:
+            if op == 'M':
                 cur = [a[0]]
-            elif op == 'lineTo':
+            elif op == 'L':
                 cur.append(a[0])
-            elif op == 'qCurveTo':
+            elif op == 'Q':
                 pts = list(a)
                 if pts[-1] is None:  # TrueType loop without an on-curve point
                     pts = pts[:-1]
@@ -114,16 +165,16 @@ def outlines(text, font='sans', height=0.4, spacing=0.02, steps=6):
                     for t in np.linspace(0, 1, max(3, steps // 2) + 1)[1:]:
                         cur.append(tuple((1 - t) ** 2 * np.array(p0) + 2 * t * (1 - t) * np.array(c) + t * t * np.array(e)))
                     p0 = e
-            elif op == 'curveTo':
+            elif op == 'C':
                 p0, (c1, c2, e) = np.array(cur[-1], float), (np.array(q, float) for q in a)
                 for t in np.linspace(0, 1, steps + 1)[1:]:
                     cur.append(tuple((1 - t) ** 3 * p0 + 3 * t * (1 - t) ** 2 * c1 + 3 * t * t * (1 - t) * c2 + t ** 3 * e))
-            elif op in ('closePath', 'endPath') and len(cur) > 2:
+            elif op == 'Z' and len(cur) > 2:
                 lp = np.array(cur, float)
                 lp = lp[np.linalg.norm(lp - np.roll(lp, 1, 0), axis=1) > upm * 1e-3]
                 loops.append(lp * k + (x, 0))
         glyphs.append(loops)
-        x += gs[gn].width * k + spacing * height
+        x += advance * k + spacing * height
     width = x - spacing * height
     out = []
     for loops in glyphs:

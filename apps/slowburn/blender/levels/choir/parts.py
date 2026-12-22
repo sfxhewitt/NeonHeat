@@ -9,7 +9,7 @@ MAG, VIO, GOLD = 'magenta', '#6c54ff', '#ffb347'
 # Steady light.
 WARM, AQUA, KEY, STEEL_BLUE = '#ffae6b', '#35dcff', '#cbb8ff', '#7ea2ff'
 # Tints. Big surfaces are pale on purpose: they are the canvas the light groups paint.
-PLUM, DUSK, BONE, LACQUER, INK, WINE, NIGHT = '#b9abc9', '#857a9c', '#e4dcea', '#2a2634', '#131218', '#b24f78', '#4a4260'
+PLUM, DUSK, BONE, LACQUER, INK, WINE, NIGHT = '#ded3e8', '#b1a4c8', '#e9e2ee', '#2a2634', '#131218', '#cb7a9f', '#6c638d'
 
 
 # ------------------------------------------------------------ light

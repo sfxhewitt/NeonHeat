@@ -45,13 +45,15 @@ class Noise:
 
 
 class Canvas:
-    def __init__(self, model, dense, size=2048, keep=None):
-        """keep: names of the per-vertex tags the painter uses (each costs 12 MB at 2048)."""
+    def __init__(self, model, dense, size=2048, keep=None, only=None):
+        """keep: names of the per-vertex tags the painter uses (each costs 12 MB at 2048).
+        only: names of the parts on this canvas. Painting a big model in a few groups keeps memory small; see `Sheet`."""
         self.model, self.size = model, size
-        self.r = Raster(dense['UV'], dense['T'], size)
+        t = np.ones(len(dense['T']), bool) if only is None else np.isin(dense['part'], [k for k, p in enumerate(model.parts) if p.name in only])
+        self.r = Raster(dense['UV'], dense['T'][t], size)
         r = self.r
-        self.zone = r.face(dense['zone']).astype(np.int16)
-        self.part = r.face(dense['part']).astype(np.int16)
+        self.zone = r.face(dense['zone'][t]).astype(np.int16)
+        self.part = r.face(dense['part'][t]).astype(np.int16)
         self.P = r.attr(dense['V'])
         self.Q = r.attr(dense['Q'])
         n = r.attr(dense['N'])
@@ -63,7 +65,8 @@ class Canvas:
         self.density = np.array([p.density if not p.share else 1 for p in model.parts], np.float32) * model.ppm
         self.rho = self.density[self.part]                # texels per metre
         # low-poly frames through the runtime triangles
-        low = Raster(model.UV, model.T, size)
+        tl_ = model.T if only is None else model.T[np.isin(model.tri_part, [k for k, p in enumerate(model.parts) if p.name in only])]
+        low = Raster(model.UV, tl_, size)
         fr = lambda A: low.image(low.attr(A)).reshape(size * size, -1)[r.idx]
         nl, tl = fr(model.N), fr(model.Tan)
         nl = nl / np.maximum(np.linalg.norm(nl, axis=1, keepdims=True), 1e-6)
@@ -71,7 +74,7 @@ class Canvas:
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
         s = np.where(tl[:, 3] < 0, -1, 1).astype(np.float32)
         self.Nl, self.Tl, self.Bl = (a.astype(np.float32) for a in (nl, t, np.cross(nl, t) * s[:, None]))
-        del low, tl
+        del low, tl, tl_
         z = lambda *c: np.tile(np.array(c, np.float32), (self.n, 1))
         self.albedo = z(.5, .5, .5)
         self.rough = np.full(self.n, .5, np.float32)
@@ -250,7 +253,7 @@ class Canvas:
         return np.stack([-np.sum(n * self.Tl, 1) / z, -np.sum(n * self.Bl, 1) / z], 1)
 
     def compose(self, detail=1.0, cavity=.6):
-        """Returns uint8 images albedo (sRGB), nrm (x, y, roughness), mask (metal, glow, occlusion)."""
+        """Nine bytes per covered texel: albedo (sRGB), normal x, y, roughness, metal, glow, occlusion."""
         r, size = self.r, self.size
         H = r.image(self.h.astype(np.float32))
         rho = r.image(self.rho.astype(np.float32))
@@ -270,13 +273,31 @@ class Canvas:
         del H
         ao = np.clip(self.ao * (1 - cavity * np.clip(occ, 0, .7)) * (1 - .8 * np.clip(self.cav, 0, .8)), .03, 1)
         q = lambda x: np.clip(np.round(np.asarray(x) * 255), 0, 255).astype(np.uint8)
-        A = r.image(np.stack([q(to_srgb(self.albedo[:, i])) for i in range(3)], 1))
-        Nn = r.image(np.stack([q(nx * .5 + .5), q(ny * .5 + .5), q(self.rough)], 1))
-        Mm = r.image(np.stack([q(self.metal), q(self.glow), q(ao)], 1))
-        # nothing glows outside its island
-        g = Mm[..., 1].reshape(-1)
-        g[~r.mask] = 0
-        return A, Nn, Mm
+        return np.stack([*(q(to_srgb(self.albedo[:, i])) for i in range(3)), q(nx * .5 + .5), q(ny * .5 + .5), q(self.rough), q(self.metal), q(self.glow), q(ao)], 1)
+
+
+class Sheet:
+    """Collects painted canvases (one per group of parts) into the three maps, then pads every island outwards."""
+
+    def __init__(self, size):
+        self.size = size
+        self.im = np.zeros((size * size, 9), np.uint8)
+        self.mask = np.zeros(size * size, bool)
+
+    def add(self, canvas, **k):
+        self.im[canvas.r.idx] = canvas.compose(**k)
+        self.mask[canvas.r.idx] = True
+
+    def maps(self):
+        from scipy.ndimage import distance_transform_edt
+        n = self.size
+        i = distance_transform_edt(~self.mask.reshape(n, n), return_distances=False, return_indices=True)
+        near = (i[0] * n + i[1]).astype(np.int32).ravel()
+        del i
+        out = self.im[near]
+        out[~self.mask, 7] = 0                                 # nothing glows outside its island
+        out = out.reshape(n, n, 9)
+        return out[..., :3], out[..., 3:6], out[..., 6:]
 
 
 def save_avif(path, im, quality=80, speed=4):

@@ -99,7 +99,7 @@ def columns(L):
                 column(L, (s * CX, y, 0), UNDER)
                 uplight(L, (s * (CX - 0.95), y, 0), (s * (CX - 0.1), y, 2.4), GOLD, 3.4, 2)
             column(L, (s * 3.5, COLS[0], 0), UNDER)
-            uplight(L, (s * 3.5, COLS[0] + 0.95, 0), (s * 3.5, COLS[0] + 0.1, 2.4), GOLD, 3.4, 2)
+            uplight(L, (s * 2.55, COLS[0] - 0.1, 0), (s * 3.4, COLS[0], 2.4), GOLD, 3.4, 2)  # on the side seen from the throat
         for x, y in [(-CX, y) for y in COLS_W[1:]] + [(CX, y) for y in COLS_E[1:]]:
             L.cover((x, y - 0.75, 0), (x, y + 9), 'high')
             L.cover((x, y + 0.75, 0), (x, y - 9), 'high')

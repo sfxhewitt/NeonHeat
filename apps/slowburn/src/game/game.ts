@@ -564,6 +564,7 @@ export class Game {
     fx.update(time);
     render.camera.updateMatrixWorld();
     _v.set(0, 0, -1).applyQuaternion(render.camera.quaternion);
+    (audio as AudioApi & { machines?(list: AiApi['enemies']): void }).machines?.(this.ai.enemies);
     audio.update(time, render.camera.position, _v);
     if (playing || this.mode === 'down') this.pushHud(dt);
     void ui;

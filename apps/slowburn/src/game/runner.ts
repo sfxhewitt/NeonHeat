@@ -110,7 +110,9 @@ export class Runner implements HeroInfo {
   }
 
   heal(amount: number): void {
-    if (this.alive) this.hp = Math.min(this.maxHp, this.hp + amount);
+    if (!this.alive) return;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    if (amount >= 20) this.bus.emit('heroHeal', { amount });
   }
 
   private fall(dir: Vector3, _time: TimeState): void {

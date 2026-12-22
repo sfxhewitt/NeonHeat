@@ -241,7 +241,7 @@ export class Guns {
         const wd = w ? this.hit.dist : far;
         _b.copy(_a).addScaledVector(b.dir, wd);
         if (b.hero) {
-          const got = this.ai().hitTest(_a, _b, b.weapon === 'loudhailer' ? 0.05 : 0.03, this.actor) && this.actor.id !== b.passed;
+          const got = this.ai().hitTest(_a, _b, b.weapon === 'loudhailer' ? 0.05 : 0.03, this.actor, b.passed);
           if (got) {
             this.strikeFoe(b, time.burn);
             if (!b.active) break;

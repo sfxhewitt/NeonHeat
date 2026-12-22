@@ -11,6 +11,11 @@ from loft import HEADS, ORB, ROSE
 from parts import *
 
 
+# Master faders for baked light, per group (-1 = steady): touch these first if the game comes out too dark or too hot.
+# They leave the glow of the lamps themselves, and the beams from the rig, alone.
+GAIN = {-1: 1.35, 0: 1.2, 1: 1.5, 2: 1.5}
+
+
 def setup(L):
     L.group(0, MAG, 'beat', speed=1.0, min=0.2, max=1.0)
     L.group(1, VIO, 'sweep', speed=0.6, min=0.35, max=1.0)
@@ -67,6 +72,9 @@ def slots(L):
 
 
 def finish(L):
-    """Only the hand-placed halos draw haze."""
+    """Master faders; and only the hand-placed halos draw haze."""
+    for e in L.store.emitters:
+        if e.kind != 'spot' or e.light < 30:
+            e.light *= GAIN[e.group]
     for q in L.store.lights:
         q.volumetric = q.id.startswith('halo')

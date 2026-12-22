@@ -15,7 +15,8 @@ BEAM = 0.8                          # radius of a shaft, metres
 def build(L):
     d = np.array(shaft())
     mid = np.array((W, SLOTS[2], SLOT_Z + SLOT_H / 2))
-    L.key_light(mid - d * 42, mid + d * 15, KEY, light=22000, angle=30, reach=150, shafts=14.0)
+    # brightness where it lands: about 5 on somebody standing in a shaft, 3 on the west columns, 2 on the floor
+    L.key_light(mid - d * 42, mid + d * 15, KEY, light=16000, angle=30, reach=150, shafts=20.0)
     for y in SLOTS[1::2]:                                    # the other three strike an east column straight away
         for z in SQUARES:
             a = np.array((W, y, z + SLOT_W / 2))

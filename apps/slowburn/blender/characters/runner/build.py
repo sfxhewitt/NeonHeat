@@ -5,6 +5,7 @@
 --sims reruns the cloth (otherwise the cached simulations in /tmp/nh/runner/cache are used, and made when missing).
 --draft writes to /tmp/nh/runner/out instead of public/. A full run is about four minutes of CPU: use tools/heavy.sh."""
 import argparse
+import gc
 import hashlib
 import os
 import pickle
@@ -18,7 +19,7 @@ from scipy.spatial import cKDTree                                             # 
 
 from common import mesh as M                                                  # noqa: E402
 from common.model import Model, model_ao                                      # noqa: E402
-from common.paint import Canvas, save_avif                                    # noqa: E402
+from common.paint import Canvas, Sheet, save_avif                                    # noqa: E402
 from common.rig import CHARS, Clips                                           # noqa: E402
 from runner import assemble as A, body as bd, coat as ct, coat_cage as cc, hood as hd, limbs, lines as LN, paint as PT, tails as tl   # noqa: E402
 from runner.zones import Z                                                    # noqa: E402
@@ -87,6 +88,9 @@ def geometry(rig, parts):
 
 def sculpt_detail(cv, rig, parts, geo, pose):
     """Hands: normals and glove regions come from the dense sculpt, by closest point."""
+    geo['hand_label'] = np.full(cv.n, -1, np.int16)
+    if not cv.on('hand_l').any():
+        return
     p = next(q for q in parts if q.name == 'hand_l')
     s = p.src
     W0 = bd.H[bd.B['hand_l']]
@@ -157,14 +161,26 @@ def main():
         d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .25), (*run, .25)], 24, .28)
         np.savez(fn, key=key, V=d['V'], ao=d['ao'])
     say('occlusion', np.percentile(d['ao'], [5, 50, 95]).round(2))
-    cv = Canvas(m, d, o.size, keep=('gx', 'gy', 'u', 'v', 'edge', 'arm'))
-    del d
-    say(f'canvas {cv.n / 1e6:.2f} M texels')
     geo = geometry(rig, parts)
-    sculpt_detail(cv, rig, parts, geo, pose)
-    PT.paint(cv, geo)
-    say('painted')
-    al, nr, mk = cv.compose()
+    sheet = Sheet(o.size)
+    names = [p.name for p in parts if not p.share]
+    first = [n for n in names if n in ('coat', 'yoke', 'collar', 'flap', 'waist') or n.startswith('cuff')]
+    second = [n for n in names if n.startswith(('tail', 'peplum', 'hood', 'peak', 'visor', 'gaiter'))]
+    groups = [first, second, [n for n in names if n not in first and n not in second]]
+    seen = 0
+    for g in groups:
+        cv = Canvas(m, d, o.size, keep=('gx', 'gy', 'u', 'v', 'edge', 'arm'), only=set(g))
+        seen += cv.n
+        sculpt_detail(cv, rig, parts, geo, pose)
+        PT.paint(cv, geo)
+        sheet.add(cv)
+        del cv
+        gc.collect()
+        say(f'painted {len(g)} parts')
+    del d
+    say(f'{seen / 1e6:.2f} M texels painted')
+    al, nr, mk = sheet.maps()
+    del sheet
     tmp = o.out
     out = tmp if o.draft else CHARS
     os.makedirs(out, exist_ok=True)

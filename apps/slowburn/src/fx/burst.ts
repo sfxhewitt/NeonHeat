@@ -6,6 +6,7 @@ import type { Decals } from './decals';
 import type { Distort } from './distort';
 import type { Env } from './env';
 import type { Glows } from './glows';
+import type { Pieces } from './pieces';
 import type { Puffs } from './puffs';
 import type { Solids } from './solids';
 import type { Sparks } from './sparks';
@@ -26,6 +27,7 @@ export interface Layers {
   solids: Solids;
   warps: Distort;
   decals: Decals;
+  pieces: Pieces;
 }
 
 export class Burst {
@@ -73,6 +75,7 @@ export class Burst {
     if (r.sparks) for (const s of r.sparks) this.layer(s, share, power, scale, 1);
     if (r.glows) for (const s of r.glows) this.layer(s, share, power, scale, 2);
     if (r.solids) for (const s of r.solids) this.layer(s, share, power, scale, 3);
+    if (r.pieces) for (const s of r.pieces) this.layer(s, share, power, scale, l.pieces.families.has(s.use) ? 5 : 3, s.or);
     if (r.warps) for (const s of r.warps) this.layer(s, share, power, scale, 4);
     if (r.marks) for (const m of r.marks) l.decals.mark(cfg.marks[m.use]!, this.pos, this.normal, this.surface, scale * (m.scale ?? 1), null, this.wait + (m.wait ?? 0));
     if (r.light) {
@@ -82,7 +85,7 @@ export class Burst {
     }
   }
 
-  private layer(s: Layer, share: number, power: number, scale: number, kind: 0 | 1 | 2 | 3 | 4): void {
+  private layer(s: Layer, share: number, power: number, scale: number, kind: 0 | 1 | 2 | 3 | 4 | 5, or?: string): void {
     const { rng, l, env } = this;
     if (s.chance !== undefined && rng.next() > s.chance) return;
     const want = s.fixed ? s.n : s.n * share * clamp(0.4 + 0.6 * power, 0.3, 2.2);
@@ -108,7 +111,7 @@ export class Burst {
     const pace = Math.sqrt(scale) * (0.75 + 0.25 * power);
     const turn = rng.next() * TAU;
     const tint = s.tint === 'surface' ? this.surface : s.tint === 'light' ? this.light : null;
-    const spec = s.use;
+    const spec = kind === 3 && or ? or : s.use;
     for (let i = 0; i < n; i++) {
       const phi = turn + ((i + rng.next() * 0.8) / n) * TAU;
       let c: number;
@@ -139,7 +142,8 @@ export class Burst {
       else if (kind === 4) l.warps.emit(cfg.warps[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, k, w);
       else {
         const floor = env.ground.floorBelow(_p.x + vx * 0.12, _p.y, _p.z + vz * 0.12);
-        if (kind === 1) l.sparks.emit(cfg.sparks[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, floor, w, tint, s.scale ? k / scale : 1);
+        if (kind === 5) l.pieces.emit(spec, _p.x, _p.y, _p.z, vx, vy, vz, floor, w, k);
+        else if (kind === 1) l.sparks.emit(cfg.sparks[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, floor, w, tint, s.scale ? k / scale : 1);
         else l.solids.emit(cfg.solids[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, floor, w, tint, k);
       }
     }

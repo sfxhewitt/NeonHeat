@@ -104,6 +104,17 @@ export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<
   mark('game');
   await game.start();
 
+  // Call-outs sit on the bodies they are about; menus click.
+  const eye = new Vector3();
+  const hooks = ui as typeof ui & { project?: ((p: Vector3, out: { x: number; y: number }) => boolean) | null; sound?: ((n: Parameters<AudioApi['ui']>[0]) => void) | null };
+  hooks.project = (p, out) => {
+    eye.copy(p).project(render.camera);
+    out.x = eye.x;
+    out.y = eye.y;
+    return eye.z < 1;
+  };
+  hooks.sound = (n) => audio.ui(n);
+
   const resize = (): void => {
     const s = appSize();
     render.resize(s.width, s.height, Math.min(window.devicePixelRatio || 1, quality.pixelRatio));

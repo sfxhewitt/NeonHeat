@@ -109,7 +109,8 @@ function testFoe(f: Foe, fat: number): boolean {
 }
 
 /** First living body along from -> to. */
-export function hitFoes(foes: readonly Foe[], from: Vector3, to: Vector3, fat: number, out: ActorHit): boolean {
+/** `skip`: a body the bullet has already gone through. */
+export function hitFoes(foes: readonly Foe[], from: Vector3, to: Vector3, fat: number, out: ActorHit, skip = -1): boolean {
   ox = from.x; oy = from.y; oz = from.z;
   dx = to.x - ox; dy = to.y - oy; dz = to.z - oz;
   len2 = dx * dx + dy * dy + dz * dz;
@@ -118,7 +119,7 @@ export function hitFoes(foes: readonly Foe[], from: Vector3, to: Vector3, fat: n
   let best = 2;
   for (let i = 0; i < foes.length; i++) {
     const f = foes[i]!;
-    if (!f.present || !f.alive || !testFoe(f, fat) || probe.t >= best) continue;
+    if (!f.present || !f.alive || f.id === skip || !testFoe(f, fat) || probe.t >= best) continue;
     best = probe.t;
     out.id = f.id;
     out.bone = probe.bone;

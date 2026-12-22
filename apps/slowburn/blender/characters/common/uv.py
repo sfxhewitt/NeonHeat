@@ -368,7 +368,8 @@ class Raster:
             if self._near is None:
                 from scipy.ndimage import distance_transform_edt
                 i = distance_transform_edt(~self.mask.reshape(self.size, self.size), return_distances=False, return_indices=True)
-                self._near = (i[0].astype(np.int64) * self.size + i[1]).ravel()
+                self._near = (i[0] * self.size + i[1]).astype(np.int32).ravel()
+                del i
             im = im[self._near]
         return im.reshape((self.size, self.size) + X.shape[1:])
 
