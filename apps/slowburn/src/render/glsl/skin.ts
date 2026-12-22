@@ -152,8 +152,25 @@ float standinGlow() {
 
 export const SKIN_FRAGMENT = COMMON + BRDF + PROBE_UNIFORMS + PROBE_FUNCTIONS + LIGHT_UNIFORMS + LIGHT_FUNCTIONS + SKIN_IN + /* glsl */ `
 uniform vec4 uRim;    /* strength, width, floor, light wrap */
-uniform vec4 uBody;   /* environment strength, ambient lift, glint, wet coat strength */
+uniform vec4 uBody;   /* environment strength, -, glint, wet coat strength */
 uniform float uStruck; /* brightest a hit makes the edge of a figure */
+uniform vec4 uForm[2];   /* foes, then the Runner: gain on the shaded and on the lit side, how white the light is made, least light */
+uniform vec4 uFormKey;   /* gains for direct light: foes' shaded and lit side, the Runner's shaded and lit side */
+uniform vec4 uFormSide;  /* where shade ends and where full light starts (cosines), weight of the sideways and of the upward part */
+/* Form. The lamps are mostly in front of whoever walks towards them, so a back would be one flat value, and the grade then
+   flattens what little is left. So the light a body gets is dealt out again: more on the side most of it comes from as the
+   camera sees it, always a little from above, and less on the other. */
+float formSide(Probe b, vec3 n, vec3 v) {
+  vec3 k = vec3(lum(vec3(b.r.y, b.g.y, b.b.y)), lum(vec3(b.r.z, b.g.z, b.b.z)), lum(vec3(b.r.w, b.g.w, b.b.w)));
+  for (int g = 0; g < 3; g++) {
+    vec4 d = texelFetch(tBones, ivec2(3 + g, vRow), 0);
+    k += d.xyz * (d.w * b.grp[g] * lum(uGroupColors[g]));
+  }
+  k /= max(length(k), 1e-5);
+  k -= v * dot(k, v) * 0.85;
+  k = normalize(k * uFormSide.z + vec3(0.0, uFormSide.w, 0.0));
+  return smoothstep(uFormSide.x, uFormSide.y, dot(n, k));
+}
 /* Bright light bends over instead of clipping, so a white coat keeps its folds under the key light and next to a gun. */
 vec3 shoulder(vec3 c) {
   float m = max3(c);
@@ -207,10 +224,15 @@ void main() {
 
   Probe pb = probeFetch(vPos + ng * 0.08);
   /* soft wrap: the baked light turns the corner of a body gently */
-  vec3 e = bodyLight(pb, normalize(mix(n, ng, 0.25)));
+  bool hero = vTint.a > 0.5;
+  vec4 form = uForm[hero ? 1 : 0];
+  vec3 sn = normalize(mix(n, ng, 0.1));
+  float side = formSide(pb, sn, v);
+  vec3 e = bodyLight(pb, sn) * mix(form.x, form.y, side);
+  e = mix(e, vec3(lum(e)), form.z);
   /* nobody goes under: in a dark gap the light that is there is turned up to a floor, keeping its colour */
   float dim = lum(e);
-  e = (e + e / max(dim, 0.02) * max(uBody.y - dim, 0.0) * 0.7) * ao;
+  e = (e + e / max(dim, 0.02) * max(form.w - dim, 0.0) * 0.7) * ao;
   vec3 diff = vec3(0.0), spec = vec3(0.0);
   vec3 kl;
   vec3 ke = tame(keyLight(vPos, kl));
@@ -220,6 +242,8 @@ void main() {
     lightOne(s, kl, ke, uRim.w * 0.6, diff, spec);
   }
   lightDynamic(s, uRim.w * 0.6, diff, spec);
+  vec2 direct = hero ? uFormKey.zw : uFormKey.xy;
+  diff *= ao * mix(direct.x, direct.y, side);
   spec += bakedGlint(s, pb, ao) * uBody.z;
 #ifdef LAMP_COUNT
   vec3 lamp = vec3(0.0);

@@ -10,6 +10,8 @@ const _v = new Vector3();
 const _m = new Matrix4();
 const _frustum = new Frustum();
 const _eye = new Vector3();
+/** Metres a face may come forward in a coarser copy: less than the gap between a wall and what is stuck on it. */
+const HAIR = 0.0015;
 
 type Attr = BufferAttribute | InterleavedBufferAttribute;
 type ArrayType = new (n: number) => TypedArray;
@@ -68,17 +70,22 @@ export function fuse(parts: readonly Mesh[], names: readonly string[]): BufferGe
 }
 
 /**
- * A coarser copy of the same triangles: corners that share a cube of this size move to one spot, so bevels fold away and
- * the big faces on either side still meet. Returns three corners per triangle, or -1 for one that vanished, and
- * the vertices that had to be added because their corner moved.
+ * A coarser copy of the same triangles: corners that share a cube of this size move to the one point where their faces
+ * meet, so bevels fold away and the big faces on either side still close; failing that to their middle, so round things
+ * lose segments inwards. Cubes that cannot keep to three rules stay as they are:
+ * - a face sinks by `sink` metres at most, about a pixel seen from where this copy takes over;
+ * - it never comes forward by more than a hair: a panel must not swallow the sign or the poster on it;
+ * - it may only vanish within `thread` metres of where it was: railings and wires stay until they are thinner than a pixel.
+ * Returns three corners per triangle, or -1 for one that vanished, and the vertices that had to be added because their
+ * corner moved: whom to copy, and where to put it.
  */
-export function collapse(g: BufferGeometry, cube: number, next = g.getAttribute('position').count): { index: Int32Array; from: number[]; to: number[] } {
+export function collapse(g: BufferGeometry, cube: number, sink: number, thread: number, next = g.getAttribute('position').count): { index: Int32Array; from: number[]; to: number[] } {
   const pos = g.getAttribute('position').array as Float32Array;
   const src = g.getIndex()!.array as Uint32Array;
   const n = pos.length / 3;
   const ids = new Map<number, number>();
   const of = new Int32Array(n);
-  const sum: number[] = [];
+  const mean: number[] = [];
   for (let v = 0; v < n; v++) {
     const x = pos[v * 3]!, y = pos[v * 3 + 1]!, z = pos[v * 3 + 2]!;
     const key = (Math.floor(x / cube) + 65536) * 68719476736 + (Math.floor(y / cube) + 65536) * 262144 + Math.floor(z / cube) + 65536;
@@ -86,24 +93,101 @@ export function collapse(g: BufferGeometry, cube: number, next = g.getAttribute(
     if (c === undefined) {
       c = ids.size;
       ids.set(key, c);
-      sum.push(0, 0, 0, 0);
+      mean.push(0, 0, 0, 0);
     }
     of[v] = c;
-    sum[c * 4]! += x;
-    sum[c * 4 + 1]! += y;
-    sum[c * 4 + 2]! += z;
-    sum[c * 4 + 3]! += 1;
+    mean[c * 4]! += x;
+    mean[c * 4 + 1]! += y;
+    mean[c * 4 + 2]! += z;
+    mean[c * 4 + 3]! += 1;
   }
-  // A real corner stands for its cube, so flat faces stay flat.
-  const star = new Int32Array(ids.size).fill(-1);
-  const near = new Float32Array(ids.size).fill(Infinity);
-  for (let v = 0; v < n; v++) {
-    const c = of[v]!;
-    const k = sum[c * 4 + 3]!;
-    const d = (pos[v * 3]! - sum[c * 4]! / k) ** 2 + (pos[v * 3 + 1]! - sum[c * 4 + 1]! / k) ** 2 + (pos[v * 3 + 2]! - sum[c * 4 + 2]! / k) ** 2;
-    if (d < near[c]!) {
-      near[c] = d;
-      star[c] = v;
+  const cubes = ids.size;
+  // Unit normals once; a triangle without area never counts.
+  const tris = (src.length / 3) | 0;
+  const nor = new Float32Array(tris * 4);
+  for (let t = 0; t < tris; t++) {
+    const a = src[t * 3]! * 3, b = src[t * 3 + 1]! * 3, c = src[t * 3 + 2]! * 3;
+    const ux = pos[b]! - pos[a]!, uy = pos[b + 1]! - pos[a + 1]!, uz = pos[b + 2]! - pos[a + 2]!;
+    const vx = pos[c]! - pos[a]!, vy = pos[c + 1]! - pos[a + 1]!, vz = pos[c + 2]! - pos[a + 2]!;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz);
+    if (l < 1e-10) continue;
+    nor.set([nx / l, ny / l, nz / l, l / 2], t * 4);
+  }
+  // Where the faces that stay meet: least squares over their planes, held near the middle of the cube's own corners.
+  const q = new Float64Array(cubes * 10);
+  for (let t = 0; t < tris; t++) {
+    const w = Math.min(nor[t * 4 + 3]!, 0.02);
+    if (w <= 0) continue;
+    const a = of[src[t * 3]!]!, b = of[src[t * 3 + 1]!]!, c = of[src[t * 3 + 2]!]!;
+    if (a === b || b === c || a === c) continue;
+    const x = nor[t * 4]!, y = nor[t * 4 + 1]!, z = nor[t * 4 + 2]!;
+    for (let i = 0; i < 3; i++) {
+      const v = src[t * 3 + i]!;
+      const k = of[v]!;
+      const m = mean[k * 4 + 3]!;
+      const d = x * (pos[v * 3]! - mean[k * 4]! / m) + y * (pos[v * 3 + 1]! - mean[k * 4 + 1]! / m) + z * (pos[v * 3 + 2]! - mean[k * 4 + 2]! / m);
+      const o = k * 10;
+      q[o]! += w * x * x;
+      q[o + 1]! += w * x * y;
+      q[o + 2]! += w * x * z;
+      q[o + 3]! += w * y * y;
+      q[o + 4]! += w * y * z;
+      q[o + 5]! += w * z * z;
+      q[o + 6]! += w * x * d;
+      q[o + 7]! += w * y * d;
+      q[o + 8]! += w * z * d;
+      q[o + 9]! += w;
+    }
+  }
+  const spot = new Float32Array(cubes * 3);
+  for (let c = 0; c < cubes; c++) {
+    const o = c * 10;
+    const e = q[o + 9]! * 1e-3 + 1e-12;
+    const a = q[o]! + e, b = q[o + 1]!, d = q[o + 2]!, f = q[o + 3]! + e, h = q[o + 4]!, i = q[o + 5]! + e;
+    const r = q[o + 6]!, s = q[o + 7]!, t = q[o + 8]!;
+    const A = f * i - h * h, B = d * h - b * i, C = b * h - d * f;
+    const det = a * A + b * B + d * C;
+    const m = mean[c * 4 + 3]!;
+    spot[c * 3] = mean[c * 4]! / m + (A * r + B * s + C * t) / det;
+    spot[c * 3 + 1] = mean[c * 4 + 1]! / m + (B * r + (a * i - d * d) * s + (b * d - a * h) * t) / det;
+    spot[c * 3 + 2] = mean[c * 4 + 2]! / m + (C * r + (b * d - a * h) * s + (a * f - b * b) * t) / det;
+  }
+  // Leave alone what would show. Giving up one cube brings triangles back that may rule out the next, so go round again.
+  const keep = new Uint8Array(cubes); // 0: where the faces meet, 1: the middle, 2: as it was
+  const at = (v: number, i: number): number => (keep[of[v]!] === 2 ? pos[v * 3 + i]! : spot[of[v]! * 3 + i]!);
+  const gone = (a: number, b: number): boolean => of[a] === of[b] && keep[of[a]!] !== 2;
+  const retreat = (c: number): void => {
+    if (keep[c]! >= 2) return;
+    if (++keep[c]! === 1) for (let i = 0; i < 3; i++) spot[c * 3 + i] = mean[c * 4 + i]! / mean[c * 4 + 3]!;
+  };
+  for (let round = 0, more = true; more && round < 24; round++) {
+    more = false;
+    for (let t = 0; t < tris; t++) {
+      if (nor[t * 4 + 3]! <= 0) continue;
+      const a = src[t * 3]!, b = src[t * 3 + 1]!, c = src[t * 3 + 2]!;
+      const over = gone(a, b) || gone(b, c) || gone(a, c);
+      const x = nor[t * 4]!, y = nor[t * 4 + 1]!, z = nor[t * 4 + 2]!;
+      const [up, down] = over ? [Infinity, thread] : [HAIR, sink];
+      let bad = false;
+      for (let i = 0; i < 3; i++) {
+        const v = src[t * 3 + i]!;
+        if (keep[of[v]!] === 2) continue;
+        const out = x * (at(v, 0) - pos[v * 3]!) + y * (at(v, 1) - pos[v * 3 + 1]!) + z * (at(v, 2) - pos[v * 3 + 2]!);
+        if (out <= up && out >= -down) continue;
+        retreat(of[v]!);
+        more = bad = true;
+      }
+      if (bad || over) continue;
+      const ux = at(b, 0) - at(a, 0), uy = at(b, 1) - at(a, 1), uz = at(b, 2) - at(a, 2);
+      const vx = at(c, 0) - at(a, 0), vy = at(c, 1) - at(a, 1), vz = at(c, 2) - at(a, 2);
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * x + ny * y + nz * z > 0.7 * Math.hypot(nx, ny, nz)) continue;
+      if (keep[of[a]!] === 2 && keep[of[b]!] === 2 && keep[of[c]!] === 2) continue;
+      retreat(of[a]!);
+      retreat(of[b]!);
+      retreat(of[c]!);
+      more = true;
     }
   }
   const index = new Int32Array(src.length).fill(-1);
@@ -112,18 +196,17 @@ export function collapse(g: BufferGeometry, cube: number, next = g.getAttribute(
   const to: number[] = [];
   const corner = (v: number): number => {
     if (moved[v]! >= 0) return moved[v]!;
-    const s = star[of[v]!]!;
     let r = v;
-    if (pos[s * 3] !== pos[v * 3] || pos[s * 3 + 1] !== pos[v * 3 + 1] || pos[s * 3 + 2] !== pos[v * 3 + 2]) {
+    if (keep[of[v]!] !== 2) {
       r = next + from.length;
       from.push(v);
-      to.push(s);
+      to.push(at(v, 0), at(v, 1), at(v, 2));
     }
     return (moved[v] = r);
   };
   for (let i = 0; i + 2 < src.length; i += 3) {
     const a = src[i]!, b = src[i + 1]!, c = src[i + 2]!;
-    if (of[a] === of[b] || of[b] === of[c] || of[a] === of[c]) continue;
+    if (gone(a, b) || gone(b, c) || gone(a, c)) continue;
     index[i] = corner(a);
     index[i + 1] = corner(b);
     index[i + 2] = corner(c);
@@ -142,6 +225,9 @@ export interface CellOptions {
   cell: readonly [number, number];
   /** Metres: size of the cubes that corners are gathered in, one per coarser level of detail. */
   cubes: readonly number[];
+  /** Metres a face may sink in each of them, and half the thickness of what may vanish. */
+  sink: readonly number[];
+  thread: readonly number[];
   /** Last levels for blurry eyes (mirror, reflection maps): only triangles this wide (m) and this big (square m). */
   bold?: readonly (readonly [number, number])[];
 }
@@ -155,14 +241,12 @@ export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
   const to: number[] = [];
   // Every level names its three corners per triangle, or -1: the triangle is gone.
   const levels: ArrayLike<number>[] = [src];
-  for (const cube of o.cubes) {
-    const low = collapse(g, cube, base + from.length);
-    for (let i = 0; i < low.from.length; i++) {
-      from.push(low.from[i]!);
-      to.push(low.to[i]!);
-    }
+  o.cubes.forEach((cube, i) => {
+    const low = collapse(g, cube, o.sink[i] ?? 0, o.thread[i] ?? 0, base + from.length);
+    for (const v of low.from) from.push(v);
+    for (const v of low.to) to.push(v);
     levels.push(low.index);
-  }
+  });
   for (const [wide, area] of o.bold ?? []) {
     const keep = Int32Array.from(src);
     for (let i = 0; i < keep.length; i += 3) if (!isBold(pos, src[i]!, src[i + 1]!, src[i + 2]!, wide, area)) keep[i] = -1;
@@ -204,10 +288,10 @@ export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
       for (let i = 0; i < 3; i++) out[at[k]!++] = level[t * 3 + i]!;
     }
   });
-  const slack = Math.max(0, ...o.cubes);
+  const spare = Math.max(0, ...o.cubes);
   for (const c of cells) {
     c.size = c.box.getSize(_v).length();
-    c.box.expandByScalar(slack);
+    c.box.expandByScalar(spare);
   }
   g.setIndex(new BufferAttribute(out, 1));
   if (from.length) {
@@ -216,9 +300,9 @@ export function sortCells(g: BufferGeometry, o: CellOptions): Cell[] {
       const s = a.itemSize;
       const grown = new (a.array.constructor as ArrayType)(verts * s);
       grown.set(a.array);
-      const take = name === 'position' ? to : from;
       let w = a.array.length;
-      for (const v of take) for (let i = 0; i < s; i++) grown[w++] = a.array[v * s + i]!;
+      if (name === 'position') for (const x of to) grown[w++] = x;
+      else for (const v of from) for (let i = 0; i < s; i++) grown[w++] = a.array[v * s + i]!;
       g.setAttribute(name, new BufferAttribute(grown, s, a.normalized));
     }
   }

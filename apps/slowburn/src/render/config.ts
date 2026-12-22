@@ -35,6 +35,7 @@ export interface LayerDef {
   wetness: number;
   surface: Surface;
 }
+type Four = [number, number, number, number];
 interface Config {
   tiers: Record<Tier, Omit<Quality, 'tier'>>;
   features: Record<Tier, Features>;
@@ -43,17 +44,20 @@ interface Config {
   grime: { variation: number; streaks: number; scale: number; foot: number };
   spec: { environment: number; occlusion: number; glint: number; mirrorBoost: number };
   mirror: { strength: number; distortion: number; levels: number; clip: number; reach: number };
-  /** The level's cells (cells.ts): width and height in m, cubes per coarser level of detail, and for blurred passes the least width and area, near and beyond `blurFar` m. */
-  cells: { size: [number, number]; cubes: number[]; signCubes: number[]; bold: [number, number][]; blurFar: number };
+  /** The level's cells (cells.ts): width and height in m, cubes per coarser level of detail and how far a face may sink and how thin a thing may vanish in each (see collapse), and for blurred passes the least width and area, near and beyond `blurFar` m. */
+  cells: { size: [number, number]; cubes: number[]; sink: number[]; thread: number[]; bold: [number, number][]; blurFar: number };
   /** Cubes (m) that details fold into in the mirror, in shadows and in grounding; metres past which they drop out of the mirror and of the other two. */
   props: { lod: [number, number, number]; reach: [number, number] };
   /** The same, and a lighter copy for the picture itself while the nearest gun of a kind is beyond `farAt` m. */
   guns: { lod: [number, number, number]; reach: [number, number]; farAt: number };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
-  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number, number]; reach: [number, number, number]; farAt: number; farCube: number; flash: number };
+  /** form.foe and .hero: gain on the shaded and lit side, whiteness, least light; form.key and .side: see skin.ts. */
+  body: { environment: number; form: { foe: Four; hero: Four; key: Four; side: Four }; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number, number]; reach: [number, number, number]; farAt: number; farCube: number; flash: number };
   env: { size: number; blend: number };
   neonLoss: number;
+  /** Seconds to wait, with the page in view, for a lost graphics context to come back. */
+  patience: number;
   looseLayers: string[];
   layers: LayerDef[];
 }

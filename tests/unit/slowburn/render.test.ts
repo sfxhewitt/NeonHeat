@@ -260,7 +260,7 @@ describe('level cells', () => {
   const cut = (cubes: number[]): { g: BufferGeometry; cells: ReturnType<typeof sortCells>; tris: number } => {
     const g = fuse(street(), ['position', 'normal']);
     const tris = g.getIndex()!.count / 3;
-    return { g, cells: sortCells(g, { cell: [4, 4], cubes, sink: cubes.map(() => 0.02), bold: [[0.04, 0.003]] }), tris };
+    return { g, cells: sortCells(g, { cell: [4, 4], cubes, sink: cubes.map(() => 0.02), thread: cubes.map(() => 0.02), bold: [[0.04, 0.003]] }), tris };
   };
   const draw = (m: CellMesh, eye: PerspectiveCamera, multi = true): number => {
     m.onBeforeRender({ extensions: { has: () => multi } } as unknown as WebGLRenderer, null, eye);
@@ -304,13 +304,13 @@ describe('level cells', () => {
     // Panel at z = 0, frame 2 cm proud of it, a pipe across: everything the old version got wrong.
     const parts = [
       new BoxGeometry(1, 0.6, 0.1).translate(0, 0, -0.05), new BoxGeometry(1.04, 0.03, 0.14).translate(0, 0.315, -0.05), new BoxGeometry(0.03, 0.6, 0.14).translate(0.515, 0, -0.05),
-      new SphereGeometry(0.05, 16, 12).translate(-0.3, 0.1, 0.02),
+      new SphereGeometry(0.05, 16, 12).translate(-0.3, 0.1, 0.02), new BoxGeometry(0.03, 0.03, 0.8).translate(0.1, 1, 0),
     ].map((g) => new Mesh(g));
     const g = fuse(parts, ['position', 'normal']);
     const pos = g.getAttribute('position').array as Float32Array;
     const src = g.getIndex()!.array;
-    for (const [cube, sink] of [[0.05, 0.004], [0.08, 0.012], [0.16, 0.03]] as const) {
-      const low = collapse(g, cube, sink);
+    for (const [cube, sink, thread] of [[0.05, 0.004, 0.003], [0.08, 0.012, 0.006], [0.16, 0.03, 0.012]] as const) {
+      const low = collapse(g, cube, sink, thread);
       const at = (i: number): Vector3 => (i < pos.length / 3 ? new Vector3().fromArray(pos, i * 3) : new Vector3().fromArray(low.to, (i - pos.length / 3) * 3));
       let left = 0;
       for (let i = 0; i < src.length; i += 3) {
@@ -325,7 +325,8 @@ describe('level cells', () => {
         }
       }
       expect(left).toBeGreaterThan(10);
-      expect(left).toBeLessThan(src.length / 3);
+      // The bar is 3 cm thick, more than any step may drop: its four long sides are still there.
+      expect([...low.index.slice(-36)].filter((i) => i >= 0).length / 3).toBeGreaterThanOrEqual(8);
     }
   });
   it('draws what is in view, coarser far away, and everything when asked', () => {

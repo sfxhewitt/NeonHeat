@@ -150,7 +150,10 @@ export class SlowburnRenderer implements RenderApi {
     this.addSky();
     this.keyInput = { light: null as never, map: null as never, matrix: new Float32Array(16) };
     this.inputs = { color: null as never, depth: null as never, distort: null, camera: this.camera, look: this.look, level: null, groups: this.s.uGroupColors.value, key: null };
-    canvas.addEventListener('webglcontextlost', () => (this.lost = true));
+    canvas.addEventListener('webglcontextlost', () => {
+      this.lost = true;
+      this.watch();
+    });
     canvas.addEventListener('webglcontextrestored', () => void this.restore());
   }
 
@@ -510,6 +513,26 @@ export class SlowburnRenderer implements RenderApi {
   };
 
   /* ---------------------------------------------------------------- recovery and diagnostics */
+  /**
+   * Phones take the graphics context away from a page in the background and usually hand it back. When one does not, the
+   * picture would stay black for good: after this many seconds in front of the player's eyes, start the page afresh.
+   */
+  onStuck: () => void = () => location.reload();
+  private watching = false;
+  private watch(): void {
+    if (this.watching || typeof document === 'undefined') return;
+    this.watching = true;
+    let waited = 0;
+    const id = setInterval(() => {
+      if (!this.gl.getContext().isContextLost()) waited = 0;
+      else if (!document.hidden) waited += 0.5;
+      if (this.lost && waited < CFG.patience) return;
+      clearInterval(id);
+      this.watching = false;
+      if (this.lost) this.onStuck();
+    }, 500);
+  }
+
   /** The GPU forgot everything: make our own textures and targets again; three.js looks after the rest. */
   private async restore(): Promise<void> {
     this.gfx.forget();

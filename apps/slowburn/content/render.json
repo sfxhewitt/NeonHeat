@@ -6,24 +6,25 @@
     "low":  { "pixelRatio": 1.0,  "msaa": 0, "reflections": 0,    "shadowSize": 768, "volumetrics": 1, "bloomMips": 4, "dof": false, "motionBlur": false, "dynamicLights": 2, "particles": 0.35, "rain": 0.4 }
   },
   "features": {
-    "max":  { "shadowTaps": 14, "shadowSearch": 7, "planarTaps": 5, "groundSteps": 5, "groundSize": 512, "tileBreak": true,  "envGroups": true,  "lmSmooth": true,  "wetCoat": true,  "ripples": true, "lean": false, "lampGlints": 3, "envProbes": 8, "envSize": 256, "envSamples": 48, "renderScale": 1, "detail": [16, 32],  "textureSize": 1024, "aniso": 8 },
-    "high": { "shadowTaps": 10, "shadowSearch": 6, "planarTaps": 5, "groundSteps": 5, "groundSize": 512, "tileBreak": true,  "envGroups": true,  "lmSmooth": true,  "wetCoat": true,  "ripples": true, "lean": false, "lampGlints": 2, "envProbes": 8, "envSize": 256, "envSamples": 40, "renderScale": 1, "detail": [13, 26],  "textureSize": 1024, "aniso": 6 },
-    "mid":  { "shadowTaps": 4,  "shadowSearch": 4, "planarTaps": 3, "groundSteps": 4, "groundSize": 256, "tileBreak": true,  "envGroups": true,  "lmSmooth": false, "wetCoat": false, "ripples": true, "lean": false, "lampGlints": 1, "envProbes": 6, "envSize": 128, "envSamples": 32, "renderScale": 1, "detail": [10, 20],  "textureSize": 512,  "aniso": 4 },
-    "low":  { "shadowTaps": 4,  "shadowSearch": 4, "planarTaps": 0, "groundSteps": 3, "groundSize": 256, "tileBreak": false, "envGroups": false, "lmSmooth": false, "wetCoat": false, "ripples": false, "lean": true, "lampGlints": 0, "envProbes": 2, "envSize": 64, "envSamples": 12, "renderScale": 0.66, "detail": [7, 14], "textureSize": 256,  "aniso": 1 }
+    "max":  { "shadowTaps": 14, "shadowSearch": 7, "planarTaps": 5, "groundSteps": 5, "groundSize": 512, "tileBreak": true,  "envGroups": true,  "lmSmooth": true,  "wetCoat": true,  "ripples": true, "lean": false, "lampGlints": 3, "envProbes": 8, "envSize": 256, "envSamples": 48, "renderScale": 1, "detail": [7.5, 15.5, 31],  "textureSize": 1024, "aniso": 8 },
+    "high": { "shadowTaps": 10, "shadowSearch": 6, "planarTaps": 5, "groundSteps": 5, "groundSize": 512, "tileBreak": true,  "envGroups": true,  "lmSmooth": true,  "wetCoat": true,  "ripples": true, "lean": false, "lampGlints": 2, "envProbes": 8, "envSize": 256, "envSamples": 40, "renderScale": 1, "detail": [6, 12.5, 25],  "textureSize": 1024, "aniso": 6 },
+    "mid":  { "shadowTaps": 4,  "shadowSearch": 4, "planarTaps": 3, "groundSteps": 4, "groundSize": 256, "tileBreak": true,  "envGroups": true,  "lmSmooth": false, "wetCoat": false, "ripples": true, "lean": false, "lampGlints": 1, "envProbes": 6, "envSize": 128, "envSamples": 32, "renderScale": 1, "detail": [4.7, 9.7, 19],  "textureSize": 512,  "aniso": 4 },
+    "low":  { "shadowTaps": 4,  "shadowSearch": 4, "planarTaps": 0, "groundSteps": 3, "groundSize": 256, "tileBreak": false, "envGroups": false, "lmSmooth": false, "wetCoat": false, "ripples": false, "lean": true, "lampGlints": 0, "envProbes": 2, "envSize": 64, "envSamples": 12, "renderScale": 0.66, "detail": [2.5, 5, 10], "textureSize": 256,  "aniso": 1 }
   },
   "benchmark": { "size": [1024, 512], "passes": 40, "warm": 6, "budgetMs": { "max": 1.0, "high": 2.0, "mid": 6 } },
   "wet": { "scale": 1.0, "puddles": 0.56, "ripple": 0.17, "rainFloor": 0.55 },
   "grime": { "variation": 0.42, "streaks": 0.38, "scale": 0.057, "foot": 0.55 },
   "spec": { "environment": 1.0, "occlusion": 0.85, "glint": 0.8, "mirrorBoost": 1.7 },
   "mirror": { "strength": 1.0, "distortion": 1.25, "levels": 6, "clip": 0.012, "reach": 45 },
-  "cells": { "size": [6, 5], "cubes": [0.04, 0.09], "signCubes": [0.025, 0.06], "bold": [0.04, 0.003] },
-  "props": { "lod": [0.025, 0.025], "reach": [14, 24] },
-  "guns": { "lod": [0.012, 0.02], "reach": [9, 7] },
+  "cells": { "size": [4, 4], "cubes": [0.05, 0.08, 0.16], "sink": [0.004, 0.012, 0.03], "thread": [0.003, 0.006, 0.012], "bold": [[0.04, 0.003], [0.08, 0.01]], "blurFar": 9 },
+  "props": { "lod": [0.03, 0.035, 0.06], "reach": [14, 24] },
+  "guns": { "lod": [0.016, 0.03, 0.01], "reach": [9, 7], "farAt": 6 },
   "ground": { "size": 26, "ahead": 9, "strength": 1.0 },
   "shadow": { "softness": 0.16, "directionalSoftness": 0.012, "margin": 1.12, "bias": [2.0, 3.0] },
-  "body": { "environment": 1.0, "lift": 0.10, "glint": 1.0, "coat": 1.0, "rim": 1.1, "rimWidth": 3.2, "rimFloor": 0.16, "wrap": 0.35, "propGlow": 7, "propLight": 0.55, "lod": [0.028, 0.05], "flash": 1.5 },
+  "body": { "environment": 1.0, "form": { "foe": [0.5, 1.6, 0.0, 0.10], "hero": [0.21, 2.8, 0.3, 0.05], "key": [0.75, 1.1, 0.38, 1.12], "side": [-0.25, 1.0, 1.6, 0.25] }, "glint": 1.0, "coat": 1.0, "rim": 1.1, "rimWidth": 3.2, "rimFloor": 0.16, "wrap": 0.35, "propGlow": 7, "propLight": 0.55, "lod": [0.045, 0.065, 0.11], "reach": [12, 17, 17], "farAt": 7, "farCube": 0.036, "flash": 1.5 },
   "env": { "size": 128, "blend": 1.2 },
   "neonLoss": 0.55,
+  "patience": 6,
   "looseLayers": ["asphalt", "concrete", "metal_painted", "marble_black", "marble_white", "velvet", "plaster", "carpet", "rubber", "brass", "gravel", "leather"],
   "layers": [
     { "name": "asphalt", "metal": 0, "normal": 1.0, "wetness": 1.0, "surface": "asphalt" },

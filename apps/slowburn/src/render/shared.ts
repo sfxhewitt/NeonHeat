@@ -71,7 +71,10 @@ export function createShared(dynamicLights: number) {
     tBones: u<Texture | null>(null),
     tRows: u<Texture | null>(null),
     uRim: u(new Vector4(CFG.body.rim, CFG.body.rimWidth, CFG.body.rimFloor, CFG.body.wrap)),
-    uBody: u(new Vector4(CFG.body.environment, CFG.body.lift, CFG.body.glint, CFG.body.coat)),
+    uBody: u(new Vector4(CFG.body.environment, 0, CFG.body.glint, CFG.body.coat)),
+    uForm: u([new Vector4(...CFG.body.form.foe), new Vector4(...CFG.body.form.hero)]),
+    uFormKey: u(new Vector4(...CFG.body.form.key)),
+    uFormSide: u(new Vector4(...CFG.body.form.side)),
   };
 }
 export type Shared = ReturnType<typeof createShared>;

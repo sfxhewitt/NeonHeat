@@ -116,12 +116,13 @@ export class LevelView {
     // Everything that stays put becomes one mesh per material, cut into cells (cells.ts).
     const c = CFG.cells;
     this.join('static', fixed, ['position', 'normal', 'uv', 'uv1', 'color', '_mat'], (g) => {
-      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.cubes, bold: c.bold }), this.sights(detail, c.cubes.length + 1, [c.blurFar]));
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.cubes, sink: c.sink, thread: c.thread, bold: c.bold }), this.sights(detail, c.cubes.length + 1, [c.blurFar]));
       reg.add(mesh, m.level, { staticCaster: true });
       return mesh;
     });
+    // Letters are thin tubes and signs are flat boxes: any simplification eats them, so they only get culled.
     this.join('emit', signs, ['position', 'normal', 'color', 'uv', '_fx', '_grp', '_neon'], (g) => {
-      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: c.signCubes }), this.sights(detail, c.signCubes.length - 1, [c.blurFar]));
+      const mesh = new CellMesh(g, sortCells(g, { cell: c.size, cubes: [], sink: [], thread: [] }), this.sights([], 0, []));
       reg.add(mesh, m.emit);
       return mesh;
     });
