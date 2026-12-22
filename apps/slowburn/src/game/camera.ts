@@ -32,6 +32,8 @@ export class CameraRig {
   private t = 0;
   private angle = 0;
   private lift = 0;
+  /** Which way round it drifts. */
+  private turn = 1;
   /** 0..1: how far we have blended from a cinematic back into play. */
   private back = 1;
   private readonly fromP = new Vector3();
@@ -84,6 +86,7 @@ export class CameraRig {
     this.mode = mode;
     this.subject = subject;
     this.t = 0;
+    this.turn = 1;
     _w.subVectors(this.camera.position, subject());
     this.angle = Math.atan2(_w.x, _w.z);
     this.lift = clamp(_w.y, 0.35, 1.6);
@@ -200,6 +203,16 @@ export class CameraRig {
     }
   }
 
+  /** Free distance from the subject towards the lens at this angle; leaves the direction in _w. */
+  private room(angle: number, d: number): number {
+    _w.set(Math.sin(angle), this.lift / d, Math.cos(angle)).normalize();
+    _r.crossVectors(Y, _w).normalize();
+    // Measured from above the floor: somebody lying down is no reason to go in close.
+    _c.copy(this.focus);
+    _c.y += 0.35;
+    return this.clear(_c, _w, d);
+  }
+
   private orbit(dt: number): void {
     const cam = this.camera;
     const s = this.subject?.();
@@ -209,14 +222,24 @@ export class CameraRig {
       this.focus.z = damp(this.focus.z, s.z, 9, dt);
     }
     const down = this.mode === 'down';
-    this.angle += dt * (down ? 0.22 : 0.62);
+    this.angle += dt * (down ? 0.22 : 0.62) * this.turn;
     const d = down ? 3.4 : lerp(4.4, 3.1, smooth(this.t / 2));
     this.lift = damp(this.lift, down ? 1.5 : 0.75, 1.6, dt);
-    _w.set(Math.sin(this.angle), this.lift / d, Math.cos(this.angle)).normalize();
-    _r.crossVectors(Y, _w).normalize();
-    const free = this.clear(this.focus, _w, d);
+    let free = this.room(this.angle, d);
+    if (free < ROOMY) {
+      // A wall in the way: swing round to the nearest side with space, and drift on in that direction.
+      let to = this.angle;
+      let most = free;
+      for (let k = 1; k <= 9 && most < ROOMY; k++) for (const side of [this.turn, -this.turn]) {
+        const r = this.room(this.angle + side * k * 0.35, d);
+        if (r > most + 0.15) { most = r; to = this.angle + side * k * 0.35; }
+      }
+      if (to !== this.angle) this.turn = to > this.angle ? 1 : -1;
+      this.angle = this.t < 0.05 ? to : damp(this.angle, to, 4.5, dt);
+      free = this.room(this.angle, d);
+    }
     this.dist = damp(this.dist, free, free < this.dist ? 14 : 3, dt);
-    _p.copy(this.focus).addScaledVector(_w, Math.min(this.dist, free));
+    _p.copy(_c).addScaledVector(_w, Math.min(this.dist, free));
     const k = smooth(clamp(this.t / 0.5, 0, 1));
     cam.position.lerp(_p, damp(0, 1, 5 + 20 * k, dt));
     new3.copy(this.focus);
@@ -247,6 +270,9 @@ export class CameraRig {
   }
 }
 const new3 = new Vector3();
+const _c = new Vector3();
+/** Closer than this and a finishing shot is all jacket. */
+const ROOMY = 2.3;
 const _lq = new Quaternion();
 const _lf = new Vector3();
 /** Turn a camera towards a point by a fraction. */

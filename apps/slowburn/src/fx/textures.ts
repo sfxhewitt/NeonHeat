@@ -44,6 +44,14 @@ async function load(url: string): Promise<Texture> {
 }
 
 export async function loadTextures(gl: WebGLRenderer): Promise<FxTextures> {
+  const targets: WebGLRenderTarget[] = [];
+  const out = await bake(gl, targets);
+  // A phone may take the graphics away while the game is in the background: paint the same targets again afterwards.
+  gl.domElement.addEventListener('webglcontextrestored', () => void bake(gl, targets).catch(() => undefined));
+  return out;
+}
+
+async function bake(gl: WebGLRenderer, targets: WebGLRenderTarget[]): Promise<FxTextures> {
   const [look, mass, heat, flow, relief, cover] = await Promise.all([lookUrl, massUrl, heatUrl, flowUrl, reliefUrl, coverUrl].map(load));
   const tri = new BufferGeometry();
   tri.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -63,8 +71,10 @@ void main() {
   mesh.frustumCulled = false;
   scene.add(mesh);
   const before = gl.getRenderTarget();
+  let next = 0;
   const pack = (a: Texture, b: Texture, pick: number, size: number, mips: boolean): Texture => {
-    const rt = new WebGLRenderTarget(size, size, { depthBuffer: false, type: UnsignedByteType, format: RGBAFormat, colorSpace: NoColorSpace, generateMipmaps: mips, minFilter: mips ? LinearMipmapLinearFilter : LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping });
+    const rt = (targets[next++] ??= new WebGLRenderTarget(size, size, { depthBuffer: false, type: UnsignedByteType, format: RGBAFormat, colorSpace: NoColorSpace, generateMipmaps: mips, minFilter: mips ? LinearMipmapLinearFilter : LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping }));
+    rt.dispose(); // painting over: whatever stood in for it since the loss goes first
     mat.uniforms.a!.value = a;
     mat.uniforms.b!.value = b;
     mat.uniforms.uPick!.value = pick;
