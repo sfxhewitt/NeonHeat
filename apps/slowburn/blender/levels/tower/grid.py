@@ -25,7 +25,7 @@ BAY = 7.5
 
 MZ, ME = 4.2, 26.0                  # mezzanine floor, its front edge
 RY, RH = 29.6, 2.85                 # glass line of the meeting rooms, their clear height
-STAIR = (7.7, 12.7)                 # x range of the flight
+STAIR = (7.7, 12.6)                 # x range of the flight
 RISE, RUN, STEPS = 0.168, 0.3, 25
 SFOOT = ME - RUN * STEPS            # y of the first riser: 18.5
 HALL = 2.4                          # half width of the bay in front of the portal
@@ -53,7 +53,8 @@ SQUARES = (7.25, 9.2, 11.15)        # sills of the three square windows in each 
 
 # Paint and stone. Dark paint is dark, not a hole: something has to catch the light.
 INK, GRAPH, MID = '#3a3d46', '#565b66', '#7d838e'
-SLATE = '#8d97a4'
+SLATE = '#a9b2be'
+PALE = '#c4cad6'                    # tint of the grey stone above seven metres: dark marble up there gives no lamp anything to shape
 COLD, CITY, WARM, RED = '#e6eeff', '#b9cdff', '#ffc387', 'red'
 
 

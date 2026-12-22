@@ -225,6 +225,7 @@ def yoke_part(rig, c, surf, W2):
     HV[on] = Ph[mm[on]]
     p = Part('yoke', VV, FF, zone, WW, I, HV=HV, levels=lv, Q=QQ, tag={'edge': np.r_[np.zeros(m), np.ones(n1), np.full(n1, 2.0)]})
     p.edge, p.faces = Q[run], np.array(sel)
+    p.under = used, P, N, W, np.where(np.isin(np.arange(m), list(neck)), .0012, .0040)      # coat vertices below it, and the gap to keep
     fine = cKDTree(S @ Q)
     fh = S @ h
 

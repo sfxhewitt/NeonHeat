@@ -24,9 +24,6 @@ tools.atlas_guard(strict=export)
 preview._shafts = quick.shafts       # see its docstring
 for part in (light, atrium, water, entrance, desk, mezz, lifts, city, play):
     part.build(L)
-if not export:                       # the previews draw these six by the game's formula instead of as round halos
-    for q in L.store.lights:
-        q.volumetric = q.volumetric and q.id != 'shaft'
 
 if __name__ == '__main__':
     if 'open' in sys.argv:           # previews normally show every door shut: `tower.py open look gallery` shows the level as it is once a fight is won

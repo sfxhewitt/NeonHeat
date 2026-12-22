@@ -9,6 +9,7 @@ import gc
 import hashlib
 import os
 import pickle
+import shutil
 import sys
 import time
 
@@ -119,6 +120,7 @@ def main():
     a.add_argument('--out', default=OUT, help='where drafts and the uncompressed maps go')
     a.add_argument('--fresh-ao', action='store_true')
     a.add_argument('--no-ao', action='store_true')
+    a.add_argument('--repack', action='store_true', help='maps already in --out are final: only export the mesh, encode and publish')
     a.add_argument('--keep-ao', action='store_true', help='reuse the last occlusion bake after small changes')
     a.add_argument('--quality', type=int, nargs=2, default=(80, 82), help='AVIF quality of albedo and normals')
     o = a.parse_args()
@@ -138,6 +140,8 @@ def main():
     say(f'packed: {ppm:.0f} px per metre, {fill * 100:.0f}% used')
     m.finish()
     say(f'{len(m.T)} triangles, {len(m.P)} vertices, tangent splits {m.tangent_split * 100:.2f}%')
+    if o.repack:
+        return publish(o, m, *(np.asarray(Image.open(f'{o.out}/runner_{n}.png')) for n in ('albedo', 'nrm', 'mask')), say)
     d = m.dense()
     key = hashlib.md5(np.round(d['V'], 5).tobytes() + np.round(d['W'], 3).tobytes()).hexdigest()[:12]
     fn = f'{CACHE}/ao.npz'
@@ -158,7 +162,7 @@ def main():
     else:
         rest = rig.fk(*bd.CORE.rest())
         run = rig.fk(*Clips().pose('Jog_Fwd_Loop', u=.25))
-        d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .25), (*run, .25)], 24, .28)
+        d['ao'] = model_ao(m, [(m.wp, m.wq, .5), (*rest, .2), (*run, .3)], 24, .34)
         np.savez(fn, key=key, V=d['V'], ao=d['ao'])
     say('occlusion', np.percentile(d['ao'], [5, 50, 95]).round(2))
     geo = geometry(rig, parts)
@@ -181,6 +185,10 @@ def main():
     say(f'{seen / 1e6:.2f} M texels painted')
     al, nr, mk = sheet.maps()
     del sheet
+    publish(o, m, al, nr, mk, say)
+
+
+def publish(o, m, al, nr, mk, say):
     tmp = o.out
     out = tmp if o.draft else CHARS
     os.makedirs(out, exist_ok=True)
@@ -188,21 +196,26 @@ def main():
     for n, im in (('albedo', al), ('nrm', nr), ('mask', mk)):
         Image.fromarray(im).save(f'{tmp}/runner_{n}.png', compress_level=1)
     size = 0
-    if not o.draft:
+    if o.draft:
+        size = m.export(f'{tmp}/runner.glb')
+    else:
+        # encode beside the drafts, then swap the whole set in at once: other people are always looking at these files
+        stage = f'{tmp}/ship'
+        os.makedirs(stage, exist_ok=True)
         for n, im, q in zip(('albedo', 'nrm'), (al, nr), o.quality):
-            b = save_avif(f'{out}/runner_{n}.avif', im, q)
+            b = save_avif(f'{stage}/runner_{n}.avif', im, q, 6)
             size += b
             say(f'runner_{n}.avif {b / 1024:.0f} KB')
-        # occlusion only needs 6 bits; the glow and metal channels stay exact
         mk = mk.copy()
-        mk[..., 2] = np.clip((mk[..., 2].astype(int) + 2) // 4 * 4, 0, 255)
-        b = save_webp(f'{out}/runner_mask.webp', mk)
+        mk[..., 2] = np.clip((mk[..., 2].astype(int) + 4) // 8 * 8, 0, 255)      # five bits of occlusion are plenty
+        b = save_webp(f'{stage}/runner_mask.webp', mk)
         size += b
         say(f'runner_mask.webp {b / 1024:.0f} KB')
-        if os.path.exists(f'{out}/runner_mask.avif'):
-            os.remove(f'{out}/runner_mask.avif')
-    size += m.export(f'{out}/runner.glb', None if o.draft else {'textures': {'mask': 'runner_mask.webp'}})
-    if out != tmp:
+        size += m.export(f'{stage}/runner.glb', {'textures': {'mask': 'runner_mask.webp'}})
+        for f in sorted(os.listdir(stage), key=lambda f: f.endswith('.json')):
+            shutil.copy(f'{stage}/{f}', f'{out}/.{f}.new')
+        for f in sorted(os.listdir(stage), key=lambda f: f.endswith('.json')):
+            os.replace(f'{out}/.{f}.new', f'{out}/{f}')
         m.export(f'{tmp}/runner.glb')
     import resource
     say(f'total {size / 1e6:.2f} MB -> {out}; peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB, CPU {time.process_time():.0f} s')

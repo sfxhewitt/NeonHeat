@@ -47,4 +47,4 @@ for (const [n, h] of [['F', 0], ['L', L], ['R', -L], ['B', Math.PI]] as const) {
 { const d = new Pup().run(0.6); d.a.flinch(3, new Vector3(0, 0, -1), 2.2); d.run(0.10).save('flinch'); }
 { const d = new Pup().run(0.6); d.a.play('knockdown'); d.run(0.45).save('knock'); }
 writeFileSync(process.argv[3] ?? '/tmp/nh/runner/pose/poses.json', JSON.stringify(out));
-console.log(Object.keys(out).join(' '), 'bones', (out as any).ready.q.length / 4);
+console.info(Object.keys(out).join(' '), 'bones', (out as any).ready.q.length / 4);

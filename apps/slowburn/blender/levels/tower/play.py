@@ -33,6 +33,8 @@ def spawns(L):
     S('w2', (-W - 1.2, 30.85, UP), face=(-13, 28))
     S('e1', (W + 1.25, 30.6, UP), face=(5, 28))
     S('e2', (W + 1.25, 31.4, UP), face=(5, 28))
+    # the sniper stands where most of the hall floor can see him (52 per cent, the best spot up there), lit portal at his back
+    S('nest', (-1.6, 27.0, UP), face=(0, 0))
     # in the meeting rooms
     S('ra', (3.3, 33.1, UP), face=(6, 28))
     S('rb', (-6.4, 33.1, UP), face=(-3, 28))
@@ -52,7 +54,7 @@ def fights(L):
     ], checkpoint=(0, -4.7, 0, 180))
     L.encounter('atrium', 'Take the lobby', ((-x, 3.4), (x, 27)), [
         (0, 0, 'gunner@a1 a2 a5 a9'),
-        (16, 1, 'shotgunner@a3 a4, gunner@a6 a7 e1, sniper@w1'),
+        (16, 1, 'shotgunner@a3 a4, gunner@a6 a7 e1, sniper@nest'),
         (24, 2, 'heavy@a1, gunner@a5 a9 a8 a2'),
     ], gates=('g_in', 'g_gallery'), checkpoint=(0, 1.4, 0, 180))
     L.encounter('mezz', 'Clear the meeting rooms', ((-x, ME + 0.1, 3.7), (6.6, D, 7.2)), [
@@ -74,13 +76,12 @@ def loose(L):
         P('planter', (q * 3.8, 26.12, 0))
         P('extinguisher', (q * (CX + 0.0), CY[1] + 1.0, 0), 180)
     P('extinguisher', (-LX + 0.35, 35.45, UP), 90)
-    P('extinguisher', (7.75, 33.4, UP), 90)
+    P('extinguisher', (12.6, 33.6, UP), -90)
     P('extinguisher', (-12.6, 25.3, 0), 90)
     P('suitcase', (-9.1, 7.0, 0), 65)
     P('suitcase', (5.02, 1.2, 0), 12)
     P('briefcase', (-9.9, 14.5, 0.43), 80)
-    P('planter', (12.3, 33.4, UP))
-    P('planter', (8.1, 33.4, UP))
+    P('planter', (8.4, 33.3, UP))
     P('planter', (-LX + 0.6, LY1 - 0.6, UP))
     P('planter', (LX - 0.6, LY1 - 0.6, UP))
     # the waiting area under the west end of the mezzanine

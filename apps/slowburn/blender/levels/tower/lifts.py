@@ -52,7 +52,14 @@ def shell(L):
             L.box((0, -0.03, PH + 0.02), (PW + 0.2, 0.06, LH - PH - 0.03), mat='metal_brushed', collide=None, lm=0.5)
     with glow(L, 'glow_far'):
         for a in (-3.0, 3.0):
-            line(L, (a, (y0 + y1) / 2, Z + LH - 0.05), y1 - y0 - 0.7, 90, light=0.55, intensity=4.5, w=0.12, haze=a > 0)
+            line(L, (a, (y0 + y1) / 2, Z + LH - 0.05), y1 - y0 - 0.7, 90, light=1.5, intensity=5.0, w=0.12, haze=a > 0)
+
+
+    with glow(L, 'glow_far'):                                # and light rising along the stone between them, as in the hall below
+        for s in (-1, 1):
+            for y in ((LIFTS[0] + LIFTS[1]) / 2, (LIFTS[1] + LIFTS[2]) / 2):
+                line(L, (s * (x - 0.13), y, Z + 0.007), 0.3, '-x' if s > 0 else '+x', light=1.6, intensity=2.6, w=0.05, tilt=-90)
+            line(L, (s * (x + PW / 2) / 2, y0 + 0.13, Z + 0.007), 3.6, '+y', light=0.7, intensity=2.8, w=0.04, tilt=-90)
 
 
 def lift(L, side, i, y):
@@ -70,6 +77,7 @@ def lift(L, side, i, y):
                 doors(L)
                 L.collider((0, 0.05, 0), (DW, 0.1, DH), surface='metal')
         with glow(L, 'glow_far'):
+            line(L, (0, -0.145, DH - 0.012), DW - 0.06, col=COLD, light=1.6, intensity=4.5, w=0.03)       # each door in its own light
             L.screen(region(FLOORS[i + (3 if s > 0 else 0)]), (DW / 2 + 0.2, -0.137, 1.7), 0.26, 0.325, intensity=2.4, light=0.12, frame=0)
             if gate:                                         # a red bar over the lifts that are coming
                 L.glow_panel((0, -0.126, DH + 0.21), 0.9, 0.035, col=RED, intensity=4.5, light=0.35, group=0)
@@ -114,11 +122,12 @@ def light_wall(L):
                 x = -w / 2 + w * i / 4
                 L.box((x, -0.06, 0), (0.07 if 0 < i < 4 else 0.12, 0.12, h), mat='metal_painted', tint=INK, collide=None, bevel=0.008, lm=0.5)
             for a, b in ((-LX, -w / 2 - 0.12), (w / 2 + 0.12, LX)):
-                cladding(L, a, b, (0.0, LH - 0.2), mat='marble_black', lm=0.7)
+                cladding(L, a, b, (0.0, LH - 0.2), mat='marble_white', lm=0.7)
                 L.box(((a + b) / 2, -0.03, -0.2), (b - a, 0.06, 0.19), mat='metal_brushed', collide=None, lm=0.4)
         with glow(L, 'glow_far'):
             for i in range(4):
-                L.glow_panel((-w / 2 + w * (i + 0.5) / 4, -0.012, h / 2), w / 4 - 0.07, h - 0.01, col='#bcd2ff', intensity=1.15, light=1.6, glow=i == 1)
+                L.glow_panel((-w / 2 + w * (i + 0.5) / 4, -0.012, h / 2), w / 4 - 0.07, h - 0.01, col='#a9c4ff', intensity=1.3, light=3.6, glow=i == 1)
+                L._cur.parts[-1].geo.c[2:, :3] *= 0.22             # bright at the foot, gone by the top: light rises here as well
 
 
 def console(L):

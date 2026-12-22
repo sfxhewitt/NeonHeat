@@ -36,9 +36,11 @@ def shell(L):
             L.box((0, -0.02, -0.46), (0.72, 0.04, 0.92), mat='metal_painted', tint=INK, collide=None, bevel=0.01, lm=0.5)
             L.screen(region('notice_visitors'), (0, -0.045, 0), 0.62, 0.836, intensity=1.0, light=0.25, frame=0)
     with glow(L):
+        for s in (-1, 1):                                    # and light rising along the black stone, so nobody in armour is lost against it
+            line(L, (s * (VW - 0.14), -VD / 2, 0.007), VD - 0.5, '-x' if s > 0 else '+x', light=1.6, intensity=2.8, w=0.05, tilt=-90)
         for x in (-4.0, 4.0):                                # two lines that lead the eye out into the hall
-            line(L, (x, -VD / 2 - 0.2, VH - 0.02), 7.0, 90, light=0.36, intensity=4.0, w=0.09)
-        line(L, (0, AY - 0.72, VH - 0.16), 2 * VW - 0.3, light=0.75, intensity=5.0, w=0.07)       # and one across: the threshold
+            line(L, (x, -VD / 2 - 0.2, VH - 0.02), 7.0, 90, light=1.3, intensity=4.8, w=0.09)
+        line(L, (0, AY - 0.72, VH - 0.16), 2 * VW - 0.3, light=1.7, intensity=5.5, w=0.07)       # and one across: the threshold
 
 
 def street_front(L):
@@ -55,7 +57,7 @@ def street_front(L):
         for a, b in ((-VW, -1.72), (1.72, VW)):
             L.glass_fixed(((a + b) / 2, y, 0.1), b - a, VH - 0.15, '+y')
         L.glass_fixed((0, y, 2.9), 3.4, VH - 2.95, '+y', collide=False)
-    L.area_light((0, y - 1.9, 2.2), (13.4, 4.0), '+y', col=CITY, light=24, group=1)
+    L.area_light((0, y - 1.9, 2.2), (13.4, 4.0), '+y', col=CITY, light=48, group=1)
 
 
 def revolving_door(L, at, r=1.5, h=2.4):
@@ -108,10 +110,10 @@ def ring(r0, r1, z, seg=32):
 def arches(L):
     with L.kit() as arch:                                    # clear opening 1.74 x 2.36
         for s in (-1, 1):
-            L.box((s * 0.97, 0, 0), (0.2, 0.6, 2.36), mat='metal_brushed', bevel=0.014, uvrot=90, lm=0.9)
+            L.box((s * 0.97, 0, 0), (0.2, 0.6, 2.36), mat='marble_white', bevel=0.014, uv='own', lm=1.0)
             L.box((s * 0.97, 0, 0), (0.24, 0.64, 0.09), mat='metal_painted', tint=INK, collide=None, lm=0.5)
-            L.box((s * 0.863, 0, 0.12), (0.016, 0.34, 2.12), mat='rubber', collide=None, bevel=0.004, lm=0.4)
-        L.box((0, 0, 2.36), (2.14, 0.6, 0.3), mat='metal_brushed', bevel=0.014, lm=0.9)
+            L.box((s * 0.863, 0, 0.09), (0.016, 0.5, 2.26), mat='metal_brushed', collide=None, bevel=0.004, lm=0.4)
+        L.box((0, 0, 2.36), (2.14, 0.6, 0.3), mat='marble_white', bevel=0.014, uv='own', lm=1.0)
         for s in (-1, 1):
             L.box((0, s * 0.302, 2.44), (0.62, 0.012, 0.14), mat='rubber', collide=None, bevel=0.004, lm=0.3)
         L.box((0, 0, 0), (1.72, 0.6, 0.012), mat='metal_plate', collide=None, bevel=0.004, lm=0.5)

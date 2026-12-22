@@ -7,12 +7,12 @@ from common.paint import Canvas, lin, smooth01
 from . import body as bd, coat as ct, lines as LN, pack as pk, prints, tails as tl, hood as hd, gear, limbs
 from .zones import Z
 
-PEARL = lin(212, 214, 220)      # about .67: light enough for neon to paint, dark enough to keep its shading in the game
-ICE = lin(171, 174, 184)
+PEARL = lin(209, 211, 217)      # about .64, so the coat body lands near .60 after panel blocking; shading lives in the occlusion map
+ICE = lin(148, 152, 164)
 SILICONE = (.50, .74, .80)
 INK = lin(58, 60, 70)
 CHAR = lin(40, 41, 47)
-TAPE = np.array(PEARL) * np.array([.80, .83, .87])      # heat tape: a shade cooler and glassier than the cloth
+TAPE = np.array(PEARL) * np.array([.70, .73, .78])      # heat tape: a shade cooler and glassier than the cloth
 
 
 def paint(cv: Canvas, geo):
@@ -46,6 +46,16 @@ def paint(cv: Canvas, geo):
     t = np.clip(big * .5 + .5, 0, 1)[:, None]
     c.albedo[shell] *= (np.array([1.012, .998, .985]) * t + np.array([.984, 1.0, 1.016]) * (1 - t))[shell]
     c.rough += np.where(shell, .030 * mid + .020 * fine - .05 * rip, 0)
+    # cut from three bolts of cloth: yoke and sail fronts lightest, body and sleeves a shade down, trims and side panels lower still
+    def shade(sel, k):
+        c.albedo[sel] *= np.asarray(k, np.float32)
+    shade(c.on('coat') & shell, .93)
+    shade(c.on('hood') & shell & (np.abs(tag['u']) < hd.GUSSET / (hd.NU // 2)), (.80, .82, .86))
+    shade(z(Z.BRIM, Z.COLLAR), (.80, .82, .86))
+    shade(z(Z.CUFF), .86)
+    shade(z(Z.WAIST), .84)
+    shade(c.on('tail_side*') & shell & (tag['u'] > .56), (.78, .80, .85))
+    shade(c.on('tail_back*') & shell & (tag['u'] < .56), (.90, .91, .94))
     # stretch gusset: fine vertical rib
     rib = np.cos(gx * 2 * np.pi / .0042)
     c.h += np.where(ice, rib * .00010, 0)
@@ -88,8 +98,9 @@ def paint(cv: Canvas, geo):
     c.h += np.where(po, w2 * .00012, 0)
     c.albedo[po] *= (1 + .10 * w2 + .05 * mid)[po][:, None]
     cord = z(Z.CORD)
-    c.fill(cord, lin(86, 88, 98), .75)
-    c.albedo[cord] *= (1 + .3 * np.sign(np.sin(gy * 2 * np.pi / .004 + gx * 900)))[cord][:, None]
+    c.fill(cord, lin(198, 200, 207), .70)                   # pale: a dark cord on a white hood looks like a scratch
+    c.fill(c.on('hoodkit') & z(Z.PLASTIC), lin(150, 154, 166), .38)
+    c.albedo[cord] *= (1 + .12 * np.sign(np.sin(gy * 2 * np.pi / .006 + gx * 700)))[cord][:, None]
     c.fill(c.on('string'), lin(186, 160, 116), .85)
 
     # ------------------------------------------------------------ legs
@@ -275,6 +286,14 @@ def paint(cv: Canvas, geo):
     c.glow = np.maximum(c.glow, c.aa(np.where(c.on('strapkit'), np.linalg.norm(P - geo['led'], axis=1), 9), .0034))
     wear(c, cloth, big, mid, fine, geo)
     rain(c, cloth, up, big, mid)
+    # contact shading belongs to the occlusion channel; the kit keeps some in its colour, the cloth next to none
+    c.ao = np.where(z(Z.CORD) | c.on('hoodkit'), np.maximum(c.ao, .88), c.ao).astype(np.float32)
+    near = c.on('hood') & (np.abs(tag['u']) < .33) & (np.abs(tag['v'] - .69) < .22)      # small kit, small shadow
+    c.ao = np.where(near, np.maximum(c.ao, .82), c.ao).astype(np.float32)
+    o = np.clip(c.ao, 0, 1)[:, None]
+    k = np.where((c.glow < .1)[:, None], (1 - o) ** 1.15, 0)
+    c.albedo *= 1 - k * np.where(cloth[:, None], .22, 1) * np.array([.62, .58, .50], np.float32)
+    c.ao = np.clip(o[:, 0], 0, 1) ** 1.35 * c.fold
     return c
 
 
@@ -310,7 +329,7 @@ def pack(c, geo, mid, fine, big):
     q = c.P - ct.PACK['o']
     x, y, h = q @ ct.PACK['right'], q @ ct.PACK['up'], q @ ct.PACK['n']
     lid, tray = c.z(Z.PACKW), c.z(Z.PACKG)
-    white, graph = lin(228, 229, 234), lin(43, 44, 51)
+    white, graph = lin(207, 209, 216), lin(43, 44, 51)
     c.fill(lid, white, .17)
     c.albedo[lid] *= (1 + .016 * big + .010 * mid)[lid][:, None]
     c.rough += np.where(lid, .035 * np.clip(mid, -1, 1) + .010 * fine, 0)
@@ -624,7 +643,20 @@ def wear(c, cloth, big, mid, fine, geo):
     c.curv = H
     val, rid = np.clip(-H / 40, 0, 1), np.clip(H / 60, 0, 1)
     c.rough += np.where(cloth, .10 * val - .03 * rid, 0)
-    c.albedo[cloth] *= (1 - .07 * val)[cloth][:, None]
+    # the same for whole folds, at a scale that survives the mip levels a phone uses at three metres
+    B = np.zeros((size, size), np.float32)
+    for k in range(3):
+        A, P_ = gaussian_filter(r.image(c.N[:, k]), size / 230), r.image(c.P[:, k])
+        q = max(size // 170, 2)
+        for ax in (0, 1):
+            B += (np.roll(A, -q, ax) - np.roll(A, q, ax)) * (np.roll(P_, -q, ax) - np.roll(P_, q, ax))
+    B = r.take(gaussian_filter(np.clip(B / (2 * q / rho) ** 2, -60, 60) * .5, size / 500))
+    del A, P_
+    dip, crest = np.clip(-B / 13, 0, 1), np.clip((B - 5) / 22, 0, 1)
+    # the dips go to the occlusion channel, where the game's light uses them once; only a little grime stays in the colour
+    c.fold = np.where(cloth, 1 - .36 * dip - .16 * val, 1).astype(np.float32)
+    k = (1 - .08 * dip - .05 * val) * (1 + .05 * crest + .03 * rid)
+    c.albedo[cloth] *= k[cloth][:, None]
     # kit: edges rubbed pale and smooth
     kit = c.z(Z.PLASTIC, Z.PACKG)
     e = np.clip((H - 45) / 70, 0, 1) * np.clip(.75 + .6 * mid, 0, 1)

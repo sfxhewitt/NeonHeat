@@ -20,7 +20,7 @@ def build(L):
 
 # ------------------------------------------------------------ stair
 def stair(L):
-    x0, x1 = STAIR
+    x0, x1 = STAIR                                           # x1 is where the wall-side parapet begins
     xc, w = (x0 + x1) / 2, x1 - x0
     with L.chunk('mezz'):
         L.stairs((xc, SFOOT, 0), w, STEPS, RISE, RUN, mat='marble_white', nosing=None, lm=0.9)
@@ -29,21 +29,21 @@ def stair(L):
         # solid balustrade towards the nave, cut from one block, with a steel handrail let into it
         up = 1.0
         side = [(SFOOT - 0.35, 0), (ME - 0.2, 0), (ME - 0.2, MZ + up), (SFOOT - 0.02, up + RISE * 0.5), (SFOOT - 0.35, up + RISE * 0.5)]
-        for a, b, m in ((CX + CS / 2 + 0.01, x0, 'marble_white'), (x1, W - 0.075, 'marble_white')):
+        for a, b, m in ((CX + CS / 2 + 0.01, x0, 'marble_white'), (x1, W - 0.05, 'marble_white')):
             t = b - a
-            pts = side if a < 10 else [(SFOOT - 0.02, 0), (ME - 0.02, 0), (ME - 0.02, MZ + 0.1), (SFOOT - 0.02, 0.26)]
+            pts = side                                       # one each side: nobody ends up flush against the wall with the camera
             m4 = np.array([[0, 0, 1, a], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)
             L.add(G.prism(pts, t, bevel=0.012).transformed(m4), mat=m, collide='hull', surface='marble', lm=1.0)
-        xm = (CX + CS / 2 + x0) / 2
-        L.tube([(xm, SFOOT - 0.3, up + RISE * 0.5 + 0.02), (xm, SFOOT, up + RISE * 0.5 + 0.02), (xm, ME - 0.22, MZ + up + 0.015)], 0.045, 8, mat='metal_brushed', lm=0.5)
-        L.tube([(x1 - 0.06, SFOOT + 0.1, 1.05), (x1 - 0.06, ME, MZ + 0.95)], 0.024, 8, mat='metal_brushed', lm=0.4)
-    with glow(L):                                            # light let into the wall side, running up with the steps
-        ln = math.hypot(RUN * STEPS, RISE * STEPS)
-        for i in range(3):
-            f = (i + 0.5) / 3
-            with L.at((W - 0.072, SFOOT + 0.3 + (RUN * STEPS - 0.6) * f, 0.5 + (RISE * STEPS - 0.3) * f), '-x'):
-                with L.at((0, 0, 0), (0, math.degrees(math.atan2(RISE, RUN)), 0)):
-                    L.glow_panel((0, 0, 0), ln / 3 - 0.35, 0.04, col=COLD, intensity=3.5, light=1.1)
+        for xm in ((CX + CS / 2 + x0) / 2, (x1 + W - 0.05) / 2):
+            L.tube([(xm, SFOOT - 0.3, up + RISE * 0.5 + 0.02), (xm, SFOOT, up + RISE * 0.5 + 0.02), (xm, ME - 0.22, MZ + up + 0.015)], 0.045, 8, mat='metal_brushed', lm=0.5)
+    with glow(L):                                            # light let into both parapets, running up with the steps
+        ln, tilt = math.hypot(RUN * STEPS, RISE * STEPS), math.degrees(math.atan2(RISE, RUN))
+        for x, r, s in ((x1 - 0.004, '-x', 1), (x0 + 0.004, '+x', -1)):
+            for i in range(3):
+                f = (i + 0.5) / 3
+                with L.at((x, SFOOT + 0.3 + (RUN * STEPS - 0.7) * f, 0.42 + (RISE * STEPS - 0.39) * f), r):
+                    with L.at((0, 0, 0), (0, s * tilt, 0)):
+                        L.glow_panel((0, 0, 0), ln / 3 - 0.35, 0.045, col=COLD, intensity=3.8, light=2.0)
 
 
 # ------------------------------------------------------------ deck
@@ -61,13 +61,13 @@ def deck(L):
             L.span((a, ME - 0.02, MZ - 0.52), (b, ME + 0.1, MZ - 0.23), 0.01, mat='marble_white', collide=None, lm=0.8)
         # soffit
         L.span((-W, ME + 0.1, MZ - 0.41), (W, D, MZ - 0.35), 0.006, mat='metal_painted', tint=MID, collide=None, lm=0.7)
-        for x in (-10.4, 10.4):
+        for x in (-10.4, -5.0, 0.0, 5.0, 10.4):
             for y in (28.4, 31.6):
                 L.box((x, y, MZ - 0.425), (0.5, 0.5, 0.02), mat='metal_brushed', collide=None, bevel=0.006, lm=0.3)
     with glow(L):
-        for x in (-10.4, 10.4):
+        for x in (-10.4, -5.0, 0.0, 5.0, 10.4):
             for y in (28.4, 31.6):
-                L.glow_panel((x, y, MZ - 0.428), 0.36, 0.36, tilt=90, col=COLD, intensity=2.2, light=0.9)
+                L.glow_panel((x, y, MZ - 0.428), 0.36, 0.36, tilt=90, col=COLD, intensity=4.0, light=6.5)
     with L.chunk('mezz'):                                    # frames of the two service doors
         for s, y in ((-1, 28.0), (1, 31.0)):
             with L.at((s * W, y, MZ), '-x' if s > 0 else '+x'):
@@ -104,7 +104,7 @@ def rooms(L):
     with L.chunk('rooms'):                                   # end wall of A, thick enough to swallow the gate
         L.span((x0, RY, MZ), (x1, D, z1 + 0.24), 0.02, mat='marble_white', lm=0.9)
         L.span((x0 - 0.02, RY - 0.03, MZ), (x1 + 0.02, D, MZ + 0.1), 0.006, mat='metal_brushed', collide=None, lm=0.4)
-        L.text('MEETING ROOMS', (x1, 31.0, MZ + 2.05), 0.15, '+x', mat='metal_painted', tint=INK, depth=0.02)
+        L.text('MEETING ROOMS', (x1, 31.7, MZ + 0.95), 0.24, '+x', mat='metal_painted', tint=INK, depth=0.02)
         L.span((-7.06, RY, MZ), (-6.94, D, z1), 0.01, mat='plaster', lm=0.7)     # between B and C
     for k, (a, b) in ROOMS.items():
         room(L, k, a, b)
@@ -129,12 +129,17 @@ def gallery_light(L):
         for a, b in ((-W + 0.3, -HALL - 0.2), (HALL + 0.2, 6.9)):
             n = 2 if b - a > 6 else 1
             for i in range(n):
-                line(L, (a + (b - a) * (i + 0.5) / n, RY - 0.085, MZ + RH - 0.036), (b - a) / n - 0.06, light=0.42, intensity=3.5, w=0.035)
+                line(L, (a + (b - a) * (i + 0.5) / n, RY - 0.085, MZ + RH - 0.036), (b - a) / n - 0.06, light=1.9, intensity=5.0, w=0.04)
+        for x in (9.0, 11.4):
+            L.spot_light((x, 33.6, MZ + 4.6), (x, 28.0, MZ), COLD, 24, 74, glow=False, reach=9)
+            with L.at((x, D - 0.06, MZ + 4.6)):
+                L.glow_panel((0, -0.012, 0), 0.34, 0.34, col=COLD, intensity=4.0, light=0.0)
         # up here, too, light rises along the white stone: the end wall at the top of the stair, the two jambs of the portal
-        line(L, (GX[1] + 0.13, (RY + D) / 2, MZ + 0.007), D - RY - 0.3, '+x', light=0.5, intensity=2.6, w=0.05, tilt=-90)
+        line(L, (GX[1] + 0.13, (RY + D) / 2, MZ + 0.007), D - RY - 0.3, '+x', light=1.0, intensity=3.2, w=0.05, tilt=-90)
         line(L, ((GX[0] + GX[1]) / 2, (CY[3] + CS / 2 + RY) / 2, MZ + 2.714), RY - CY[3] - CS / 2 - 0.2, '+x', light=0.55, intensity=3.5, w=0.05)
+        line(L, (W - 0.17, 28.1, MZ + 0.007), 3.4, '-x', light=1.1, intensity=3.2, w=0.05, tilt=-90)
         for s in (-1, 1):
-            line(L, (s * (PW / 2 + 0.33), D - 0.2, MZ + 0.007), 0.5, light=0.9, intensity=2.6, w=0.05, tilt=-90)
+            line(L, (s * (PW / 2 + 0.33), D - 0.2, MZ + 0.007), 0.5, light=1.6, intensity=3.2, w=0.05, tilt=-90)
 
 
 def front(L, k, sheets, posts):
@@ -176,7 +181,7 @@ def room(L, k, a, b):
         L.screen(region(pic), (xc, D - 0.22, z0 + 1.6), sw, sh, intensity=1.7, light=0.6)
     with glow(L):
         # a whole ceiling of light: the hall looks up into these rooms, so this is what makes them lanterns
-        L.glow_panel((xc, y, z1 - 0.022), w - 1.3, 1.5, tilt=90, col=WARM, intensity=1.9, light=2.6 * (w - 1.3), group=2, glow=True)
+        L.glow_panel((xc, y, z1 - 0.022), w - 1.3, 1.5, tilt=90, col=WARM, intensity=1.9, light=3.8 * (w - 1.3), group=2, glow=True)
         line(L, (xc, D - 0.2, z1 - 0.012), w - 0.5, col=WARM, light=1.5, intensity=4.5, w=0.05, group=2)
     n = 1 if w < 4 else 2
     for i in range(n):

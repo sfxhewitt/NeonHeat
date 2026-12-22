@@ -222,7 +222,7 @@ def hood_kit(rig, sim):
     P[:, 2] = np.minimum(np.polynomial.polynomial.polyval(P[:, 0], c) - .0008, P[:, 2] + .001)
     P[0] -= Nn[0] * .0065
     P[-1] -= Nn[-1] * .0065                                 # both ends dive into the seams
-    V, Fc, _, _ = ribbon(P, Nn, .0040, .0036, bevel=.0013)
+    V, Fc, _, _ = ribbon(P, Nn, .0042, .0036, bevel=.0013)
     kit.append(hard('k', V, Fc, Z.CORD, rig, one(V)))
     i = int(np.argmin(np.abs(P[:, 0] + .0215)))              # as seen from behind: right of the middle
     nn = Nn[i] * np.array([.6, .3, 1])

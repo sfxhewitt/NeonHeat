@@ -54,42 +54,7 @@ def shafts(level, cam, d, dist, dens):
     c = 1 + g * g + 2 * g * (dd @ kd)
     out = (lit * dt * 0.0795775 * (1 - g * g) / (c * np.sqrt(c)) * np.exp(-tau)).reshape(sh, sw)
     out = cv2.GaussianBlur(out.astype(np.float32), (0, 0), 0.8)
-    return out[..., None] * k['color'] * k['intensity'] * k['volumetric'] * v['key'] * (1.0 if spot else v['sun']) + beams(level, cam, d, dist, v, air)
-
-
-def beams(level, cam, d, dist, v, air):
-    """Haze of the lamps called 'shaft' (tubes along the free shafts, see light.py), again by the game's formula."""
-    tot = np.zeros((*dist.shape, 3))
-    for q in level.store.lights:
-        if q.id != 'shaft':
-            continue
-        h = np.linalg.norm(q.dir)
-        U, oc = q.dir / h, q.pos - cam
-        R = min(q.range * v['haloRange'], v['haloMost'])
-        ud, ou, od = d @ U, float(oc @ U), d @ oc
-        s2 = np.maximum(1 - ud * ud, 0.004)
-        sn, t0 = np.sqrt(s2), (od - ou * ud) / s2
-        w = d * t0[..., None] - oc
-        w = w - U * (w @ U)[..., None]
-        d2 = (w * w).sum(-1) + v['soft'] ** 2
-        hit = d2 < R * R
-        half = np.sqrt(np.maximum(R * R - d2, 0)) / sn
-        seg = h * np.abs(ud) + R
-        ta, tb = np.maximum(np.maximum(0, t0 - half), od - seg), np.minimum(np.minimum(dist, t0 + half), od + seg)
-        hit &= tb > ta
-        at = np.clip(t0, ta, np.maximum(tb, ta))
-        y, qq = at * ud - ou, np.sqrt(d2 + (at - t0) ** 2 * s2)
-        ends = (np.arctan((h - y) / qq) + np.arctan((h + y) / qq)) / math.pi
-        i2 = 1 / (R * R)
-
-        def lobe(u):
-            k = np.sqrt(d2 + u * u)
-            a = np.arcsinh(u / np.sqrt(d2))
-            return a - i2 * (u * k + d2 * a) + i2 * i2 * (0.25 * u * k ** 3 + 0.375 * d2 * (u * k + d2 * a))
-        g = 0.25 * ends * (lobe((tb - t0) * sn) - lobe((ta - t0) * sn)) / sn
-        z = cam[2] + d[..., 2] * at
-        tot += (np.where(hit, g, 0) * air(z) * np.exp(-air(0.5 * (cam[2] + z)) * at))[..., None] * q.color * q.intensity * v['tubeMetres'] / max(1.5, 2 * h) * v['tube']
-    return tot
+    return out[..., None] * k['color'] * k['intensity'] * k['volumetric'] * v['key'] * (1.0 if spot else v['sun'])
 
 
 def smooth(E, n, z):

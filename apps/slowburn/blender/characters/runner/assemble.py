@@ -42,11 +42,17 @@ def hidden(c, yoke_faces, yoke_edge):
     return h | inside[F].all(1)
 
 
-def coat_part(rig, c, W2, drop=None):
+def coat_part(rig, c, W2, drop=None, under=None):
     F0 = c['F']
     V0 = c['V']
     S, F, par = M.subdivide(F0, len(V0), 2)
     V = M.fit_coarse(S, c['X2'], V0, F0, reg=.006)
+    X2 = c['X2']
+    if under is not None:                                   # folds must never rise through the yoke that lies on them
+        i, P, N, _, gap = under
+        push = np.zeros_like(V)
+        push[i] = -N * np.maximum(np.sum((V[i] - P) * N, 1) + gap, 0)[:, None]
+        V, X2 = V + push, X2 + S @ push
     # pattern pieces: front, back, two sleeves; cut at the side seams, the shoulder ridge, the armholes and under the arm
     a, b = c['faces']['body']
     isl = np.zeros(len(F0), int)
@@ -75,6 +81,16 @@ def coat_part(rig, c, W2, drop=None):
             F[f] = [dup.get(v, v) if v in set(col.tolist()) else v for v in F[f].tolist()]
     src = np.r_[np.arange(len(V0)), np.array(extra, int)]
     W = ct.coat_weights(V0, F0, rig, 9)
+    if under is not None:                                   # and it must bend exactly as the yoke does; the next ring out goes half way
+        i, Wy = under[0], under[3]
+        E, _ = M.edges(F0)
+        E = np.concatenate([E, E[:, ::-1]])
+        inn = np.zeros(len(V0), bool)
+        inn[i] = True
+        W[i] = Wy
+        E = E[~inn[E[:, 0]] & inn[E[:, 1]]]
+        for v in np.unique(E[:, 0]):
+            W[v] = .6 * W[v] + .4 * W[E[E[:, 0] == v, 1]].mean(0)
     # finer weights straight from the high-poly diffusion
     zone = np.zeros(len(F0), int)
     # stretch gussets: the side strips of the trunk run straight into the underside of the sleeves
@@ -89,7 +105,7 @@ def coat_part(rig, c, W2, drop=None):
     S3, F3, _ = M.subdivide(F, len(src), 2)
     from scipy.spatial import cKDTree
     d, m = cKDTree(S @ np.c_[V0]).query(S3 @ V0[src])
-    p.HV = c['X2'][m]
+    p.HV = X2[m]
     assert d.max() < 1e-7
     # arm coordinates for the painter: along the sleeve, angle round it (0 = shoulder line)
     st = np.zeros(len(src))
@@ -111,15 +127,23 @@ def coat_part(rig, c, W2, drop=None):
     return p
 
 
+def bolder(X, F, k, it=34):
+    """Exaggerate folds: what the smoothed cloth leaves out is pushed further out. They have to read from three metres on a phone."""
+    S = M.smooth(X, F, it, .5)
+    return S + (X - S) * k
+
+
 def parts(verbose=True):
     rig, ts = make_rig()
-    c = ct.simulate()
+    c = dict(ct.simulate())
+    c['X2'] = bolder(c['X2'], c['F2'], 1.55)
     W2 = ct.coat_weights(c['V2'], c['F2'], rig, 60)
     surf = ct.Surface(c['V2'], c['X2'], c['F2'])
-    hs = hood.simulate()
+    hs = dict(hood.simulate())
+    hs['X'] = bolder(hs['X'], hs['Fh'], 1.45, 24)
     soft = ct.Surface(c['V2'], c['X2'], c['F2'], soften=26)
     yo = trim.yoke_part(rig, c, soft, W2)
-    out = [coat_part(rig, c, W2, hidden(c, yo.faces, yo.edge))]
+    out = [coat_part(rig, c, W2, hidden(c, yo.faces, yo.edge), yo.under)]
     out += tails.parts(rig, ts)
     out += trim.peplum_part(rig)
     ho = hood.hood_part(rig, hs)

@@ -31,6 +31,8 @@ def slate(L):
         L.collider((-W + 0.17, MIDY, 0), (0.34, ln, TOP), surface='water')
     with panes(L):                                           # the falling film: the game runs water down every fixed pane when it rains
         L.glass_fixed((-W + 0.36, MIDY, 0.01), ln - 0.02, TOP - 0.02, '+x', collide=False)
+        # fixed glass takes the key light unshadowed on its film of dust: black and clear, or the whole sheet turns to white blotches
+        L._cur.parts[-1].geo.c[:] = 0.0
 
 
 def lip(L):
@@ -40,7 +42,8 @@ def lip(L):
         for y in (Y0 - 0.12, Y1 + 0.12):
             L.box((-W + 0.24, y, 0), (0.48, 0.24, TOP), mat='metal_brushed', bevel=0.02, uvrot=90, lm=0.6)
     with glow(L):
-        line(L, (-W + 0.52, MIDY, TOP - 0.006), ln - 0.3, '+x', light=1.7, intensity=4.5, w=0.05)
+        line(L, (-W + 0.52, MIDY, TOP - 0.006), ln - 0.3, '+x', light=2.2, intensity=4.5, w=0.05)
+        line(L, (-W + 0.5, MIDY, TOP + 0.61), ln, '+x', light=0.9, intensity=3.0, w=0.05, tilt=-90)
     n = 6
     for i in range(n):                                       # and pools of light with gaps between them
         y = Y0 + ln * (i + 0.5) / n

@@ -75,7 +75,7 @@ def flutes(kind, side, u, w):
         d = d + .010 * M.smoothstep(.12, 0, u) - .004 * M.smoothstep(.9, 1, u)
     # little gathers where the waist casing bites
     t = np.exp(-((w - .075) / .06) ** 2)
-    return g * d + t * (.0022 * np.sin(u * 31 + 2 * q) + .0016 * np.sin(u * 17 + q)) * M.smoothstep(.0, .04, w)
+    return 1.55 * g * d + t * (.0022 * np.sin(u * 31 + 2 * q) + .0016 * np.sin(u * 17 + q)) * M.smoothstep(.0, .04, w)
 
 
 def simulate(fresh=False):

@@ -44,7 +44,7 @@ def desk(L):
         for x in (-3.4, -1.15, 1.15, 3.4):
             L.cover((x, 1.42, 0), (x, -9))
             L.cover((x, -0.95, 0), (x, 9))
-        L.neon_tube([(-LEN / 2 + 0.62, f + 0.03, TOPZ - 0.085), (LEN / 2 - 0.62, f + 0.03, TOPZ - 0.085)], WARM, r=0.012, intensity=7, light=0.7, group=2, back=False, glow=False)
+        L.neon_tube([(-LEN / 2 + 0.62, f + 0.03, TOPZ - 0.085), (LEN / 2 - 0.62, f + 0.03, TOPZ - 0.085)], WARM, r=0.012, intensity=8, light=1.5, group=2, back=False, glow=False)
     # one thin lamp above it, as long as the desk
     with L.at((DX, DY - 0.05, 2.95)), L.chunk('desk'):
         L.box((0, 0, 0), (LEN - 0.8, 0.07, 0.1), mat='metal_painted', tint=INK, collide=None, bevel=0.01, lm=0.5)
@@ -52,7 +52,7 @@ def desk(L):
             L.tube([(x, 0, 0.1), (x, 0, H - 2.95 - 0.3)], 0.006, 5, caps=False, mat='metal_brushed', shadow=False, lm=0.15)
         with glow(L):
             for i in range(4):
-                line(L, (-3.05 + i * 2.033, 0, -0.004), 2.0, col=WARM, light=0.5, intensity=6.5, w=0.05, group=2)
+                line(L, (-3.05 + i * 2.033, 0, -0.004), 2.0, col=WARM, light=1.3, intensity=7.5, w=0.05, group=2)
     for i, x in enumerate((-2.5, 0.3, 2.5)):
         L.prop('monitor', (DX + x, DY + 0.7, 0.74), 180 + (8, -6, 4)[i])
     L.prop('desk_lamp', (DX - 3.75, DY + 0.05, TOPZ), 160)
@@ -73,7 +73,7 @@ def backdrop(L):
             L.box((s * (w / 2 + 0.02), t / 2, 0), (0.05, t + 0.08, h), mat='metal_brushed', collide=None, bevel=0.01, uvrot=90, lm=0.6)
         L.text('KUROGANE', (0, -0.028, 2.72), 0.52, mat='metal_brushed', depth=0.045, lm=0.6)
     with glow(L):                                            # light falls down the stone from under the mezzanine
-        line(L, (0, BACK - 0.16, 3.79), w - 0.2, col=WARM, light=0.7, intensity=4.0, w=0.05, group=2)
+        line(L, (0, BACK - 0.16, 3.79), w - 0.2, col=WARM, light=1.9, intensity=5.0, w=0.05, group=2)
 
 
 def guards_room(L):
@@ -84,4 +84,4 @@ def guards_room(L):
                 L.door((x, 0, 0), 1.1, 2.2, style='panel', tint=GRAPH, frame_tint=INK)
             L.door((9.6, 0, 0), 1.7, 2.3, style='panel', tint=GRAPH, frame_tint=INK)
         with L.at((0, BACK + 0.415, 0), '+y'):
-            L.panels((0, 0, 0.1), 8.2, 2.7, cols=5, rows=1, t=0.03, mat='metal_painted', tint=MID, lm=0.5)
+            L.panels((0, 0, 0.1), 8.2, 3.6, cols=5, rows=1, t=0.03, mat='marble_white', vary=0.05, lm=0.6)

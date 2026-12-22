@@ -10,6 +10,7 @@ def build(L):
     west_wall(L)
     north_wall(L)
     ceiling(L)
+    ridge_lines(L)
     facade(L)
     columns(L)
     furniture(L)
@@ -63,12 +64,15 @@ def east_wall(L):
                 else:
                     r = low if b < 27 else (MZ + 0.32, 6.86)
                     cladding(L, -b, -a, r, mat='marble_white', vary=0.05, lm=0.9)
-                    cladding(L, -b, -a, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.5)
+                    cladding(L, -b, -a, (7.1, 10.0, 12.9), t=0.05, mat='concrete_panel', tint=PALE, vary=0.08, lm=0.5)
             L.box((-9.25, -0.035, 0), (18.5, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
             L.box((-15.0, -0.05, 6.88), (30.0, 0.1, 0.2), mat='metal_painted', tint=INK, collide=None, lm=0.5)
             for z in ((7.1, 10.0, 12.9), (MZ + 0.32, 6.86)):
-                cladding(L, -34, -32, z, t=0.05, mat='marble_black' if len(z) > 2 else 'marble_white', lm=0.5)
-            cladding(L, -32, -30, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', lm=0.4)
+                cladding(L, -34, -32, z, t=0.05, mat='concrete_panel' if len(z) > 2 else 'marble_white', tint=PALE if len(z) > 2 else None, lm=0.5)
+            cladding(L, -32, -30, (7.1, 10.0, 12.9), t=0.05, mat='concrete_panel', tint=PALE, lm=0.4)
+            for a, b in ((-30.0, -26.2), (-34.0, -30.0)):    # the staff room under the landing
+                cladding(L, a, b, (0.32, 2.05, 3.78), mat='marble_white', vary=0.05, lm=0.7)
+            L.box((-30.1, -0.035, 0), (7.8, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.4)
         with L.kit() as win:                                 # steel lining and a cross of glazing bars
             for s in (-1, 1):
                 L.box((s * (h + 0.018), -0.02, -0.048), (0.06, 0.52, q + 0.096), mat='metal_brushed', collide=None, uvrot=90, lm=0.5)
@@ -81,7 +85,9 @@ def east_wall(L):
         for y in SLOTS:
             L.glass_fixed((W + 0.3, y, SQUARES[0]), q, SQUARES[2] + q - SQUARES[0], '-x', collide=False)
     with glow(L):                                            # light rising along the foot of the wall
-        line(L, (W - 0.17, 9.3, 0.007), 17.6, '-x', light=0.30, intensity=2.6, w=0.05, tilt=-90)
+        line(L, (W - 0.17, 9.3, 0.007), 17.6, '-x', light=0.75, intensity=3.4, w=0.05, tilt=-90)
+        line(L, (W - 0.17, 30.1, 0.007), 7.4, '-x', light=0.8, intensity=3.0, w=0.05, tilt=-90)
+        line(L, (W - 0.13, 17.0, 7.09), 33.6, '-x', light=1.1, intensity=3.0, w=0.04, tilt=-90)       # on the string course: gives the upper wall and the coffers their shape
 
 
 def niche(L, loc, rot, a=-0.9, b=0.9, d=1.7, h=2.5):
@@ -103,12 +109,15 @@ def west_wall(L):
         with L.at((-W, 0, 0), '+x'):                         # local x runs north: x = y
             for a, b in ((0.0, 2.7), (2.7, 5.2), (22.8, 26.0)):
                 cladding(L, a, b, (0.32, 2.5, 4.68, 6.86) if b < 26 else (0.32, 2.5, 3.7), mat='marble_white', vary=0.05, lm=0.8)
-                cladding(L, a, b, (7.1, 10.0, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.4)
+                cladding(L, a, b, (7.1, 10.0, 12.9), t=0.05, mat='concrete_panel', tint=PALE, vary=0.08, lm=0.4)
             for k in range(7):
                 a = 5.5 + 17 * k / 7
-                cladding(L, a, a + 17 / 7, (10.35, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.4)
+                cladding(L, a, a + 17 / 7, (10.35, 12.9), t=0.05, mat='concrete_panel', tint=PALE, vary=0.08, lm=0.4)
             for a, b in ((26.0, 27.1), (28.9, 31.4), (31.4, 34.0)):
-                cladding(L, a, b, (7.4, 10.0, 12.9), t=0.05, mat='marble_black', vary=0.1, lm=0.4)
+                cladding(L, a, b, (7.4, 10.0, 12.9), t=0.05, mat='concrete_panel', tint=PALE, vary=0.08, lm=0.4)
+            for a, b in ((26.2, 28.8), (28.8, 31.4), (31.4, 33.94)):       # under the balcony
+                cladding(L, a, b, (0.32, 2.05, 3.78), mat='marble_white', vary=0.05, lm=0.8)
+            L.box((30.1, -0.035, 0), (7.8, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.5)
             L.box((2.6, -0.035, 0), (5.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
             L.box((24.4, -0.035, 0), (3.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
         niche(L, (-W - 0.4, 28.0, MZ), '+x', b=3.4)
@@ -141,18 +150,22 @@ def north_wall(L):
             L.glow_panel((0, -0.305, 0), 2.94, 2.94, col=RED, intensity=4.2, light=12, group=0, glow=True)
             L.area_light((0, -0.17, 0), (3.6, 3.6), '+y', col=RED, light=4.0, group=0)
     with glow(L):
-        line(L, (-9.4, D - 0.17, 0.007), 6.8, light=0.32, intensity=2.6, w=0.05, tilt=-90)
-        line(L, (0.0, D - 0.17, 0.007), 11.0, light=0.32, intensity=2.6, w=0.05, tilt=-90)
+        line(L, (0.0, D - 0.17, 0.007), 25.2, light=0.9, intensity=3.2, w=0.05, tilt=-90)
+        line(L, (-W + 0.17, 30.1, 0.007), 7.4, '+x', light=0.9, intensity=3.2, w=0.05, tilt=-90)
+        line(L, (-W + 0.17, 2.6, 0.007), 4.8, '+x', light=0.75, intensity=3.2, w=0.05, tilt=-90)
+        line(L, (-W + 0.17, 24.4, 0.007), 2.9, '+x', light=0.75, intensity=3.2, w=0.05, tilt=-90)
+        for s in (-1, 1):                                    # from the lids of the meeting rooms up the black wall, stopping short of the mark
+            line(L, (s * 8.0, D - 0.3, 7.33), 9.0, light=0.7, intensity=2.6, w=0.05, tilt=-90)
 
 
 # ------------------------------------------------------------ ceiling
 def ceiling(L):
     with L.chunk('shell'), L.style(lm=0.45):
-        L.slab((-W - 0.4, -0.4), (W + 0.4, D + 1.0), H + 0.4, 0.4, mat='concrete', tint='#6d737e')
+        L.slab((-W - 0.4, -0.4), (W + 0.4, D + 1.0), H + 0.4, 0.4, mat='concrete', tint='#b4bac6')
         for x in (-CX, CX):
-            L.box((x, D / 2, H - 0.8), (0.9, D, 0.8), mat='metal_painted', tint=GRAPH, collide=None, bevel=0.02)
+            L.box((x, D / 2, H - 0.8), (0.9, D, 0.8), mat='metal_painted', tint='#9aa1ae', collide=None, bevel=0.02)
         for y in CY:
-            L.box((0, y, H - 0.7), (2 * W, 0.7, 0.7), mat='metal_painted', tint=GRAPH, collide=None, bevel=0.02)
+            L.box((0, y, H - 0.7), (2 * W, 0.7, 0.7), mat='metal_painted', tint='#9aa1ae', collide=None, bevel=0.02)
         for y in (0.2 + 0.0, 7.75, 15.25, 22.75, 30.4):
             L.box((0, y, H - 0.32), (2 * W, 0.16, 0.32), mat='metal_painted', tint=INK, collide=None)
         for x in (-9.75, -3.25, 0.0, 3.25, 9.75):
@@ -160,6 +173,14 @@ def ceiling(L):
 
 
 # ------------------------------------------------------------ the glass towards the street
+def ridge_lines(L):
+    """Two hair lines of light under the long beams, street to far wall: they lead to the mark and lift the floor below."""
+    with glow(L, 'glow_far'):
+        for x in (-CX, CX):
+            for a, b in zip((0.6, CY[0] + 0.4, CY[1] + 0.4, CY[2] + 0.4), (CY[0] - 0.4, CY[1] - 0.4, CY[2] - 0.4, CY[3] - 0.4)):
+                line(L, (x, (a + b) / 2, H - 0.806), b - a, 90, light=1.3, intensity=3.2, w=0.05)
+
+
 def facade(L):
     fins = [-W + 2.0 * k for k in range(14)]
     top = 4.75
@@ -184,9 +205,9 @@ def facade(L):
             L.glass_fixed(((a + b) / 2, 0.02, 0.0), b - a, top, '+y')
         L.glass_fixed((0, 0.02, top), 2 * W, H - top, '+y')
     # the city, coming in cold through all that glass
-    L.area_light((0, -0.5, (top + H) / 2), (2 * W, H - top), '+y', col=CITY, light=150, group=1)
+    L.area_light((0, -0.5, (top + H) / 2), (2 * W, H - top), '+y', col=CITY, light=290, group=1)
     for s in (-1, 1):
-        L.area_light((s * 10.15, -0.5, 2.3), (5.6, 4.4), '+y', col=CITY, light=26, group=1)
+        L.area_light((s * 10.15, -0.5, 2.3), (5.6, 4.4), '+y', col=CITY, light=48, group=1)
 
 
 # ------------------------------------------------------------ columns
@@ -213,7 +234,7 @@ def columns(L):
             for y in CY:
                 for r in (0, 90, 180, 270):
                     with L.at((x, y, 0), r):
-                        L.glow_panel((0, -0.633, 0.05), 1.22, 0.05, col=COLD, intensity=2.0, light=0.16)
+                        L.glow_panel((0, -0.633, 0.05), 1.22, 0.05, col=COLD, intensity=3.0, light=0.5)
     for x in (-CX, CX):
         for y in CY[:3]:
             for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
@@ -242,6 +263,10 @@ def trough(L, loc, w=3.0, rot=None, leaves=30):
             L.box((0, s * (d / 2 - 0.035), h), (w - 0.012, 0.07, 0.035), mat='metal_brushed', collide=None, bevel=0.006, lm=0.6)
             L.box((s * (w / 2 - 0.041), 0, h), (0.07, d - 0.14, 0.035), mat='metal_brushed', collide=None, bevel=0.006, lm=0.4)
         blades(L, w - 0.3, d - 0.3, h, leaves)
+        with glow(L):                                        # a line of light under the stone, both sides
+            for r in (0, 180):
+                with L.at((0, 0, 0), r):
+                    L.glow_panel((0, -(d - 0.1) / 2 - 0.004, 0.045), w - 0.2, 0.035, col=COLD, intensity=3.0, light=0.45 * w)
         L.collider((0, 0, 0), (w, d, h + 0.08), surface='marble')
         for x in ((-w / 4, w / 4) if w > 2.4 else (0,)):
             for s in (-1, 1):

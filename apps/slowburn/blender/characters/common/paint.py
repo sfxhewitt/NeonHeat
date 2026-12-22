@@ -311,5 +311,5 @@ def save_webp(path, im):
     """Lossless: for maps whose channels must not leak into each other (metal, glow, occlusion)."""
     from PIL import Image
     import os
-    Image.fromarray(im).save(path, lossless=True, quality=100, method=6, exact=True)
+    Image.fromarray(im).save(path, lossless=True, quality=80, method=4, exact=True)
     return os.path.getsize(path)
