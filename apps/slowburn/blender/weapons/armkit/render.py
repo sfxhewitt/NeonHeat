@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 from . import glb, native
 
-PUB = os.environ.get('ARMOURY_PUB', '/home/claude/neonheat/apps/slowburn/public/assets')
+PUB = os.environ.get('ARMOURY_PUB') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets'))
 TMP = native.SCRATCH
 
 RIGS = {  # (position direction x, y, z; colour; power; size) relative to the subject radius, plus world colour
