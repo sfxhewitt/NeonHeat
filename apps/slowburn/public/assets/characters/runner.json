@@ -1,0 +1,233 @@
+{
+ "extraBones": [
+  {
+   "name": "coat_fl1",
+   "parent": "hips",
+   "head": [
+    0.10725,
+    0.95,
+    0.09662
+   ]
+  },
+  {
+   "name": "coat_fl2",
+   "parent": "coat_fl1",
+   "head": [
+    0.16371,
+    0.785,
+    0.11886
+   ]
+  },
+  {
+   "name": "coat_fl3",
+   "parent": "coat_fl2",
+   "head": [
+    0.20754,
+    0.62,
+    0.12393
+   ]
+  },
+  {
+   "name": "coat_fr1",
+   "parent": "hips",
+   "head": [
+    -0.10725,
+    0.95,
+    0.09662
+   ]
+  },
+  {
+   "name": "coat_fr2",
+   "parent": "coat_fr1",
+   "head": [
+    -0.16371,
+    0.785,
+    0.11886
+   ]
+  },
+  {
+   "name": "coat_fr3",
+   "parent": "coat_fr2",
+   "head": [
+    -0.20754,
+    0.62,
+    0.12393
+   ]
+  },
+  {
+   "name": "coat_sl1",
+   "parent": "hips",
+   "head": [
+    0.16754,
+    0.95,
+    -0.01882
+   ]
+  },
+  {
+   "name": "coat_sl2",
+   "parent": "coat_sl1",
+   "head": [
+    0.22297,
+    0.785,
+    -0.03125
+   ]
+  },
+  {
+   "name": "coat_sl3",
+   "parent": "coat_sl2",
+   "head": [
+    0.26821,
+    0.62,
+    -0.03953
+   ]
+  },
+  {
+   "name": "coat_sr1",
+   "parent": "hips",
+   "head": [
+    -0.16754,
+    0.95,
+    -0.01882
+   ]
+  },
+  {
+   "name": "coat_sr2",
+   "parent": "coat_sr1",
+   "head": [
+    -0.22297,
+    0.785,
+    -0.03125
+   ]
+  },
+  {
+   "name": "coat_sr3",
+   "parent": "coat_sr2",
+   "head": [
+    -0.26821,
+    0.62,
+    -0.03953
+   ]
+  },
+  {
+   "name": "coat_bl1",
+   "parent": "hips",
+   "head": [
+    0.11506,
+    0.95,
+    -0.11455
+   ]
+  },
+  {
+   "name": "coat_bl2",
+   "parent": "coat_bl1",
+   "head": [
+    0.16097,
+    0.785,
+    -0.17462
+   ]
+  },
+  {
+   "name": "coat_bl3",
+   "parent": "coat_bl2",
+   "head": [
+    0.19642,
+    0.62,
+    -0.22178
+   ]
+  },
+  {
+   "name": "coat_br1",
+   "parent": "hips",
+   "head": [
+    -0.11506,
+    0.95,
+    -0.11455
+   ]
+  },
+  {
+   "name": "coat_br2",
+   "parent": "coat_br1",
+   "head": [
+    -0.16097,
+    0.785,
+    -0.17462
+   ]
+  },
+  {
+   "name": "coat_br3",
+   "parent": "coat_br2",
+   "head": [
+    -0.19642,
+    0.62,
+    -0.22178
+   ]
+  },
+  {
+   "name": "coat_bc1",
+   "parent": "hips",
+   "head": [
+    0.0,
+    0.95,
+    -0.14827
+   ]
+  },
+  {
+   "name": "coat_bc2",
+   "parent": "coat_bc1",
+   "head": [
+    0.0,
+    0.785,
+    -0.2119
+   ]
+  },
+  {
+   "name": "coat_bc3",
+   "parent": "coat_bc2",
+   "head": [
+    0.0,
+    0.62,
+    -0.255
+   ]
+  }
+ ],
+ "chains": [
+  [
+   "coat_fl1",
+   "coat_fl2",
+   "coat_fl3"
+  ],
+  [
+   "coat_fr1",
+   "coat_fr2",
+   "coat_fr3"
+  ],
+  [
+   "coat_sl1",
+   "coat_sl2",
+   "coat_sl3"
+  ],
+  [
+   "coat_sr1",
+   "coat_sr2",
+   "coat_sr3"
+  ],
+  [
+   "coat_bl1",
+   "coat_bl2",
+   "coat_bl3"
+  ],
+  [
+   "coat_br1",
+   "coat_br2",
+   "coat_br3"
+  ],
+  [
+   "coat_bc1",
+   "coat_bc2",
+   "coat_bc3"
+  ]
+ ],
+ "textures": {
+  "mask": "runner_mask.webp"
+ }
+}

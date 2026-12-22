@@ -1,0 +1,120 @@
+{
+  "types": {
+    "gunner": {
+      "hp": 100, "armour": 0, "mass": 78, "radius": 0.3, "height": 1.8, "girth": 1, "weapon": "enemy_smg",
+      "walk": 1.5, "combat": 2.5, "run": 4.7, "accel": 17, "turn": 10,
+      "range": [4.5, 8.5, 16],
+      "windup": 0.6, "shots": [5, 8], "interval": 0.1, "hold": 0.3, "rest": [0.8, 1.7], "hide": [0.35, 1], "burstsPerSpot": 2,
+      "bullet": 37, "damage": 5, "pellets": 1, "spread": 0.012, "error": 0.46, "lead": [0.5, 1.05], "track": 6.5,
+      "hip": { "speed": 3.5, "windup": 0.38, "shots": [3, 5], "error": 1.45 },
+      "stagger": 40, "staggerTime": 0.48, "knock": 6.2, "launch": 1, "tone": 0.45, "attackWeight": 1
+    },
+    "rusher": {
+      "hp": 72, "armour": 0, "mass": 70, "radius": 0.29, "height": 1.78, "girth": 1, "weapon": null,
+      "walk": 1.7, "combat": 3, "run": 6.3, "accel": 21, "turn": 12,
+      "range": [0, 1.2, 9],
+      "windup": 0.24, "shots": [1, 1], "interval": 0.1, "hold": 0.3, "rest": [0.7, 1.3], "hide": [0.2, 0.7], "burstsPerSpot": 1,
+      "bullet": 45, "damage": 13, "pellets": 1, "spread": 0, "error": 0, "lead": [0, 0], "track": 12,
+      "hip": null,
+      "stagger": 34, "staggerTime": 0.45, "knock": 5.4, "launch": 1.12, "tone": 0.5, "attackWeight": 1
+    },
+    "shotgunner": {
+      "hp": 135, "armour": 0, "mass": 88, "radius": 0.32, "height": 1.84, "girth": 1.08, "weapon": "enemy_shotgun",
+      "walk": 1.4, "combat": 2.2, "run": 4.3, "accel": 15, "turn": 8.5,
+      "range": [2.8, 6, 9.5],
+      "windup": 0.7, "shots": [1, 1], "interval": 0.4, "hold": 0.55, "rest": [1.3, 2.1], "hide": [0.35, 0.9], "burstsPerSpot": 1,
+      "bullet": 33, "damage": 5, "pellets": 6, "spread": 0.062, "error": 0.32, "lead": [0.4, 0.95], "track": 5,
+      "hip": null,
+      "stagger": 58, "staggerTime": 0.5, "knock": 7.4, "launch": 1, "tone": 0.4, "attackWeight": 1.2
+    },
+    "heavy": {
+      "hp": 230, "armour": 190, "mass": 145, "radius": 0.42, "height": 1.95, "girth": 1.35, "weapon": "enemy_cannon",
+      "walk": 1.3, "combat": 1.6, "run": 2.3, "accel": 8, "turn": 4,
+      "range": [4, 8.5, 15],
+      "windup": 1.05, "shots": [3, 3], "interval": 0.42, "hold": 0.7, "rest": [1.7, 2.6], "hide": [0, 0.1], "burstsPerSpot": 1,
+      "bullet": 32, "damage": 15, "pellets": 1, "spread": 0.01, "error": 0.5, "lead": [0.45, 1], "track": 3,
+      "hip": null,
+      "stagger": 120, "staggerTime": 0.9, "knock": 11, "launch": 1.5, "tone": 0.5, "attackWeight": 1.5
+    },
+    "sniper": {
+      "hp": 85, "armour": 0, "mass": 74, "radius": 0.29, "height": 1.8, "girth": 1, "weapon": "enemy_rifle",
+      "walk": 1.5, "combat": 2, "run": 4.4, "accel": 15, "turn": 7,
+      "range": [9, 18, 45],
+      "windup": 1.75, "shots": [1, 1], "interval": 0.5, "hold": 0.6, "rest": [1.7, 2.8], "hide": [0.5, 1.1], "burstsPerSpot": 2,
+      "bullet": 45, "damage": 30, "pellets": 1, "spread": 0, "error": 0.1, "lead": [0.1, 0.3], "track": 3.4,
+      "hip": null,
+      "stagger": 26, "staggerTime": 0.6, "knock": 5.8, "launch": 1.1, "tone": 0.45, "attackWeight": 1.6
+    },
+    "drone": {
+      "hp": 58, "armour": 0, "mass": 16, "radius": 0.34, "height": 0.5, "girth": 1, "weapon": null,
+      "walk": 2, "combat": 3.4, "run": 5.6, "accel": 9, "turn": 6,
+      "range": [4.5, 8, 14],
+      "windup": 0.6, "shots": [3, 4], "interval": 0.13, "hold": 0.25, "rest": [1.5, 2.6], "hide": [0, 0], "burstsPerSpot": 1,
+      "bullet": 34, "damage": 4, "pellets": 1, "spread": 0.014, "error": 0.52, "lead": [0.4, 1], "track": 5,
+      "hip": null,
+      "stagger": 1000, "staggerTime": 0.3, "knock": 1000, "launch": 1, "tone": 0, "attackWeight": 0.8
+    },
+    "boss": {
+      "hp": 9000, "armour": 0, "mass": 320, "radius": 0.62, "height": 2.35, "girth": 1.7, "weapon": null,
+      "walk": 1.8, "combat": 2.2, "run": 3.4, "accel": 8, "turn": 2.8,
+      "range": [4, 7.5, 16],
+      "windup": 1.05, "shots": [1, 1], "interval": 0.075, "hold": 0.6, "rest": [1, 1.6], "hide": [0, 0], "burstsPerSpot": 1,
+      "bullet": 36, "damage": 3.6, "pellets": 1, "spread": 0.02, "error": 0.2, "lead": [0, 0], "track": 2.5,
+      "hip": null,
+      "stagger": 850, "staggerTime": 1.5, "knock": 1000, "launch": 1, "tone": 0.6, "attackWeight": 5
+    }
+  },
+  "factions": {
+    "rustmouth": { "model": "scrapper", "error": 1.2, "rest": 1.08, "windup": 1.05, "hide": 0.8, "flank": 0.7, "nerve": 0.85 },
+    "choir": { "model": "chorister", "error": 1.05, "rest": 1, "windup": 1, "hide": 0.9, "flank": 1, "nerve": 1 },
+    "kurogane": { "model": "guard", "error": 0.92, "rest": 0.96, "windup": 0.96, "hide": 1.1, "flank": 1.3, "nerve": 1.2 }
+  },
+  "difficulty": {
+    "shooters": [2, 3, 4],
+    "swingers": [1, 2, 2],
+    "error": [1.5, 1, 0.74],
+    "damage": [0.7, 1, 1.25],
+    "pace": [1.35, 1, 0.82],
+    "hp": [0.9, 1, 1.12]
+  },
+  "aim": {
+    "distancePower": 0.6, "perSpeed": 0.09, "dive": 2.3, "blind": 1.6, "walkIn": [1.7, 0.6],
+    "warnings": 2, "firstMiss": [0.55, 1.05], "firstMissAfter": 3.5, "maxLeadSpeed": 6.5, "leadInBurn": 0.35,
+    "pressure": { "decay": 6, "soft": 10, "hard": 32, "error": 1.7 }, "lowHp": 1.25
+  },
+  "senses": {
+    "thinkHz": 10, "eye": 1.62, "noticeFirst": [0.12, 0.75], "noticeLater": [0, 0.15], "spot": [9, 3.5], "spotTime": 0.45, "viewCone": 0.86, "memory": 2.5, "callGap": 1.1
+  },
+  "squad": {
+    "openers": 2, "shotGap": 0.28, "breatheTokens": 1, "withBoss": 1, "pin": [4, 6.5], "push": [2.4, 3.4], "breathe": [1.6, 2.6], "pushers": 3,
+    "flankEvery": 5, "flankAngle": 1.05, "spacing": 2.1, "openLimit": 1.25, "huntWhenLeft": 2, "huntAfter": 7, "offscreenPenalty": 1.6,
+    "spectacle": { "glass": 0.55, "prop": 0.25, "lane": 0.2, "wall": 0.12, "pinned": -0.35 }
+  },
+  "react": {
+    "radius": 6.5, "flinch": 0.5, "cower": 0.3, "cowerTime": [0.7, 1.2], "diveAside": 0.32, "diveFlinch": 0.6, "bulletRadius": 1.1, "suppressPerBullet": 0.22, "suppressDecay": 0.7
+  },
+  "bowl": {
+    "minSpeed": 4.2, "radius": 0.62, "share": 0.72, "lift": 1.6, "damageFrom": 5.5, "damagePerSpeed": 11, "cooldown": 0.6
+  },
+  "down": {
+    "minTime": 0.95, "rest": 0.22, "forceAfter": 4, "giveUpAfter": 8, "getup": 1.15, "navSlack": 1.6, "drop": 2.2, "fallDamageFrom": 8, "fallDamagePerSpeed": 11
+  },
+  "bank": {
+    "share": 0.7, "throwLiving": 2.6, "livingShare": 0.85, "lift": 0.32
+  },
+  "melee": {
+    "reach": 1.5, "lunge": 2.7, "lungeSpeed": 5.6, "cone": 0.95, "backOff": [2, 3.2], "zigzag": 1.15, "zigPeriod": 0.85, "straightWithin": 3.4, "telegraphWithin": 5
+  },
+  "drone": {
+    "hover": [2.3, 3.3], "bob": 0.12, "bank": 0.055, "blastRadius": 3, "blastDamage": 70, "blastPush": 8, "blastLift": 4, "fallTime": 1.1, "hitPush": 0.8
+  },
+  "boss": {
+    "name": "The Auditor", "phases": [1, 0.66, 0.33],
+    "packRadius": 0.27, "packDamage": 2.1, "closedPack": 0.6, "ventTime": 2.6, "burnStagger": 2.6, "staggerCooldown": 5,
+    "sweepArc": 0.62, "sweepTime": 2.5, "sweepWalk": 1.1, "sweepStop": 4.5, "sweepRpm": 950, "sweepMiss": 0.05,
+    "leapWindup": 0.75, "leapAir": 0.95, "leapHeight": 3.6, "leapRange": [4, 15], "slamRadius": 2.8, "ringSpeed": 7.5, "ringRadius": 8.5, "ringDamage": 16, "ringHeight": 0.75,
+    "swipeRange": 2.7, "swipeWindup": 0.5, "swipeDamage": 20,
+    "droneCall": [0, 1, 2], "droneEvery": [99, 20, 15], "droneCap": 3,
+    "finale": { "push": 21, "lift": 9.5, "spin": 9 }
+  }
+}

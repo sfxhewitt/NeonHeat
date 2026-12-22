@@ -17,6 +17,7 @@ export const STEPS = [
   { name: 'playtest', cmd: 'pnpm playtest' },
   { name: 'e2e', cmd: 'pnpm exec playwright test -c playwright.config.ts --project=iphone-portrait --project=iphone-landscape --project=desktop' },
   { name: 'perf', cmd: 'pnpm perf' },
+  { name: 'slowburn', cmd: 'pnpm slowburn:e2e' },
 ];
 
 /** Environment variables that loosen a budget. CI sets its own; a local gate run must not. */

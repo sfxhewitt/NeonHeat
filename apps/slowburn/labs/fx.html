@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>SLOWBURN lab: fx</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; color: #9fb; font: 12px/1.5 system-ui; touch-action: none; }
+      canvas { display: block; }
+      #hud { position: fixed; left: 8px; top: 6px; white-space: pre; pointer-events: none; text-shadow: 0 1px 2px #000; }
+      #pad { position: fixed; right: 6px; top: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 46vw; }
+      button { background: #12162acc; color: #9fb; border: 1px solid #2bf0ff55; border-radius: 4px; padding: 6px 9px; font: inherit; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="hud"></div>
+    <div id="pad"></div>
+    <script type="module" src="./fx.ts"></script>
+  </body>
+</html>

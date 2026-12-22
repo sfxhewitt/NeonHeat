@@ -1,0 +1,37 @@
+// Dumps real in-game poses for the previews. Copy to /tmp/nh/foes/poses_run.ts and run from apps/slowburn: ../../node_modules/.bin/tsx --tsconfig tsconfig.json /tmp/nh/foes/poses_run.ts
+import { readFileSync, writeFileSync } from 'node:fs';
+import { Vector3 } from '/home/claude/neonheat/apps/slowburn/node_modules/three';
+import { createAnimator, parseClips } from '/home/claude/neonheat/apps/slowburn/src/anim/index';
+const A = '/home/claude/neonheat/apps/slowburn/public/assets/';
+const j = JSON.parse(readFileSync(A + 'anim/clips.json', 'utf8')); const b = readFileSync(A + 'anim/clips.bin');
+const bank = (parseClips as any)(j, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+const out: any = {};
+const extraOf = (id: string) => { try { return JSON.parse(readFileSync(A + `characters/${id}.json`, 'utf8')); } catch { return undefined; } };
+function run(name: string, id: string, o: { style?: string; weapon: any; vel?: number[]; aim?: number; crouch?: number; act?: string; at?: number; aimYaw?: number; yaw?: number; t?: number; pitch?: number }) {
+  const an: any = createAnimator(bank, { extra: extraOf(id), style: o.style as any });
+  const pos = new Vector3(), vel = new Vector3(...((o.vel ?? [0, 0, 0]) as [number, number, number])); const dt = 1 / 60; const T = o.t ?? 1.6;
+  const inp: any = { dt, pos, yaw: o.yaw ?? 0, vel, grounded: true, aiming: o.aim ?? 1, aimYaw: o.aimYaw ?? 0, aimPitch: o.pitch ?? 0, weapon: o.weapon, crouch: o.crouch ?? 0, diveDir: new Vector3(0, 0, 1), diveT: 0 };
+  for (let t = 0; t < T; t += dt) { pos.addScaledVector(vel, dt); an.update(inp); }
+  if (o.act) { an.play(o.act as any); for (let t = 0; t < (o.at ?? 0.4); t += dt) { if (o.act === 'dive') inp.diveT = Math.min(1, t / 0.7); an.update(inp); } }
+  const P = [...an.pose.p], Q = [...an.pose.q]; for (let i = 0; i < P.length; i += 3) { P[i] -= pos.x; P[i + 1] -= pos.y; P[i + 2] -= pos.z; }
+  const wp = new Vector3(), wq: any = { x: 0, y: 0, z: 0, w: 1, set(x: number, y: number, z: number, w: number) { this.x = x; this.y = y; this.z = z; this.w = w; return this; } };
+  const sock: any = {}; for (const s of ['r', 'l'] as const) { try { an.weaponSocket(s, wp, wq); sock[s] = [wp.x - pos.x, wp.y - pos.y, wp.z - pos.z, wq.x, wq.y, wq.z, wq.w]; } catch { /* none */ } }
+  out[name] = { id, p: P, q: Q, sock, weapon: o.weapon };
+}
+const S = (id: string) => { const st = JSON.parse(readFileSync('/home/claude/neonheat/apps/slowburn/content/anim.json', 'utf8')).styles; return st[id] ? id : Object.keys(st).find((k) => k !== 'about' && k !== 'runner'); };
+for (const id of ['scrapper', 'chorister', 'guard']) {
+  run(`${id}_smg`, id, { style: S(id), weapon: 'hornet' });
+  run(`${id}_shotgun`, id, { style: S(id), weapon: 'loudhailer', aimYaw: .4 });
+  run(`${id}_jog`, id, { style: S(id), weapon: 'hornet', vel: [0, 0, 3.6], aim: 1 });
+  run(`${id}_run`, id, { style: S(id), weapon: 'hornet', vel: [0, 0, 5.4], aim: 0, t: 1.73 });
+  run(`${id}_strafe`, id, { style: S(id), weapon: 'hornet', vel: [2.6, 0, 0], aim: 1, t: 1.4 });
+  run(`${id}_crouch`, id, { style: S(id), weapon: 'hornet', crouch: 1 });
+  run(`${id}_idle`, id, { style: S(id), weapon: 'hornet', aim: 0 });
+  run(`${id}_stagger`, id, { style: S(id), weapon: 'hornet', act: 'stagger', at: .28 });
+  run(`${id}_knock`, id, { style: S(id), weapon: 'hornet', act: 'knockdown', at: .45 });
+  run(`${id}_melee`, id, { style: S(id), weapon: null, act: 'melee', at: .3 });
+}
+run('guard_sniper', 'guard', { style: S('guard'), weapon: 'longshot' });
+run('heavy_cannon', 'heavy', { style: S('heavy'), weapon: 'shunt' }); run('heavy_walk', 'heavy', { style: S('heavy'), weapon: 'shunt', vel: [0, 0, 1.6], t: 1.35 }); run('heavy_idle', 'heavy', { style: S('heavy'), weapon: 'shunt', aim: 0 }); run('heavy_knock', 'heavy', { style: S('heavy'), weapon: 'shunt', act: 'knockdown', at: .45 }); run('heavy_smg', 'heavy', { style: S('heavy'), weapon: 'hornet' });
+run('boss_cannon', 'boss', { style: S('boss'), weapon: 'shunt' }); run('boss_walk', 'boss', { style: S('boss'), weapon: 'shunt', vel: [0, 0, 1.6], t: 1.35 }); run('boss_idle', 'boss', { style: S('boss'), weapon: 'shunt', aim: 0 }); run('boss_melee', 'boss', { style: S('boss'), weapon: 'shunt', act: 'melee', at: .35 }); run('boss_throw', 'boss', { style: S('boss'), weapon: 'shunt', act: 'throw', at: .5 });
+writeFileSync('/tmp/nh/foes/poses.json', JSON.stringify(out)); console.log(Object.keys(out).length, 'poses', Object.keys(out).join(' '));

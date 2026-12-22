@@ -1,0 +1,29 @@
+{
+  "slowburn": {
+    "worldScale": 0.16, "heroScale": 0.46, "diveHeroScale": 0.36, "gunScale": 0.62,
+    "easeIn": 26, "snapHold": 0.075, "snapScale": 0.035, "easeOut": 16,
+    "seconds": 5.2, "minToStart": 0.12, "passive": 0.04, "passiveCap": 0.4,
+    "knockout": 0.24, "headshot": 0.07, "juggle": 0.012, "nearMiss": 0.03,
+    "lastScale": 0.11, "lastSeconds": 2.6
+  },
+  "runner": {
+    "hp": 100, "radius": 0.32, "height": 1.8, "run": 5.3, "runFiring": 4.4, "slowRun": 5.6, "accel": 42, "decel": 52, "gravity": 22,
+    "turn": 14, "turnAim": 26,
+    "dive": { "speed": 7.4, "up": 3.7, "gravity": 9.6, "slide": 7.5, "damageScale": 0.45, "recover": 0.42, "minStick": 0.3 },
+    "regen": { "delay": 4.5, "rate": 13, "cap": 0.62 }, "healOnKnockout": 5
+  },
+  "aim": {
+    "assistNdc": 0.17, "autoFireNdc": 0.085, "autoFireDelay": 0.05, "friction": 0.42, "pull": 3.2, "track": 0.75, "tapNdc": 0.15, "range": 45,
+    "tapHold": 0.42, "burst": { "twins": 2, "hornet": 4, "loudhailer": 1, "longshot": 1, "shunt": 1 }
+  },
+  "hits": { "burnPush": 0.5, "burnLift": 0.95, "burnSpin": 0.8, "normalStack": 0 },
+  "camera": {
+    "fov": 52, "burnFov": 45, "diveFov": 50, "sprintFov": 55,
+    "dist": 2.75, "burnDist": 2.35, "diveDist": 3.15, "side": 0.56, "up": 1.52, "diveUp": 1.05, "diveFloor": 0.3, "tightDist": 1.5, "tightLift": 0.42, "tightSide": 0.34, "tightDive": 1.9, "tightDiveLift": 0.62, "diveFrame": 0.62,
+    "pitchMin": -0.95, "pitchMax": 1.05, "follow": 18, "followY": 10, "collideR": 0.2, "diveRoll": 0.085, "shake": 0.035
+  },
+  "score": {
+    "knockout": 100, "headshot": 50, "airborne": 60, "dive": 40, "juggle": 20, "wallsplat": 75, "throughglass": 120, "bowled": 150,
+    "longthrow": 100, "explosive": 60, "multi": 80, "lastdown": 200, "comboWindow": 4.5, "comboStep": 0.5, "comboMax": 8, "splatSpeed": 8.5, "longThrow": 9
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Slowburn lab: animation</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d1a; overflow: hidden; font: 13px/1.35 system-ui, sans-serif; color: #dfe6ff; touch-action: none; }
+  canvas { display: block; }
+  #panel { position: fixed; left: 12px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 24px); }
+  #panel button, #panel select { background: #171b33cc; color: inherit; border: 1px solid #323a66; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  #panel button[aria-pressed=true] { background: #2bf0ff; color: #06121a; border-color: #2bf0ff; }
+  #info { position: fixed; left: 14px; bottom: 10px; font-variant-numeric: tabular-nums; opacity: .85; white-space: pre; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="panel" hidden></div>
+<div id="info"></div>
+<script type="module" src="./anim.ts"></script>
+</body>
+</html>

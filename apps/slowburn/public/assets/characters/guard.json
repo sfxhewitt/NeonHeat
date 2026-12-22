@@ -1,0 +1,1 @@
+{"extraBones": [], "chains": [], "textures": {"mask": "guard_mask.webp"}, "variants": [{"hide": ["kit2", "kit3", "kit4"], "tint": [1, 1, 1]}, {"hide": ["kit1", "kit3", "kit4"], "tint": [1, 1, 1]}, {"hide": ["kit1", "kit2", "kit4"], "tint": [1, 1, 1]}, {"hide": ["kit1", "kit2", "kit3"], "tint": [1, 1, 1]}]}

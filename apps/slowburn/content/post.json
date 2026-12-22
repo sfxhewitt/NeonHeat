@@ -1,0 +1,73 @@
+{
+  "wideGamut": true,
+  "anchor": [-0.6, -0.25, -2.6],
+  "volumetrics": {
+    "divisor": { "low": 4, "mid": 4, "high": 4, "max": 3 },
+    "lights": { "low": 0, "mid": 8, "high": 12, "max": 16 },
+    "steps": { "low": 0, "mid": 0, "high": 12, "max": 16 },
+    "tube": 0.22, "point": 1.0, "spot": 1.0, "key": 2.6, "sun": 0.5,
+    "soft": 0.09, "haloRange": 0.75, "haloMost": 5.5, "beamMost": 13, "tubeMetres": 3, "smoke": 0.75, "smokeScale": 0.16, "smokeDrift": [0.11, 0.035, 0.05],
+    "forward": 0.42, "cut": 0.9, "saturate": 9, "maxFog": 0.9, "burnAir": 0.45
+  },
+  "bloom": {
+    "strength": 0.085, "weights": [0.2, 0.26, 0.22, 0.16, 0.1, 0.06],
+    "tint": [0.97, 0.98, 1.06], "karis": 0.6, "beat": 0.12, "burn": 0.5
+  },
+  "streak": { "strength": 0.05, "start": 2.5, "full": 9, "tint": [0.62, 0.82, 1.0], "falloff": 0.3, "compact": 0.7, "burn": 1.2 },
+  "dof": { "radius": 0.021, "slope": 2.6, "near": 0.9, "rim": 0.45, "squeeze": 0.84 },
+  "motion": { "shutter": 0.32, "burn": 0.15, "maxPixels": 0.022, "near": [2.6, 5.0], "cut": 1.6 },
+  "shock": { "bend": 0.0046, "split": 0.0014, "width": 0.011, "glint": 0.2, "most": 0.015 },
+  "distort": 1.0,
+  "burn": {
+    "rise": 9, "fall": 11,
+    "travel": 0.42, "reach": 46, "power": 1.45, "width": 0.7, "edge": 0.35,
+    "bend": 0.006, "line": 0.55, "glow": 0.05, "wake": 0.028, "crestColour": [0.16, 0.82, 1.0], "wakeColour": [1.0, 0.06, 0.55],
+    "pinch": 0.045, "kick": 0.18, "kickTime": 0.3,
+    "ringIn": 0.24, "ringInLook": [0.0135, 0.006, 0.0325], "ringOut": 0.2, "ringOutLook": [0.0056, 0.0014, 0.0135],
+    "snapTime": 0.035, "snapRim": 0.08, "rimKick": [0.028, 0.0062], "middle": 0.6, "punch": 0.34,
+    "rimBlur": 0.026, "rimSplit": 0.8, "rimStart": 0.42, "breath": 0.36, "breathDepth": 0.35,
+    "depthDim": 0.8, "depthRange": [6, 25], "air": [0.03, 0.062, 0.118], "hero": 0.8, "clear": 0.92, "ink": 0.55, "foeLight": 0.6,
+    "vignette": 0.2, "grain": 1.5
+  },
+  "vignette": { "amount": 0.42, "start": 0.28, "end": 1.18 },
+  "grain": { "amount": 0.02, "size": 640, "rate": 24, "shadow": 0.35 },
+  "sharpen": 0.18,
+  "damage": { "colour": [1.0, 0.11, 0.17], "edge": 0.95, "split": 0.014, "health": 0.8, "healthRate": 1.15 },
+  "flash": { "stops": 3.9, "white": 0.07 },
+  "dead": { "desaturate": 0.88, "darken": 0.38, "tint": [0.8, 0.92, 1.12] },
+  "letterbox": 0.105,
+  "defaults": {
+    "exposure": 0.15, "temp": 0.0, "tint": 0.0,
+    "contrast": 1.27, "mid": 0.235, "white": 14, "shoulder": 0.96,
+    "burnout": [-0.4, 4.8], "saturation": 1.08, "mute": 1.0,
+    "shadows": [1, 1, 1], "highlights": [1, 1, 1],
+    "lift": [0.004, 0.005, 0.011], "gamma": [1, 1, 1], "gain": [1, 1, 1],
+    "slow": { "dark": -0.82, "bright": 0.25, "keep": 0.42, "cool": [0.6, 0.9, 1.42], "contrast": 1.07, "saturation": 1.1, "lift": 0.35 }
+  },
+  "grades": {
+    "lantern": {
+      "exposure": 0.25, "temp": -0.04, "saturation": 1.1,
+      "shadows": [0.92, 0.95, 1.16], "highlights": [1.04, 1.0, 0.95],
+      "lift": [0.008, 0.008, 0.02], "gamma": [1.0, 0.99, 1.02]
+    },
+    "choir": {
+      "exposure": 0.2, "tint": 0.05, "contrast": 1.31, "saturation": 1.13,
+      "shadows": [1.03, 0.88, 1.2], "highlights": [1.06, 1.0, 0.9],
+      "lift": [0.01, 0.004, 0.022], "gamma": [1.01, 0.98, 1.03],
+      "slow": { "cool": [0.68, 0.8, 1.5] }
+    },
+    "tower": {
+      "exposure": 0.15, "temp": -0.16, "tint": 0.05, "contrast": 1.35, "saturation": 1.08, "mute": 0.74,
+      "shadows": [0.88, 0.96, 1.2], "highlights": [0.99, 1.0, 1.02],
+      "lift": [0.005, 0.007, 0.015],
+      "slow": { "cool": [0.6, 0.86, 1.46] }
+    },
+    "helipad": {
+      "exposure": 0.2, "temp": -0.1, "contrast": 1.29, "saturation": 1.06, "mute": 0.86,
+      "shadows": [0.84, 0.98, 1.2], "highlights": [1.0, 1.01, 0.99],
+      "lift": [0.004, 0.009, 0.02], "gamma": [0.99, 1.0, 1.02],
+      "slow": { "cool": [0.55, 0.88, 1.5] }
+    },
+    "testroom": {}
+  }
+}

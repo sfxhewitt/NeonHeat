@@ -21,6 +21,7 @@ Web first (browser), later wrapped with Capacitor for iOS and Android.
 ```
 apps/game/            Vite app: entry, boot, quality tiers
 apps/native/          Capacitor config (added in a later phase)
+apps/slowburn/        NEON HEAT: SLOWBURN, the 3D third-person game: separate app, own stack and look (read its SPEC.md)
 packages/engine/      renderer, camera, chunk streaming, instancing, post-fx
 packages/sim/         fixed-step world: vehicles, peds, traffic, heat, combat
 packages/missions/    MissionRunner, objective types, trigger/event DSL

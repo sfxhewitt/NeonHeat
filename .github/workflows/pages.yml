@@ -28,6 +28,11 @@ jobs:
       - run: pnpm build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # NEON HEAT: SLOWBURN, the 3D game, lives beside the original at /slowburn/.
+      - run: pnpm --filter @neonheat/slowburn build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/slowburn/
+      - run: cp -r apps/slowburn/dist apps/game/dist/slowburn
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: apps/game/dist

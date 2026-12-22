@@ -1,0 +1,35 @@
+{
+  "maxAlive": 10,
+  "maxBodies": 11,
+  "spawn": {
+    "stagger": [0.12, 0.34], "minDistance": 7, "hiddenSearch": 14, "waitHidden": 1.4, "fadeIn": 0.3, "gateClear": 1.1, "gateWait": 2.5
+  },
+  "bodies": {
+    "keep": 25, "dissolve": 1.3, "rush": 0.45, "offscreenAngle": 1.02, "minAge": 2.5, "voidDepth": 7
+  },
+  "retryGrace": 0.4,
+  "retryEase": { "step": 0.15, "most": 0.45 },
+  "heatwave": {
+    "title": "Heatwave",
+    "firstDelay": 1.6,
+    "gap": 2.2,
+    "breatherEvery": 3,
+    "breather": 5,
+    "whenLeft": 2,
+    "timeLimit": 38,
+    "wavesPerHeat": 2,
+    "budget": { "base": 4, "perWave": 0.85, "max": 22 },
+    "aliveByHeat": [5, 7, 8, 9, 10],
+    "difficultyPerHeat": 0.13,
+    "cost": { "gunner": 1, "rusher": 1, "shotgunner": 1.6, "sniper": 2, "drone": 1.1, "heavy": 3.6 },
+    "mix": [
+      { "gunner": 6, "rusher": 3 },
+      { "gunner": 5, "rusher": 4, "shotgunner": 2 },
+      { "gunner": 5, "rusher": 3, "shotgunner": 3, "sniper": 1, "drone": 2 },
+      { "gunner": 4, "rusher": 4, "shotgunner": 3, "sniper": 1.5, "drone": 2, "heavy": 1 },
+      { "gunner": 4, "rusher": 5, "shotgunner": 4, "sniper": 2, "drone": 3, "heavy": 2 }
+    ],
+    "cap": { "sniper": 2, "heavy": 2, "drone": 3 },
+    "faction": { "lantern": "rustmouth", "choir": "choir", "tower": "kurogane", "helipad": "kurogane", "testroom": "kurogane" }
+  }
+}
