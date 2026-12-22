@@ -34,7 +34,7 @@ const spy = `<script>(()=>{
   wrap('texStorage3D', function (o, a) { put(cur[a[0]], a[2], a[3], a[4], a[5], a[1]); return o.apply(this, a); });
   wrap('deleteTexture', function (o, a) { if (a[0]) M.tex -= held.get(a[0]) || 0; return o.apply(this, a); });
   wrap('shaderSource', function (o, a) { if (a[0]) src.set(a[0], a[1]); return o.apply(this, a); });
-  wrap('attachShader', function (o, a) { const s = a[1] && src.get(a[1]); if (a[0] && s) { const n = names.get(a[0]) || { n: '', kb: 0 }; n.n = (/SHADER_NAME (\S+)/.exec(s) || [0, n.n])[1]; n.kb += s.length / 1000; names.set(a[0], n); } return o.apply(this, a); });
+  wrap('attachShader', function (o, a) { const s = a[1] && src.get(a[1]); if (a[0] && s) { const n = names.get(a[0]) || { n: '', kb: 0 }; n.n = (/SHADER_NAME ([^ \\n]+)/.exec(s) || [0, n.n])[1]; n.kb += s.length / 1000; names.set(a[0], n); } return o.apply(this, a); });
   wrap('linkProgram', function (o, a) { M.programs++; const n = names.get(a[0]) || {}; send('link', M.programs + ' ' + n.n + ' ' + Math.round(n.kb || 0) + 'kB tex ' + Math.round(M.tex) + '/' + Math.round(M.made)); return o.apply(this, a); });
   wrap('useProgram', function (o, a) { if (a[0] && !used.has(a[0])) { used.add(a[0]); send('use', (names.get(a[0]) || {}).n + ' tex ' + Math.round(M.tex) + '/' + Math.round(M.made)); } return o.apply(this, a); });
   window.__frames = 0; const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
