@@ -59,7 +59,7 @@ def cardbox():
     m.stamp('line', on='box', dir='T', pts=[(-26, 0), (26, 0)], w=.35, d=4); m.stamp('rect', on='box', dir='T', at=(0, 0), w=52, h=5.4, col='#c9ab74', rough=.25, d=-.4, a=.75)
     for d in 'FK':
         m.stamp('rect', on='box', dir=d, at=(0, 38), w=5.4, h=9, col='#c9ab74', rough=.25, a=.75, d=-.4)
-    m.stamp('text', on='box', dir='F', s='FRAGILE', at=(0, 24), h=8, font='anton', col='#a3271c', a=.85, chips=.6); m.stamp('text', on='box', dir='F', s='(NOT YOUR PROBLEM)', at=(0, 14.5), h=3, font='anton', col='#a3271c', a=.8, chips=.6)
+    m.stamp('text', on='box', dir='F', s='FRAGILE', at=(0, 24), h=10, font='anton', col='#c01f14', a=.95, chips=.6); m.stamp('text', on='box', dir='F', s='(NOT YOUR PROBLEM)', at=(0, 14.5), h=3, font='anton', col='#a3271c', a=.8, chips=.6)
     m.stamp('rect', on='box', dir='R', at=(4, 22), w=22, h=14, col='#e6e4dc', rough=.5, d=-.3); m.stamp('text', on='box', dir='R', s='LITANY & CO.', at=(4, 26), h=2.6, font='narrow', col='#15161a')
     m.stamp('fn', on='box', dir='R', at=(0, 0), fn=barcode(4, 19.5, 16, 5)); m.stamp('rect', on='box', dir='S', at=(0, 31), w=9, h=2.8, r=1.3, d=5, mul=.25); return m
 

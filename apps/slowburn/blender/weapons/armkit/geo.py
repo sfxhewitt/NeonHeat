@@ -468,8 +468,9 @@ def loft(secs, caps=(True, True), smooth=40, mat='steel', tag='', dens=1.0, shar
             pts = q if e == 1 else q[::-1]
             U.append(np.column_stack([(pts - o) @ ax, (pts - o) @ ay])); C.append(c); M.append(cap_mat or mat); mst.append(-1); c += 1
     p = Part(P.reshape(-1, 3), F, U, C, M, smooth, tag, dens, mst)
-    if loop or all(caps):
-        p.fix()
+    q = p.copy(); q.V = q.V - q.V.mean(0)               # measured about the middle, so a missing cap cannot fool it
+    if q.volume() < 0:
+        p.flip()
     if share:
         p.share()
     return p

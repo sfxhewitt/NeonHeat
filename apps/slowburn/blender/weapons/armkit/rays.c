@@ -1,5 +1,5 @@
 // Draft baker: BVH + occlusion, cavity, convex edge and rounded normals at arbitrary surface points.
-// Stands in for Cycles while a shape is still changing; the shipped maps come from Cycles (bake.py).
+// Used by --draft. The set shipped on 22 December 2026 was baked with this; bake.py is the Cycles version of the same maps.
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>

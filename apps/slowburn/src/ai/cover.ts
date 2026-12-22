@@ -183,8 +183,10 @@ export class Covers {
     }
     ranked.sort(byScore);
     let found = 0, top = -1e9;
+    // A marksman lives by the view, so he looks harder for one.
+    const most = f.type === 'sniper' ? 20 : 7;
     for (const i of ranked) {
-      if (++tries > 7 || found >= 3) break;
+      if (++tries > most || found >= 3) break;
       const s = spots[i]!;
       if (!sight(c, s.x, s.y + STAND, s.z)) continue;
       found++;
@@ -192,6 +194,27 @@ export class Covers {
       if (v > top) { top = v; T.e.set(s.x, s.y, s.z); }
     }
     return found > 0;
+  }
+
+  /** No view from anywhere, and the Runner is on another floor: stay on this one and stand well back, where a view will open up. */
+  back(c: Ctx, f: Foe): boolean {
+    const { spots } = c.nav, { hero } = c;
+    let best = -1e9;
+    for (const s of spots) {
+      if (Math.abs(s.y - f.pos.y) > 0.6 || s.room < 0.3) continue;
+      const own = Math.hypot(s.x - f.pos.x, s.z - f.pos.z);
+      if (own > 24) continue;
+      const off = Math.hypot(hero.pos.x - s.x, hero.pos.z - s.z);
+      let v = Math.min(off, 16) - own * 0.15 - this.crowd(c, f, s.x, s.z) * 1.5;
+      if (v + 30 <= best) continue;
+      // Closer than he would like, but with a view over the rail: better than any amount of distance.
+      if (sight(c, s.x, s.y + STAND, s.z)) v += 30;
+      if (v <= best) continue;
+      if (!c.nav.path(f.pos, T.a.set(s.x, s.y, s.z), f.path) || f.path.partial) continue;
+      best = v;
+      T.e.set(s.x, s.y, s.z);
+    }
+    return best > -1e9;
   }
 }
 const ranked: number[] = [];

@@ -104,7 +104,7 @@ def _nearest(ok, size):
 
 
 def draft(builds, size, key, ao=0.05, cav=0.006, edge=0.004, bevel=0.0015, spp=10, nspp=9, **_):
-    """Same maps as bake() from the local ray caster, model by model, cached per model. For look-dev only."""
+    """Same maps as bake() from the local ray caster, model by model, cached per model. Look-dev, and the set shipped on 22 December 2026."""
     out = dict(ao=np.ones(size * size, np.float32), cav=np.ones(size * size, np.float32), edge=np.zeros(size * size, np.float32), nrm=np.tile(np.float32([0, 0, 1]), (size * size, 1)))
     for b in builds:
         m = ~b['slave']; uv = b['uv'][m]; h = hashlib.sha1()

@@ -1,6 +1,6 @@
 # Armoury: guns and props
 
-Everything is modelled, unwrapped, baked and painted by the scripts in `blender/weapons` and `blender/props`. No downloads, no scans, no photographs, no third-party models or textures. Makes, shop names and slogans are invented.
+Everything is modelled, unwrapped, baked and painted by our own scripts in `blender/weapons` and `blender/props` (Python and C; Blender's Cycles for review renders and optional bakes). No downloads, no scans, no photographs, no third-party models or textures. Makes, shop names and slogans are invented.
 
 | File | Source | Licence | URL |
 | ---- | ------ | ------- | --- |

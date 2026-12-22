@@ -94,7 +94,8 @@ export function place(c: Ctx, f: Foe): void {
   if (c.covers.open(c, f, want, f.type === 'heavy' ? 0.8 : 1.6, f.type === 'sniper' || tooFar || !f.sees ? 26 : 6.5, f.type === 'sniper' ? 1 : 0)) {
     const go = f.type === 'sniper' || tooFar || !f.sees || f.role === 'push' || f.role === 'flank';
     goTo(f, T.e.x, T.e.y, T.e.z, go ? f.cfg.run : f.cfg.combat, 0.25);
-  } else goTo(f, c.hero.pos.x, c.hero.pos.y, c.hero.pos.z, f.cfg.run * 0.8, near + 1);
+  } else if (f.type === 'sniper' && Math.abs(c.hero.pos.y - f.pos.y) > 1.8 && c.covers.back(c, f)) goTo(f, T.e.x, T.e.y, T.e.z, f.cfg.run, 0.25);
+  else goTo(f, c.hero.pos.x, c.hero.pos.y, c.hero.pos.z, f.cfg.run * 0.8, near + 1);
   f.moveLimit = f.type === 'sniper' ? 9 : 4.5;
   f.set('open');
 }

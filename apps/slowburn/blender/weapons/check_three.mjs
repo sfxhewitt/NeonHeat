@@ -18,13 +18,13 @@ for (const set of ['weapons', 'props']) {
   scene.traverse((o) => { if (o.isMesh) { names.add(o.name); tris += o.geometry.index.count / 3; } });
   for (const [k, d] of Object.entries(json)) {
     const node = scene.getObjectByName(d.mesh ?? k);
-    if (!node) { console.log('missing', k); bad++; continue; }
+    if (!node) { console.info('missing', k); bad++; continue; }
     const box = new Box3().setFromObject(node, true), s = box.getSize(new Vector3()), c = box.getCenter(new Vector3());
     if (d.half) {
       const h = d.shape === 'cylinder' ? [Math.max(s.x, s.z) / 2, s.y / 2, Math.max(s.x, s.z) / 2] : [s.x / 2, s.y / 2, s.z / 2];
-      if (h.some((v, i) => Math.abs(v - d.half[i]) > 0.002) || c.length() > 0.003) { console.log('box mismatch', k, h, d.half, c.toArray()); bad++; }
+      if (h.some((v, i) => Math.abs(v - d.half[i]) > 0.002) || c.length() > 0.003) { console.info('box mismatch', k, h, d.half, c.toArray()); bad++; }
     }
   }
-  console.log(set, names.size, 'meshes', tris, 'triangles, attributes', Object.keys(scene.children[0].geometry.attributes).join(' '));
+  console.info(set, names.size, 'meshes', tris, 'triangles, attributes', Object.keys(scene.children[0].geometry.attributes).join(' '));
 }
 process.exit(bad ? 1 : 0);

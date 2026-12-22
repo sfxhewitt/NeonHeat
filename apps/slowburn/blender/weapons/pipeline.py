@@ -25,7 +25,7 @@ def save_tex(img, path, q, png=False, fast=False):
     im = Image.fromarray(img)
     if png:
         im.save(path + '.png', compress_level=1); return path + '.png'
-    im.save(path + '.avif', quality=q, subsampling='4:4:4', speed=8 if fast else 3); return path + '.avif'
+    im.save(path + '.avif', quality=q, subsampling='4:4:4', speed=8 if fast else 5); return path + '.avif'
 
 
 def build(name, models, presets, a, out, quality, bake_opts, margin=4, texname=None, extra=None):
@@ -48,7 +48,7 @@ def build(name, models, presets, a, out, quality, bake_opts, margin=4, texname=N
     # everything is written beside the scratch folder first, then moved in one go: readers never see half a set
     os.makedirs(out, exist_ok=True); tmp = f'{native.SCRATCH}/out_{os.getpid()}'; os.makedirs(tmp, exist_ok=True); done = []
     for k, im in (('albedo', alb), ('nrm', nrm), ('mask', msk)):
-        done.append(save_tex(im, f'{tmp}/{tn}_{k}', quality[k], a.png, a.draft))
+        done.append(save_tex(im, f'{tmp}/{tn}_{k}', quality[k], a.png, a.size < 2048))
     st = glb.write(f'{tmp}/plain.glb', builds, name, 16); glb.pack(f'{tmp}/plain.glb', f'{tmp}/{name}.glb'); done.append(f'{tmp}/{name}.glb'); os.remove(f'{tmp}/plain.glb')
     sz = {os.path.basename(p): os.path.getsize(p) for p in done}
     if extra:
