@@ -6,6 +6,8 @@ The owner asked for a 3D, third-person take on NEON HEAT for his phone, with slo
 
 - **Its own stack where it needs one.** Jolt instead of Rapier (proper joint limits and motors for ragdolls), Recast for navigation, a custom HDR renderer on three.js with light baked in Blender. The rules in CLAUDE.md about `packages/sim`, Rapier, the low-poly look and draw calls describe the top-down game; SLOWBURN follows its SPEC.
 - **Checks.** Unit tests in `tests/unit/slowburn` include the whole game played headless from start to finish on every exported level; `pnpm slowburn:e2e` runs it on an emulated phone in Chromium and boots it, with sound, in WebKit (Safari's engine).
+- **Desktop first** since 22 Dec 2026: the owner played it on a PC and chose that. Phones come second.
+- **Open: iPhone.** Safari loses its graphics while the first level loads (reproduced on a simulated iPhone at every quality level), then shows an error. Not fixed yet.
 - **Done.** Four levels with baked light (Lantern Row, The Choir Loft, Kurogane Tower, Helipad), the boss, the ending, upgrades, grades, and Heatwave, the endless mode, on every level.
 - **Light is baked in the cloud.** Push the branch to `bake/final/<level>`, take the `level-<id>` artifact, replace `public/assets/levels/<id>` with it, run `node tools/levels-index.mjs` in `apps/slowburn`. Guns and props go the same way: `bake/models/<guns|props|all>`.
 - **Not tested yet: a real phone.** Frame rate, heat, haptics and how the thumbs feel are unknown; everything so far ran on a software renderer. Texture memory is estimated at 270 to 300 MB with ASTC. Lantern Row draws up to 421k triangles at once on the high tier (budget 350k); hiding rooms behind walls is the next saving.

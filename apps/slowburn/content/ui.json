@@ -28,9 +28,10 @@
     "move": { "touch": "Push to run", "mouse": "W A S D to run", "pad": "Left stick to run" },
     "look": { "touch": "Drag to look", "mouse": "Mouse to look", "pad": "Right stick to look" },
     "shoot": { "touch": "Touch anyone to shoot them", "mouse": "Click to shoot", "pad": "Right trigger to shoot" },
-    "burn": { "touch": "Press for Slowburn", "mouse": "Space for Slowburn", "pad": "Left bumper for Slowburn" },
+    "burn": { "touch": "Press for Slowburn", "mouse": "Right click for Slowburn", "pad": "Left bumper for Slowburn" },
     "juggle": { "touch": "Touch them again in the air", "mouse": "Shoot them again in the air", "pad": "Shoot them again in the air" },
-    "dive": { "touch": "Push and press together to dive", "mouse": "Run and press Space to dive", "pad": "Run and press the bumper to dive" },
+    "dive": { "touch": "Push and press together to dive", "mouse": "Space to dive the way you run", "pad": "A to dive the way you run" },
+    "loose": "Click to look around",
     "swap": { "touch": "Tap to swap guns, hold to choose", "mouse": "Q or the wheel to swap guns", "pad": "Y to swap guns" }
   },
   "speakers": {

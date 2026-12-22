@@ -10,6 +10,7 @@
     "hp": 100, "radius": 0.32, "height": 1.8, "run": 5.3, "runFiring": 4.4, "slowRun": 5.6, "accel": 42, "decel": 52, "gravity": 22,
     "turn": 14, "turnAim": 26,
     "dive": { "speed": 7.4, "up": 3.7, "gravity": 9.6, "slide": 7.5, "damageScale": 0.45, "recover": 0.42, "minStick": 0.3 },
+    "jump": { "up": 5.9, "early": 0.14 },
     "regen": { "delay": 4.5, "rate": 13, "cap": 0.62 }, "healOnKnockout": 5
   },
   "aim": {

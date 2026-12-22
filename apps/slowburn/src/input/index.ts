@@ -25,6 +25,8 @@ export interface SlowburnInput extends InputApi {
   setSlots(slots: { slot: number; x: number; y: number }[]): void;
   /** The app changed size or turned. */
   resize(): void;
+  /** Playing with a mouse the browser has not handed over: it takes a click. */
+  readonly loose: boolean;
   /** Ignore "skip" for a moment, so a player still tapping away does not skip a scene they have not seen start. */
   muteSkip(seconds: number): void;
 }
@@ -35,7 +37,7 @@ export function createInput(): SlowburnInput {
   const g = new Gestures();
   const desk = new Desk();
   const frame: InputFrame = {
-    device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false,
+    device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, jump: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false,
   };
   const coarse = typeof matchMedia !== 'function' || matchMedia('(pointer: coarse)').matches;
   const touch = Object.assign(Object.create(null) as object, g.view, { lastDevice: (coarse ? 'touch' : 'mouse') as Device }) as TouchView & { lastDevice: Device };
@@ -43,7 +45,12 @@ export function createInput(): SlowburnInput {
   Object.defineProperty(touch, 'looking', { get: () => g.view.looking });
   let el: HTMLElement | null = null;
   let locked = false;
+  /** The browser has pointer lock at all. A refusal is never final: see `lock`. */
   let canLock = true;
+  /** We let go of the pointer ourselves (a menu), so losing it is not the player pressing Esc. */
+  let leaving = false;
+  let tries = 0;
+  let again: ReturnType<typeof setTimeout> | null = null;
   /** Fingers on the glass according to the last touch event (-1 until one arrives), and where they are. */
   let onGlass = -1;
   const glass = new Float32Array(24);
@@ -53,14 +60,29 @@ export function createInput(): SlowburnInput {
 
   g.onPress = (b) => haptic(b === 'slowburn' ? 0.8 : b === 'slot' ? 0.15 : 0.35);
 
+  /** Take the pointer. Browsers refuse for a second or so after Esc, or until the next click: keep asking a few times. */
   const lock = (): void => {
-    if (!el || locked || !canLock || touch.lastDevice !== 'mouse') return;
+    if (!el || locked || !canLock || !g.enabled || touch.lastDevice !== 'mouse') return;
     try {
       const r = el.requestPointerLock() as Promise<void> | undefined;
-      r?.catch?.(() => undefined);
+      r?.catch?.(refused);
     } catch {
-      canLock = false; // the mouse still looks while a button is held
+      refused();
     }
+  };
+  const refused = (): void => {
+    if (again || tries >= 4) return;
+    tries++;
+    again = setTimeout(() => {
+      again = null;
+      lock();
+    }, 450);
+  };
+  /** A real click or key: the browser listens again. */
+  const relock = (): void => {
+    if (locked) return;
+    tries = 0;
+    lock();
   };
 
   const api: SlowburnInput = {
@@ -80,6 +102,9 @@ export function createInput(): SlowburnInput {
     },
     setRegion: (id, x, y, r, on, corner) => g.setRegion(id, x, y, r, on, corner),
     setSlots: (s) => g.setSlots(s),
+    get loose() {
+      return canLock && !locked && g.enabled && touch.lastDevice === 'mouse';
+    },
     muteSkip: (s) => void (mute = s),
     resize() {
       const s = appSize();
@@ -92,9 +117,11 @@ export function createInput(): SlowburnInput {
       g.enabled = desk.enabled = on;
       g.cancelAll();
       desk.release();
-      if (on) {
-        if (typeof navigator !== 'undefined' && navigator.userActivation?.isActive) lock();
-      } else if (locked) document.exitPointerLock?.();
+      if (on) relock();
+      else if (locked) {
+        leaving = true;
+        document.exitPointerLock?.();
+      }
     },
     sample(realDt) {
       const now = performance.now();
@@ -102,7 +129,7 @@ export function createInput(): SlowburnInput {
       if (onGlass >= 0 && g.count > onGlass) g.reconcile(glass, onGlass);
       const f = frame;
       f.moveX = f.moveY = f.lookYaw = f.lookPitch = f.slot = 0;
-      f.fire = f.slowburn = f.reload = f.nextWeapon = f.pause = f.skip = false;
+      f.fire = f.slowburn = f.jump = f.reload = f.nextWeapon = f.pause = f.skip = false;
       f.taps.length = 0;
       f.paint = null;
       g.sample(realDt, now, f);
@@ -140,9 +167,10 @@ export function createInput(): SlowburnInput {
         if (isUi(e.target)) return;
         if (e.pointerType === 'mouse') {
           touch.lastDevice = 'mouse';
-          // The click that takes the pointer is not a shot.
-          if (locked || !canLock || !g.enabled) desk.mouseDown(e.button);
-          else lock();
+          const free = !locked && canLock && g.enabled;
+          if (free) relock();
+          // The click that takes the pointer is not a shot; slow motion still is slow motion.
+          if (!free || e.button !== 0) desk.mouseDown(e.button);
           return;
         }
         touch.lastDevice = 'touch';
@@ -151,7 +179,8 @@ export function createInput(): SlowburnInput {
       });
       window.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'mouse') {
-          if (!locked && e.buttons === 0) return;
+          // Looking never waits for the lock: without it the pointer still turns the camera until it meets the edge of the screen.
+          if (!locked && !g.enabled) return;
           if (e.movementX !== 0 || e.movementY !== 0) {
             touch.lastDevice = 'mouse';
             desk.mouseMove(e.movementX, e.movementY);
@@ -205,6 +234,7 @@ export function createInput(): SlowburnInput {
         if (desk.keyDown(e.code, e.repeat)) {
           touch.lastDevice = 'mouse';
           e.preventDefault();
+          if (!e.repeat && e.code !== 'Escape' && e.code !== 'KeyP') relock();
         }
       });
       window.addEventListener('keyup', (e) => desk.keyUp(e.code));
@@ -212,14 +242,18 @@ export function createInput(): SlowburnInput {
         if (!isUi(e.target)) desk.wheel(e.timeStamp);
       }, { passive: true });
       canLock = typeof el.requestPointerLock === 'function';
-      document.addEventListener('pointerlockerror', () => void (canLock = false));
+      document.addEventListener('pointerlockerror', refused);
       document.addEventListener('pointerlockchange', () => {
         const was = locked;
         locked = document.pointerLockElement === el;
+        if (locked) tries = 0;
         if (was && !locked) {
           desk.release();
-          desk.pause();
+          // Let go by us and wanted again already: a quick menu. Otherwise it was Esc or another window.
+          if (leaving) relock();
+          else desk.pause();
         }
+        leaving = false;
       });
     },
   };

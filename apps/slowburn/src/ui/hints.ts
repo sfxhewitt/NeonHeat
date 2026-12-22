@@ -11,6 +11,8 @@ import { recall, remember } from './settings';
 const T = content.hints;
 const ORDER = ['move', 'look', 'shoot', 'burn', 'juggle', 'dive', 'swap'] as const;
 export type HintId = (typeof ORDER)[number];
+/** A new name whenever the controls change, so everyone is shown the new ones once. */
+const KEY = 'hints2';
 /** Longest each stays up, in seconds. */
 const STAY: Record<HintId, number> = { move: 9, look: 8, shoot: 7, burn: 6, juggle: 2.6, dive: 5, swap: 5 };
 
@@ -24,7 +26,7 @@ const ghost = (cls: string): string => `<div class="sb-ghost ${cls}"><i class="s
 export class Hints {
   readonly el = html(`<div class="sb-hints" aria-hidden="true">${ghost('is-left')}${ghost('is-right')}<p class="sb-hints__text"></p></div>`);
   private readonly text = q(this.el, '.sb-hints__text');
-  private done = new Set<HintId>(recall<HintId[]>('hints', []));
+  private done = new Set<HintId>(recall<HintId[]>(KEY, []));
   private readonly ignored = new Map<HintId, number>();
   now: HintId | null = null;
   private t = 0;
@@ -33,6 +35,8 @@ export class Hints {
   private fight = 0;
   private airborne = 0;
   private diveAfter = 0;
+  private free = 0;
+  private asking = false;
   private from = { moved: 0, turned: 0, shots: 0, touched: 0, swaps: 0 };
   /** Off for labs and replays. */
   enabled = true;
@@ -44,10 +48,7 @@ export class Hints {
   ) {
     parent.appendChild(this.el);
     bus.on('slowburn', (e) => void (e.on && this.finish('burn')));
-    bus.on('dive', () => {
-      this.finish('burn');
-      this.finish('dive');
-    });
+    bus.on('dive', () => this.finish('dive'));
     bus.on('style', (e) => void (e.kind === 'juggle' && this.finish('juggle')));
     bus.on('enemyDown', () => {
       this.airborne = 1.1;
@@ -63,7 +64,7 @@ export class Hints {
   reset(): void {
     this.done.clear();
     this.ignored.clear();
-    remember('hints', []);
+    remember(KEY, []);
     this.hide();
   }
   private mark(): void {
@@ -73,7 +74,7 @@ export class Hints {
   private finish(h: HintId): void {
     if (this.done.has(h)) return;
     this.done.add(h);
-    remember('hints', [...this.done]);
+    remember(KEY, [...this.done]);
     if (this.now === h) this.hide();
   }
   hide(): void {
@@ -93,7 +94,21 @@ export class Hints {
 
   /** `calm`: the HUD is up, nothing cinematic is running. */
   update(s: HudState, dt: number, calm: boolean): void {
-    if (!this.enabled || this.complete) return;
+    if (!this.enabled) return;
+    // The browser took the mouse back and wants a click before it hands it over.
+    this.free = calm && this.input.loose ? this.free + dt : 0;
+    if (this.free > 0.8) {
+      if (this.now) this.hide();
+      this.text.textContent = T.loose;
+      this.el.className = 'sb-hints is-on is-loose is-mouse';
+      this.asking = true;
+      return;
+    }
+    if (this.asking) {
+      this.asking = false;
+      this.el.classList.remove('is-on');
+    }
+    if (this.complete) return;
     const did = this.input.did;
     if (did.moved - this.from.moved > 0.35) this.finish('move');
     if (did.turned - this.from.turned > 0.5) this.finish('look');

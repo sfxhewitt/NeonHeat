@@ -634,7 +634,14 @@ export class Game {
     const mz = cy * f.moveY + sy * f.moveX;
     const len = Math.hypot(f.moveX, f.moveY);
 
-    if (f.slowburn) this.burnPressed(mx, mz, len);
+    if (f.slowburn) this.burnPressed(mx, mz, f.device === 'touch' ? len : 0);
+    // A press just before landing counts: nobody times it to the frame.
+    this.jumpT = f.jump ? feel.runner.jump.early : Math.max(0, this.jumpT - dt);
+    if (this.jumpT > 0 && r.canDive()) {
+      this.jumpT = 0;
+      if (len > feel.runner.dive.minStick) r.dive(mx, mz);
+      else r.hop();
+    }
 
     const burst = (feel.aim.burst as Record<WeaponId, number>)[g.current];
     this.aim.update(f, this.settings, this.ai, this.d.physics.ragdolls, time, burst);
@@ -662,6 +669,8 @@ export class Game {
     }
   }
 
+  private jumpT = 0;
+  /** Slow motion on or off. `len` > 0 (touch only: one button does both) also dives that way. */
   private burnPressed(mx: number, mz: number, len: number): void {
     const { bus } = this.d;
     const r = this.runner;

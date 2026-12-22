@@ -1,10 +1,19 @@
 # NEON HEAT: SLOWBURN
 
-A mobile-first, landscape, third-person slow-motion shooter set in Vey City, after the events of NEON HEAT. Its own app, beside the original.
+A third-person slow-motion shooter set in Vey City, after the events of NEON HEAT. Its own app, beside the original. **Desktop first** (the owner's call, 22 Dec 2026, after playing it on a PC); phones come second.
 
-- **Play:** https://sfxhewitt.github.io/NeonHeat/slowburn/ (best on a phone held sideways; add it to the home screen for full screen)
+- **Play:** https://sfxhewitt.github.io/NeonHeat/slowburn/ (a PC with a mouse and a graphics card)
 - **Run:** `pnpm slowburn` (http://localhost:5199), **build:** `pnpm slowburn:build`, **test:** `pnpm test`, `pnpm slowburn:e2e`
 - **How it is built:** [`SPEC.md`](SPEC.md) (design, art direction, formats, budgets). Module interfaces: `src/core/contracts.ts`.
+
+| At a desk | Gamepad | Does |
+|---|---|---|
+| WASD, mouse | sticks | run, look |
+| left click | right trigger | shoot |
+| **right click** | left bumper | slow motion on and off, nothing else |
+| **Space** | A | dive the way you run; a hop when standing still |
+| R, Q or wheel, 1 to 5 | X, Y | reload, next gun, pick a gun |
+| Esc | Start | pause |
 
 | Folder | What |
 |---|---|

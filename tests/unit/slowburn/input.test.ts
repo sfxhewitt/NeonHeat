@@ -11,7 +11,7 @@ const H = 440;
 const FRAME = 1000 / 60;
 
 const empty = (): InputFrame => ({
-  device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false,
+  device: 'touch', moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, taps: [], paint: null, slowburn: false, jump: false, reload: false, nextWeapon: false, slot: 0, pause: false, skip: false,
 });
 
 /** A pair of hands and a clock. Buttons sit where the phone layout puts them. */
@@ -492,10 +492,28 @@ describe('desk', () => {
     d.keyUp('Digit3');
     const f = empty();
     d.sample(f);
-    expect(f).toMatchObject({ slowburn: true, slot: 3, skip: true });
+    expect(f).toMatchObject({ jump: true, slowburn: false, slot: 3, skip: true });
     const g = empty();
     d.sample(g);
-    expect(g).toMatchObject({ slowburn: false, slot: 0, skip: false });
+    expect(g).toMatchObject({ jump: false, slot: 0, skip: false });
+  });
+
+  it('right click is slow motion and nothing else, Space is jump and nothing else', () => {
+    const d = new Desk();
+    d.keyDown('KeyW');
+    d.mouseDown(2);
+    const f = empty();
+    d.sample(f);
+    expect(f).toMatchObject({ slowburn: true, jump: false, fire: false, moveY: 1 });
+    d.keyDown('Space');
+    const g = empty();
+    d.sample(g);
+    expect(g).toMatchObject({ slowburn: false, jump: true, moveY: 1 });
+    // No second key for either.
+    for (const k of ['ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE', 'ControlLeft']) d.keyDown(k);
+    const h2 = empty();
+    d.sample(h2);
+    expect(h2).toMatchObject({ slowburn: false, jump: false });
   });
 
   it('walks no faster on the diagonal, and stops dead on release', () => {
@@ -538,10 +556,10 @@ describe('desk', () => {
     expect(d.samplePad(pad([0, -1, 1, 0], [4, 7]), 1 / 60, f)).toBe(true);
     expect(f.moveY).toBeCloseTo(1, 5);
     expect(f.lookYaw).toBeGreaterThan(0);
-    expect(f).toMatchObject({ slowburn: true, fire: true });
+    expect(f).toMatchObject({ slowburn: true, jump: false, fire: true });
     f = empty();
-    d.samplePad(pad([0, 0, 0, 0], [4, 7]), 1 / 60, f);
-    expect(f).toMatchObject({ slowburn: false, fire: true });
+    d.samplePad(pad([0, 0, 0, 0], [4, 7, 0]), 1 / 60, f);
+    expect(f).toMatchObject({ slowburn: false, jump: true, fire: true });
   });
 });
 

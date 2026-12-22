@@ -68,6 +68,7 @@ export class Runner implements HeroInfo {
     this.alive = true;
     this.set('move');
     this.sinceHurt = 99;
+    this.hopping = false;
     this.aiming = 0;
     this.animator.play('none');
     this.refresh();
@@ -87,6 +88,7 @@ export class Runner implements HeroInfo {
     const l = Math.hypot(x, z) || 1;
     this.diveDir.set(x / l, 0, z / l);
     this.set('dive');
+    this.hopping = false;
     this.diveT = 0;
     this.flight = (2 * this.diveUp) / D.gravity;
     this.vel.set(this.diveDir.x * this.diveSpeed, this.diveUp, this.diveDir.z * this.diveSpeed);
@@ -94,6 +96,15 @@ export class Runner implements HeroInfo {
     this.animator.play('dive');
     this.bus.emit('dive', { pos: this.pos, dir: this.diveDir });
   }
+
+  /** Straight up, guns still on whatever they were on. */
+  hop(): void {
+    this.vel.y = R.jump.up;
+    this.hopping = true;
+    this.hopT = 0;
+  }
+  private hopping = false;
+  private hopT = 0;
 
   damage(amount: number, dir: Vector3, time: TimeState): void {
     if (!this.alive) return;
@@ -181,8 +192,16 @@ export class Runner implements HeroInfo {
       v.x = tx;
       v.z = tz;
     }
-    v.y = this.mover.grounded ? -1 : Math.max(-30, v.y - R.gravity * dt);
+    if (this.hopping) {
+      this.hopT += dt;
+      v.y -= R.gravity * dt;
+    } else v.y = this.mover.grounded ? -1 : Math.max(-30, v.y - R.gravity * dt);
     this.mover.move(v, dt);
+    if (this.hopping) {
+      // A low ceiling ends the way up; the floor ends the hop.
+      if (v.y > 0 && this.mover.vel.y < v.y * 0.3) v.y = 0;
+      if (this.mover.grounded && v.y <= 0 && this.hopT > 0.08) this.hopping = false;
+    }
     this.pos.copy(this.mover.pos);
     this.speed = Math.hypot(this.mover.vel.x, this.mover.vel.z);
     if (this.aiming > 0.35) this.yaw = dampAngle(this.yaw, aimYaw, R.turnAim, dt);

@@ -1,6 +1,9 @@
 # NEON HEAT: SLOWBURN (build spec)
 
-A mobile-first, landscape, third-person slow-motion shooter set in **Vey City**, the world of NEON HEAT. New app, own look,
+> **Changed 22 Dec 2026: desktop first.** The owner played it on a PC and chose that; phones come second. At a desk right click is slow
+> motion and nothing else, Space is jump (a dive on the run) and nothing else. Touch keeps one button for both, as described below.
+
+A landscape, third-person slow-motion shooter set in **Vey City**, the world of NEON HEAT. New app, own look,
 same universe. Everything is original: no name, character, place, line, layout, logo, tune or level from any other game or
 film, in code, comments, art or copy. (`tests/unit/ip-rules.test.ts` scans this folder.) British English in player-facing text.
 

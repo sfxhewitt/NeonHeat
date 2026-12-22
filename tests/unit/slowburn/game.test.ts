@@ -33,6 +33,51 @@ describe('Slowburn clock', () => {
   });
 });
 
+describe('jump and slow motion at a desk', () => {
+  const press = async (keys: { slowburn?: boolean; jump?: boolean; moveY?: number }): Promise<{ h: Awaited<ReturnType<typeof harness>>; top: number; states: Set<string>; slowed: boolean }> => {
+    const h = await harness(null, 2);
+    let n = 0;
+    h.game.pilot = (_g, i) => {
+      n++;
+      i.device = 'mouse';
+      i.moveY = keys.moveY ?? 0;
+      if (n === 30) Object.assign(i, { slowburn: keys.slowburn ?? false, jump: keys.jump ?? false });
+    };
+    h.game.jumpIn();
+    const floor = h.game.runner.pos.y;
+    const states = new Set<string>();
+    let top = 0;
+    let slowed = false;
+    h.run(2.2, () => {
+      states.add(h.game.runner.state);
+      top = Math.max(top, h.game.runner.pos.y - floor);
+      slowed ||= h.game.slow.on;
+      return false;
+    });
+    return { h, top, states, slowed };
+  };
+
+  it('right click on the run slows time and leaves the feet on the floor', async () => {
+    const r = await press({ slowburn: true, moveY: 1 });
+    expect(r.slowed).toBe(true);
+    expect(r.states.has('dive')).toBe(false);
+    expect(r.top).toBeLessThan(0.2);
+  });
+  it('Space on the run dives at full speed', async () => {
+    const r = await press({ jump: true, moveY: 1 });
+    expect(r.states.has('dive')).toBe(true);
+    expect(r.slowed).toBe(false);
+  });
+  it('Space on the spot is a hop, and lands', async () => {
+    const r = await press({ jump: true });
+    expect(r.states.has('dive')).toBe(false);
+    expect(r.top).toBeGreaterThan(0.55);
+    expect(r.top).toBeLessThan(1.1);
+    expect(r.h.game.runner.mover.grounded).toBe(true);
+    expect(r.slowed).toBe(false);
+  });
+});
+
 describe('the whole game, headless, in the proving ground', () => {
   it('the bot clears the fight with Slowburn, juggles bodies and gets the last-one-down shot', async () => {
     const h = await harness(null, 3);
