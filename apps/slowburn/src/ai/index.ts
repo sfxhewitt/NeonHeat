@@ -35,8 +35,8 @@ const IN_FIST = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(
   new Vector3().fromArray(GRIP.up).cross(new Vector3().fromArray(GRIP.barrel)), new Vector3().fromArray(GRIP.up), new Vector3().fromArray(GRIP.barrel)));
 type Stepper = Animator & { onStep: Foe['onStep'] };
 const NONE: HitOptions = { push: 0, lift: 0, spin: 0, stack: 0 };
-/** Which of the Runner's gun poses fits a foe's weapon. */
-const HOLD: Record<EnemyType, WeaponId | null> = { gunner: 'hornet', rusher: null, shotgunner: 'loudhailer', heavy: 'shunt', sniper: 'longshot', drone: null, boss: 'shunt' };
+/** Which of the Runner's gun poses fits a foe's weapon. The boss carries his on his shoulders: hands free. */
+const HOLD: Record<EnemyType, WeaponId | null> = { gunner: 'hornet', rusher: null, shotgunner: 'loudhailer', heavy: 'shunt', sniper: 'longshot', drone: null, boss: null };
 
 class Ai implements AiApi {
   readonly enemies: Foe[] = [];

@@ -59,7 +59,7 @@
       "walk": 1.8, "combat": 2.2, "run": 3.4, "accel": 8, "turn": 2.8,
       "range": [4, 7.5, 16],
       "windup": 1.05, "shots": [1, 1], "interval": 0.075, "hold": 0.6, "rest": [1, 1.6], "hide": [0, 0], "burstsPerSpot": 1,
-      "bullet": 36, "damage": 2.2, "pellets": 1, "spread": 0.02, "error": 0.2, "lead": [0, 0], "track": 2.5,
+      "bullet": 36, "damage": 3.6, "pellets": 1, "spread": 0.02, "error": 0.2, "lead": [0, 0], "track": 2.5,
       "hip": null,
       "stagger": 850, "staggerTime": 1.5, "knock": 1000, "launch": 1, "tone": 0.6, "attackWeight": 5
     }
@@ -112,9 +112,9 @@
     "name": "The Auditor", "phases": [1, 0.66, 0.33],
     "packRadius": 0.27, "packDamage": 2.1, "closedPack": 0.6, "ventTime": 2.6, "burnStagger": 2.6, "staggerCooldown": 5,
     "sweepArc": 0.62, "sweepTime": 2.5, "sweepWalk": 1.1, "sweepStop": 4.5, "sweepRpm": 950, "sweepMiss": 0.05,
-    "leapWindup": 0.75, "leapAir": 0.95, "leapHeight": 3.6, "leapRange": [4, 15], "slamRadius": 2.8, "ringSpeed": 7.5, "ringRadius": 8.5, "ringDamage": 10, "ringHeight": 0.75,
-    "swipeRange": 2.7, "swipeWindup": 0.5, "swipeDamage": 13,
-    "droneCall": [0, 1, 2], "droneEvery": [99, 24, 19], "droneCap": 3,
+    "leapWindup": 0.75, "leapAir": 0.95, "leapHeight": 3.6, "leapRange": [4, 15], "slamRadius": 2.8, "ringSpeed": 7.5, "ringRadius": 8.5, "ringDamage": 16, "ringHeight": 0.75,
+    "swipeRange": 2.7, "swipeWindup": 0.5, "swipeDamage": 20,
+    "droneCall": [0, 1, 2], "droneEvery": [99, 20, 15], "droneCap": 3,
     "finale": { "push": 21, "lift": 9.5, "spin": 9 }
   }
 }
