@@ -5,7 +5,10 @@
 The owner asked for a 3D, third-person take on NEON HEAT for his phone, with slow motion, over-the-top ragdolls, Blender models and standout lighting. It is a separate app, `apps/slowburn` ([README](../apps/slowburn/README.md), [SPEC](../apps/slowburn/SPEC.md)), so the top-down game is untouched. It deploys to `/slowburn/` beside the original.
 
 - **Its own stack where it needs one.** Jolt instead of Rapier (proper joint limits and motors for ragdolls), Recast for navigation, a custom HDR renderer on three.js with light baked in Blender. The rules in CLAUDE.md about `packages/sim`, Rapier, the low-poly look and draw calls describe the top-down game; SLOWBURN follows its SPEC.
-- **Checks.** Unit tests in `tests/unit/slowburn` include the whole game played headless from start to finish on every exported level; `pnpm slowburn:e2e` runs it on an emulated phone.
+- **Checks.** Unit tests in `tests/unit/slowburn` include the whole game played headless from start to finish on every exported level; `pnpm slowburn:e2e` runs it on an emulated phone in Chromium and boots it, with sound, in WebKit (Safari's engine).
+- **Done.** Four levels with baked light (Lantern Row, The Choir Loft, Kurogane Tower, Helipad), the boss, the ending, upgrades, grades, and Heatwave, the endless mode, on every level.
+- **Light is baked in the cloud.** Push the branch to `bake/final/<level>`, take the `level-<id>` artifact, replace `public/assets/levels/<id>` with it, run `node tools/levels-index.mjs` in `apps/slowburn`. Guns and props go the same way: `bake/models/<guns|props|all>`.
+- **Not tested yet: a real phone.** Frame rate, heat, haptics and how the thumbs feel are unknown; everything so far ran on a software renderer. Texture memory is estimated at 270 to 300 MB with ASTC. Lantern Row draws up to 421k triangles at once on the high tier (budget 350k); hiding rooms behind walls is the next saving.
 
 
 ## Overnight build loop (26 Nov 2026)
