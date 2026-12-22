@@ -1,10 +1,10 @@
 /** Builds the shader variants of each kind of surface and swaps them in per pass. */
 import {
-  AddEquation, CustomBlending, DoubleSide, FrontSide, GLSL3, MaxEquation, NoBlending, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
+  AddEquation, CustomBlending, DoubleSide, FrontSide, GLSL3, MaxEquation, NoBlending, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, Vector3,
   type BufferGeometry, type IUniform, type Material, type Mesh, type Object3D, type ShaderMaterialParameters, type Texture,
 } from 'three';
 import type { Quality } from '../core/contracts';
-import { CFG, ENV_LEVELS, ENV_MAX, ENV_SIZE, LAYER, type Features } from './config';
+import { CFG, ENV_LEVELS, ENV_MAX, LAYER, type Features } from './config';
 import * as E from './glsl/emit';
 import * as K from './glsl/skin';
 import * as W from './glsl/world';
@@ -37,6 +37,7 @@ export class Materials {
   private readonly heavy: Defines;
   private readonly lite: Defines;
   private readonly all: RawShaderMaterial[] = [];
+  private readonly mirrors: boolean;
 
   /** `packed`: defines for textures that were squeezed, empty when nothing is. */
   constructor(private readonly s: Shared, q: Quality, f: Features, private readonly packed: Record<string, string>) {
@@ -44,7 +45,7 @@ export class Materials {
       DYN_LIGHTS: q.dynamicLights,
       ENV_MAX,
       ENV_LEVELS: `${ENV_LEVELS}.0`,
-      ENV_SIZE: `${ENV_SIZE}.0`,
+      ENV_SIZE: `${f.envSize}.0`,
     };
     const on = (k: string, v: boolean): Defines => (v ? { [k]: 1 } : {});
     this.heavy = {
@@ -56,6 +57,7 @@ export class Materials {
       ...on('DEBUG_VIEW', !!(globalThis as { __renderDebug?: boolean }).__renderDebug),
     };
     this.lite = { ...this.base, SHADOW_TAPS: 4, SHADOW_SEARCH: 4 };
+    this.mirrors = q.reflections > 0;
   }
 
   private make(name: string, vertexShader: string, fragmentShader: string, defines: Defines, own: Record<string, IUniform> = {}, o: Partial<ShaderMaterialParameters> = {}): RawShaderMaterial {
@@ -81,7 +83,7 @@ export class Materials {
     const d = { LIGHTMAP: 1 };
     return {
       main: this.make('level', W.WORLD_VERTEX, W.WORLD_FRAGMENT, { ...this.heavy, ...d, ...this.packed }),
-      mirror: this.make('level-mirror', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }),
+      ...(this.mirrors ? { mirror: this.make('level-mirror', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }) } : {}),
       capture: this.make('level-capture', W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d, CAPTURE: 1 }),
       depth: this.depth('level', W.WORLD_VERTEX, {}),
     };
@@ -99,17 +101,22 @@ export class Materials {
     delete heavy.GROUND_STEPS;
     return {
       main: this.make(n, W.WORLD_VERTEX, W.WORLD_FRAGMENT, heavy, own),
-      mirror: this.make(`${n}-mirror`, W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }, own),
-      depth: this.depth(n, W.WORLD_VERTEX, d),
-      ground: this.groundMap(n, W.WORLD_VERTEX, d),
+      ...(this.mirrors ? { mirror: this.make(`${n}-mirror`, W.WORLD_VERTEX, W.WORLD_LITE_FRAGMENT, { ...this.lite, ...d }, own) } : {}),
+      // Props throw their shadows as plain boxes and drums (see proxy), all in two draws.
+      ...(instanced ? {} : { depth: this.depth(n, W.WORLD_VERTEX, d), ground: this.groundMap(n, W.WORLD_VERTEX, d) }),
     };
+  }
+  /** Stand-ins for all loose things in the passes that only see outlines: a unit shape stretched per instance. */
+  proxy(): PassMaterials {
+    const d: Defines = { INSTANCED: 1, PROXY: 1 };
+    return { depth: this.depth('proxy', W.WORLD_VERTEX, d), ground: this.groundMap('proxy', W.WORLD_VERTEX, d) };
   }
   body(t: SkinTextures, o: { standin: boolean; rigid: boolean; tangents: boolean }): PassMaterials {
     const own = texturesOf(t);
     const d: Defines = { TAME: 1, ...(o.standin ? { STANDIN: 1 } : {}), ...(o.rigid ? { RIGID: 1 } : {}), ...(o.tangents ? { TANGENTS: 1 } : {}) };
     return {
       main: this.make('body', K.SKIN_VERTEX, K.SKIN_FRAGMENT, { ...this.heavy, ...d, ...(t.from ? this.packed : {}) }, own, { side: DoubleSide }),
-      mirror: this.make('body-mirror', K.SKIN_VERTEX, K.SKIN_LITE_FRAGMENT, { ...this.lite, ...d }, own, { side: DoubleSide }),
+      ...(this.mirrors ? { mirror: this.make('body-mirror', K.SKIN_VERTEX, K.SKIN_LITE_FRAGMENT, { ...this.lite, ...d }, own, { side: DoubleSide }) } : {}),
       depth: this.depth('body', K.SKIN_VERTEX, d),
       ground: this.groundMap('body', K.SKIN_VERTEX, d),
     };
@@ -120,12 +127,12 @@ export class Materials {
       delete heavy.PLANAR_TAPS;
       return {
         main: this.make('emit-props', E.EMIT_VERTEX, E.EMIT_FRAGMENT, heavy),
-        mirror: this.make('emit-props-mirror', E.EMIT_VERTEX, E.EMIT_LITE_FRAGMENT, { ...this.lite, INSTANCED: 1 }),
+        ...(this.mirrors ? { mirror: this.make('emit-props-mirror', E.EMIT_VERTEX, E.EMIT_LITE_FRAGMENT, { ...this.lite, INSTANCED: 1 }) } : {}),
       };
     }
     return {
       main: this.make('emit', E.EMIT_VERTEX, E.EMIT_FRAGMENT, this.heavy),
-      mirror: this.make('emit-mirror', E.EMIT_VERTEX, E.EMIT_LITE_FRAGMENT, this.lite),
+      ...(this.mirrors ? { mirror: this.make('emit-mirror', E.EMIT_VERTEX, E.EMIT_LITE_FRAGMENT, this.lite) } : {}),
       capture: this.make('emit-capture', E.EMIT_VERTEX, E.EMIT_LITE_FRAGMENT, { ...this.lite, CAPTURE: 1 }),
     };
   }
@@ -143,7 +150,7 @@ export class Materials {
     const o = { depthWrite: false, side: DoubleSide } as const;
     return {
       main: this.make('sky', E.SKY_VERTEX, E.SKY_FRAGMENT, this.heavy, {}, o),
-      mirror: this.make('sky-mirror', E.SKY_VERTEX, E.SKY_FRAGMENT, { ...this.lite, MIRROR: 1 }, {}, o),
+      ...(this.mirrors ? { mirror: this.make('sky-mirror', E.SKY_VERTEX, E.SKY_FRAGMENT, { ...this.lite, MIRROR: 1 }, {}, o) } : {}),
       capture: this.make('sky-capture', E.SKY_VERTEX, E.SKY_FRAGMENT, { ...this.lite, MIRROR: 1 }, {}, o),
     };
   }
@@ -172,20 +179,28 @@ interface Entry {
   own: BufferGeometry;
   shapes: PassShapes | null;
   culled: boolean;
+  mask: number;
+  reach: Reach | null;
 }
+/** Metres from the eye past which a thing drops out of the mirror and out of the key light's moving shadows. */
+export interface Reach {
+  mirror: number;
+  depth: number;
+}
+const _c = new Vector3();
 /** Meshes the renderer owns, with the material each wears in each pass. Layers decide who shows up where. */
 export class Registry {
   private readonly items: Entry[] = [];
   private current: PassName = 'main';
 
-  add(mesh: Mesh, mats: PassMaterials, o: { staticCaster?: boolean; noShadow?: boolean; shapes?: PassShapes } = {}): void {
+  add(mesh: Mesh, mats: PassMaterials, o: { staticCaster?: boolean; noShadow?: boolean; shapes?: PassShapes; reach?: Reach } = {}): void {
     let mask = 0;
     for (const k of Object.keys(mats) as PassName[]) if (mats[k]) mask |= BIT[k];
     if (o.staticCaster && mats.depth) mask = (mask & ~BIT.depth) | (1 << LAYER.castStatic);
     if (o.noShadow) mask &= ~BIT.depth;
     mesh.layers.mask = mask;
-    mesh.material = mats[this.current] ?? mats.main!;
-    this.items.push({ mesh, mats, own: mesh.geometry, shapes: o.shapes ?? null, culled: mesh.frustumCulled });
+    mesh.material = mats[this.current] ?? mats.main ?? Object.values(mats).find((m) => m)!;
+    this.items.push({ mesh, mats, own: mesh.geometry, shapes: o.shapes ?? null, culled: mesh.frustumCulled, mask, reach: o.reach ?? null });
   }
   remove(mesh: Mesh): void {
     const i = this.items.findIndex((e) => e.mesh === mesh);
@@ -202,6 +217,24 @@ export class Registry {
       const m = e.mats[pass];
       if (m) e.mesh.material = m;
       if (e.shapes) e.mesh.geometry = e.shapes[pass] ?? e.own;
+    }
+  }
+  /** Decide who is near enough for the mirror and the shadows. Instanced meshes say how near they are in userData.near. */
+  range(eye: Vector3): void {
+    for (let i = 0; i < this.items.length; i++) {
+      const e = this.items[i]!;
+      const r = e.reach;
+      if (!r) continue;
+      let d = e.mesh.userData.near as number | undefined;
+      if (d === undefined) {
+        if (!e.own.boundingSphere) e.own.computeBoundingSphere();
+        const s = e.own.boundingSphere!;
+        d = _c.copy(s.center).applyMatrix4(e.mesh.matrixWorld).distanceTo(eye) - s.radius;
+      }
+      let m = e.mask;
+      if (d > r.mirror) m &= ~BIT.mirror;
+      if (d > r.depth) m &= ~BIT.depth;
+      e.mesh.layers.mask = m;
     }
   }
   /** Turn frustum culling off for one frame, and back to what each mesh had. */

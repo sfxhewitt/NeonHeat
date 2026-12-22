@@ -128,7 +128,7 @@ export class SlowburnRenderer implements RenderApi {
     this.key = new KeyShadow(this.gfx, this.s, q.shadowSize);
     this.ground = new GroundMap(this.gfx, this.s, this.f.groundSize);
     this.mirror = new Mirror(this.gfx, this.s, q.reflections, Math.min(q.msaa, 2, gl.capabilities.maxSamples));
-    this.env = new EnvMaps(this.gfx, this.s, this.f.envGroups);
+    this.env = new EnvMaps(this.gfx, this.s, this.f);
     this.bodies = new Bodies(this.scene, this.reg, m, this.s, this.squeeze);
     this.bodies.onModel = () => this.compile();
     this.props = new PropViews(this.scene, this.reg, () => ({ solid: this.sets.props, glow: this.sets.emitProps, painted: this.propPaint }), () => this.propPack, this.lights);

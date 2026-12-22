@@ -192,12 +192,10 @@ def yoke_part(rig, c, surf, W2):
         out = -out
     r1 = P[run] - N[run] * .0018 + out * .0018
     r2 = P[run] - N[run] * .0036
-    Qi = sdf.project(ct.FIELD, Q[run] - out * .012, 3)          # the underside follows the coat, not a tangent
-    r3, _ = surf.lift(Qi, .0002)
-    VV = np.concatenate([P, r1, r2, r3])
+    VV = np.concatenate([P, r1, r2])                           # a rolled edge is enough: the game draws both sides
     E = []
     n1 = len(run)
-    for a in range(3):
+    for a in range(2):
         A = run if a == 0 else m + (a - 1) * n1 + np.arange(n1)
         B = m + a * n1 + np.arange(n1)
         for i in range(n1 - 1):
@@ -213,19 +211,19 @@ def yoke_part(rig, c, surf, W2):
         for a in range(4):
             fe[(min(f[a], f[(a + 1) % 4]), max(f[a], f[(a + 1) % 4]))] = fi
     es = np.array([isl[fe[(min(a, b), max(a, b))]] for a, b in zip(run[:-1], run[1:])])
-    I = np.r_[isl, es, es, es]
-    zone = np.r_[np.full(len(F), Z.CAPE), np.full(2 * (n1 - 1), Z.CAPE), np.full(n1 - 1, Z.LINING)]
-    QQ = np.concatenate([Q, Q[run], Q[run], Q[run]])
+    I = np.r_[isl, es, es]
+    zone = np.full(len(FF), Z.CAPE)
+    QQ = np.concatenate([Q, Q[run], Q[run]])
     W = surf.carry(Q, W2)
-    WW = np.concatenate([W, W[run], W[run], W[run]])
+    WW = np.concatenate([W, W[run], W[run]])
     S2, F2, _ = M.subdivide(FF, len(VV), lv)
     HV = S2 @ VV
-    lab = S2 @ np.r_[np.zeros(m), np.ones(3 * n1)]
+    lab = S2 @ np.r_[np.zeros(m), np.ones(2 * n1)]
     from scipy.spatial import cKDTree
     dd, mm = cKDTree(S @ Q).query(S2 @ QQ)
     on = (lab < 1e-9) & (dd < 1e-7)
     HV[on] = Ph[mm[on]]
-    p = Part('yoke', VV, FF, zone, WW, I, HV=HV, levels=lv, Q=QQ, tag={'edge': np.r_[np.zeros(m), np.ones(n1), np.full(2 * n1, 2.0)]})
+    p = Part('yoke', VV, FF, zone, WW, I, HV=HV, levels=lv, Q=QQ, tag={'edge': np.r_[np.zeros(m), np.ones(n1), np.full(n1, 2.0)]})
     p.edge, p.faces = Q[run], np.array(sel)
     fine = cKDTree(S @ Q)
     fh = S @ h

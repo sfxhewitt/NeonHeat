@@ -129,7 +129,7 @@ void main() {
   float a = s.a * vMisc.y * soft;
   vec3 l = vC * s.z + (vX * (s.x * 2.0 - 1.0) + vY * (s.y * 2.0 - 1.0) + vZ * (m.y * 2.0 - 1.0)) * 0.9;
   vec3 col = vAlbedo * max(l, vec3(0.0)) * a;
-  col += hot(vHue, m.x) * (m.x * vMisc.w * soft);
+  col += fire(vHue, m.x) * (m.x * vMisc.w * soft);
   oColor = vec4(col, a);
 }
 `;
@@ -149,9 +149,9 @@ export class Puffs {
   }
 
   /** One puff. `scale` sizes it, `wait` delays its birth, `tint` replaces the fire hue, `dye` colours the dust. */
-  emit(s: PuffSpec, x: number, y: number, z: number, vx: number, vy: number, vz: number, scale = 1, wait = 0, tint: readonly number[] | null = null, dye: readonly number[] | null = null): void {
+  emit(s: PuffSpec, x: number, y: number, z: number, vx: number, vy: number, vz: number, scale = 1, wait = 0, tint: readonly number[] | null = null, dye: readonly number[] | null = null, haste = 1): void {
     const { rng, pool, env } = this;
-    const life = rng.range(s.life[0], s.life[1]);
+    const life = rng.range(s.life[0], s.life[1]) * (s.heat > 0 ? haste : 1);
     const born = env.now + wait;
     const o = pool.slot(born + life);
     const a = pool.a;

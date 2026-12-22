@@ -41,7 +41,7 @@ def paint(cv: Canvas, geo):
     cloth = shell | ice
     rip = grid(.0052, .00022)
     c.h += np.where(shell, rip * .00007, 0)
-    c.albedo[shell] *= (1 + .030 * big + .012 * mid)[shell][:, None] * (1 - .035 * rip[shell])[:, None]
+    c.albedo[shell] *= (1 + .014 * big + .008 * mid)[shell][:, None] * (1 - .035 * rip[shell])[:, None]
     # pearl: cool in one place, faintly warm in another
     t = np.clip(big * .5 + .5, 0, 1)[:, None]
     c.albedo[shell] *= (np.array([1.012, .998, .985]) * t + np.array([.984, 1.0, 1.016]) * (1 - t))[shell]
@@ -155,7 +155,7 @@ def paint(cv: Canvas, geo):
         d, u = c.line(coat, L['wrist_' + s], .03, closed=True)
         c.pucker(d, u, .018, .0006, .02, 6)
         tape(d, .0070)
-    for n in ('chest_zip', 'hand_zip'):
+    for n in ('chest_zip',):
         zipper(c, coat, L[n])
 
     # storm yoke: lit free edge, taped shoulder seam, and a strip of mesh that breathes underneath
@@ -294,7 +294,8 @@ def zipper(c, sel, line):
     c.pucker(d, s, .016, .0006, .018, 20)
     w = c.aa(d, .0062) * end
     c.h += (w * .0007).astype(np.float32)
-    c.fill(w, lin(52, 53, 61), .34)                         # water-tight tape
+    c.fill(w, TAPE * .92, .24)                              # water-tight tape in the coat's own colour
+    c.fill(c.aa(d, .0011) * end, lin(70, 72, 82), .4)
     g = np.exp(-(d / .0008) ** 2) * end
     c.h -= (g * .0009).astype(np.float32)
     c.cav += (.6 * g).astype(np.float32)
@@ -645,14 +646,14 @@ def wear(c, cloth, big, mid, fine, geo):
     v = c.tag['v']
     n = c.noise(c.Q, .050, 4, .7)
     spl = smooth01(.62, 1.02, v + .10 * n) * .55 + smooth01(1.0, 1.7, c.noise2(c.Q, .010, 2) + 1.1 * (v - .55)) * smooth01(.45, .8, v) * .55
-    c.fill(np.where(ta, np.clip(spl, 0, .8), 0), lin(124, 121, 130), .55, k=.62)
+    c.fill(np.where(ta, np.clip(spl, 0, .8), 0), lin(134, 131, 140), .50, k=.50)
     # hands and cuffs, elbows, shoulder under the strap
     cu = c.on('cuff*') & c.z(Z.CUFF)
-    c.fill(np.where(cu, smooth01(.36, .16, v) * (.55 + .3 * n), 0), lin(150, 148, 156), .5, k=.45)
+    c.fill(np.where(cu, smooth01(.36, .16, v) * (.55 + .3 * n), 0), lin(164, 162, 170), .48, k=.32)
     gr = np.where(cloth, smooth01(.55, 1.6, big + .5 * n), 0)
-    c.fill(gr, lin(176, 175, 184), .5, k=.22)
+    c.fill(gr, lin(188, 188, 196), .46, k=.12)
     for d in geo['strap_shadow'](c):
-        c.fill(np.where(cloth, d, 0), lin(168, 167, 176), .5, k=.35)
+        c.fill(np.where(cloth, d, 0), lin(182, 181, 190), .46, k=.22)
 
 
 def rain(c, cloth, up, big, mid):

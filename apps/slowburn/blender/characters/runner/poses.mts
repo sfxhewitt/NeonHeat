@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- a small offline tool that pokes at the animator's insides */
 /** Dumps real poses from the game's animator (coat solver and gun sockets included) for runner/review.py.
  *  npx tsx apps/slowburn/blender/characters/runner/poses.mts [folder with runner.json] [out.json]   (from the repo root) */
 import { readFileSync, writeFileSync } from 'node:fs';

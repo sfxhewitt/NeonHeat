@@ -85,6 +85,7 @@ void main() {
     float L = len / wide;
     w = p - dir * (len * (corner.y * 0.5 + 0.5)) + up * (corner.y * wide * -1.0) + side * (corner.x * wide);
     vS = vec3(corner.x, corner.y * (L * 0.5 + 1.0), L * 0.5);
+    phase = wide / (uPx * dist);
     /* a streak spreads the same light over its length */
     bright = pow(1.0 / fat, 1.2) * mix(1.0 / (1.0 + L * 0.10), 1.0, uBurn) * smoothstep(0.25, 0.8, dist) * edge * ${R.bright.toFixed(2)};
     Light l = lightAt(p);
@@ -166,7 +167,7 @@ void main() {
     vec2 q = vec2(vS.x, vS.y - clamp(vS.y, -vS.z, vS.z));
     float d2 = dot(q, q);
     if (d2 > 1.0) discard;
-    vec4 drop = dropLook(q, l);
+    vec4 drop = dropLook(q, l, vKind.y);
     vec3 streak = (l.c * 1.2 + abs(l.x) * 0.7 + abs(l.y) * 0.4 + max(-l.z, vec3(0.0)) * 0.9) * (1.0 - d2) * (0.55 - 0.45 * vS.y / (vS.z + 1.0));
     float k = smoothstep(4.0, 1.2, vS.z);
     float o = vCol.a * seen;

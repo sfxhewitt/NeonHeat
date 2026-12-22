@@ -57,7 +57,7 @@ void main() {
     vec3 x = X * cos(r) + Y * sin(r);
     Y = Y * cos(r) - X * sin(r);
     X = x;
-    p += to * min(0.06, dist * 0.2);
+    p += to * min(0.06, dist * 0.2) + aV.xyz * age;
   } else p += aV.xyz * age;
   vec3 w = p + X * (c.x * size) + Y * (c.y * len);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
@@ -177,14 +177,15 @@ export class Glows {
   }
 
   /** ax..az: axis, surface normal or velocity, depending on the shape. Life 0 in the spec = stays until `end`. Returns its slot, or -1. */
-  emit(s: GlowSpec, x: number, y: number, z: number, ax: number, ay: number, az: number, scale = 1, wait = 0, tint: readonly number[] | null = null, gain = 1): number {
+  emit(s: GlowSpec, x: number, y: number, z: number, ax: number, ay: number, az: number, scale = 1, wait = 0, tint: readonly number[] | null = null, gain = 1, haste = 1): number {
     const { rng, pool, env } = this;
     const born = env.now + wait;
-    const o = s.life > 0 ? pool.slot(born + s.life) : pool.pin();
+    const life = s.life * haste;
+    const o = s.life > 0 ? pool.slot(born + life) : pool.pin();
     if (o < 0) return o;
     const a = pool.a;
     a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = born;
-    a[o + 4] = ax; a[o + 5] = ay; a[o + 6] = az; a[o + 7] = s.life;
+    a[o + 4] = ax; a[o + 5] = ay; a[o + 6] = az; a[o + 7] = life;
     const h = tint ?? s.hue;
     a[o + 8] = h[0]!; a[o + 9] = h[1]!; a[o + 10] = h[2]!; a[o + 11] = s.bright * gain;
     a[o + 12] = s.size[0]! * scale; a[o + 13] = s.size[1]! * scale; a[o + 14] = SHAPE[s.shape]; a[o + 15] = rng.next();

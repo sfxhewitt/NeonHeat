@@ -22,8 +22,8 @@ def gas_bottle():
 
 def toolbox():
     m = P('toolbox', 'box', 8.5, 'metal', .5, .15, 0, 'none', dens=1.1)
-    m.add(box(46, 14, 23, .6, at=(0, 7, 0), axis='y', mat='tool_red', tag='base')); m.add(loft([[(-23.4, y, -hz), (23.4, y, -hz), (23.4, y, hz), (-23.4, y, hz)] for y, hz in ((13.6, 11.9), (17.6, 11.9), (20.6, 7.6))], smooth=35, mat='tool_red', tag='lid', share=True)); m.add(sweep([(-9, 20, 0), (-8, 23.4, 0), (8, 23.4, 0), (9, 20, 0)], rrect(2.6, 1.3, .5, 1), mat='rubber', tag='handle', up=(0, 0, 1))); m.add(box(3.4, 5.2, 1, .25, at=(13, 13.6, 12), axis='z', mat='chrome', tag='latch'), mirror=True)
-    m.stamp('text', on='base', dir='F', s='ODGE. HANDS OFF', at=(0, 6.4), h=3.6, font='anton', col='#f1efe9'); m.stamp('rect', on='base', dir='S', at=(0, 7), w=16, h=7, r=1, ring=.6, d=3, mul=.6); m.stamp('line', on='lid', dir='S', pts=[(-14, 15.2), (14, 15.2)], w=.5, d=2, tol=.3); return m
+    m.add(box(46, 14, 23, .6, at=(0, 7, 0), axis='y', mat='tool_red', tag='base').drop(lambda n, c: n[1] > .95).share(0)); m.add(quad([(-20, 3.4, 11.56), (20, 3.4, 11.56), (20, 9.4, 11.56), (-20, 9.4, 11.56)], mat='tool_red', tag='name')); m.add(loft([[(-23.4, y, -hz), (23.4, y, -hz), (23.4, y, hz), (-23.4, y, hz)] for y, hz in ((13.6, 11.9), (17.6, 11.9), (20.6, 7.6))], smooth=35, mat='tool_red', tag='lid', share=True)); m.add(sweep([(-9, 20, 0), (-8, 23.4, 0), (8, 23.4, 0), (9, 20, 0)], rrect(2.6, 1.3, .5, 1), mat='rubber', tag='handle', up=(0, 0, 1))); m.add(box(3.4, 5.2, 1, .25, at=(13, 13.6, 12), axis='z', mat='chrome', tag='latch'), mirror=True)
+    m.stamp('text', on='name', dir='F', s='ODGE. HANDS OFF', at=(0, 6.4), h=3.6, font='anton', col='#f1efe9'); m.stamp('rect', on='base', dir='S', at=(0, 7), w=16, h=7, r=1, ring=.6, d=3, mul=.6); m.stamp('line', on='lid', dir='S', pts=[(-14, 15.2), (14, 15.2)], w=.5, d=2, tol=.3); return m
 
 
 def stone_chunk():
@@ -32,7 +32,7 @@ def stone_chunk():
 
 def ac_unit():
     m = P('ac_unit', 'box', 38, 'metal', .55, .15, 0, 'none', dens=.95)
-    m.add(plate(rrect(84, 54, 2, 1, 0, 31), (-15, 15), 1.2, axis='z', mat='paint_w', tag='case', share=False).density(.75)); m.add(box(6, 5, 30, .6, at=(30, 2.5, 0), mat='steel_d', tag='foot'), mirror=True)
+    m.add(plate(rrect(84, 54, 2, 1, 0, 31), (-15, 15), 1.2, axis='z', mat='paint_w', tag='case', share=False).density(.68)); m.add(box(6, 5, 30, .6, at=(30, 2.5, 0), mat='steel_d', tag='foot'), mirror=True)
     m.add(lathe([(15, 23.4), (16.4, 22.8), (16.4, 21.4), (12.6, 20.8), (12.6, 0)], 18, at=(-14, 31, 0), rep=2, smooth=45, mats=['paint_w', 'paint_w', 'black_m', 'fanhole'], tag='fan'))
     m.add(lathe([(15.6, 0), (15.6, 4.6), (16.8, 3.8), (16.8, 0)], 10, at=(-14, 31, 0), rep=2, mat='paint_w', tag='hub')); sp = box(1.4, 19.4, 1.0, .2, at=(-14, 43.6, 15.9), axis='z', mat='steel_d', tag='spoke'); m.add(sp); m.inst(sp, *[R('z', a, (-14, 31, 0)) for a in (72, 144, 216, 288)])
     m.add(sweep([(42, 16, -4), (45, 16, -4), (45, 30, -4), (42, 30, -4)], (1.2, 6), mat='copper', tag='pipe', smooth=60)); m.add(box(20, 22, 1.4, .4, at=(27, 38, 15.2), axis='z', mat='paint_w', tag='hatch', back=False))
@@ -78,13 +78,13 @@ def cone():
 
 def trash_can():
     m = P('trash_can', 'cylinder', 9, 'metal', .5, .25, 0, 'none')
-    m.add(lathe([(0, 0), (0, 19), (2, 20), (62, 23.6), (63.4, 24.4), (65, 24.4)], 16, axis='y', rep=2, smooth=45, mat='galv', tag='can')); m.add(lathe([(64, 23.6), (64, 24.8), (66.6, 24.8), (68, 23), (73, 10), (74, 0)], 16, axis='y', rep=2, smooth=50, mat='galv', tag='lid'), R('z', -2.5, (0, 65, 0))); m.add(sweep([(-6, 72.4, 0), (-5, 76, 0), (5, 76, 0), (6, 72.4, 0)], (.8, 5), mat='steel_d', tag='knob', smooth=65)); h = sweep([(22.4, 48, -5), (26, 47, -5), (26, 47, 5), (22.4, 48, 5)], (.8, 5), mat='steel_d', tag='ear', smooth=65); m.add(h, mirror=True)
-    m.stamp('fn', on='can', dir='Y', tol=.1, fn=corrugate(5, 58, 24, 7)); m.stamp('text', on='can', dir=cyl_frame(22, 90), s='EVIDENCE', at=(0, 34), h=5.4, font='anton', col='#e8e2d2', quiet=True, chips=1); return m
+    m.add(lathe([(0, 0), (0, 19), (2, 20), (62, 23.6), (63.4, 24.4), (65, 24.4)], 16, axis='y', rep=4, smooth=45, mat='galv', tag='can')); m.add(lathe([(64, 23.6), (64, 24.8), (66.6, 24.8), (68, 23), (73, 10), (74, 0)], 16, axis='y', rep=4, smooth=50, mat='galv', tag='lid'), R('z', -2.5, (0, 65, 0))); m.add(sweep([(-6, 72.4, 0), (-5, 76, 0), (5, 76, 0), (6, 72.4, 0)], (.8, 5), mat='steel_d', tag='knob', smooth=65)); h = sweep([(22.4, 48, -5), (26, 47, -5), (26, 47, 5), (22.4, 48, 5)], (.8, 5), mat='steel_d', tag='ear', smooth=65); m.add(h, mirror=True)
+    m.stamp('fn', on='can', dir='Y', tol=.1, fn=corrugate(5, 58, 24, 7)); m.add(band_patch(22.4, 28, 40, -32, 32, 4).named('label').mat('tag_y')); m.stamp('text', on='label', dir=cyl_frame(22.4), s='EVIDENCE', at=(0, 35.6), h=5.4, font='anton', col='#15161a', chips=.6); m.stamp('text', on='label', dir=cyl_frame(22.4), s='DO NOT LICK', at=(0, 30.4), h=2.4, font='anton', col='#15161a', chips=.6); return m
 
 
 def vending():
     m = P('vending', 'box', 230, 'metal', .7, .05, 0, 'none', glow=(.95, .35, .75), dens=.9)
-    W, H, D = 90, 188, 76; m.add(plate([(-W / 2, 4), (W / 2, 4), (W / 2, H), (-W / 2, H)], (-D / 2, D / 2 - 6), 2, axis='z', mat='vend_red', tag='case', share=False).density(.42)); m.add(box(84, 4.4, 64, 0, at=(0, 2.2, -3), axis='y', mat='black_m', tag='plinth').density(.3)); sg = quad([(45.15, 72, 24), (45.15, 72, -32), (45.15, 148, -32), (45.15, 148, 24)], mat='vend_red', tag='side').density(.62); m.add(sg); m.inst(sg, T(0, 0, -8) @ R('y', 180))
+    W, H, D = 90, 188, 76; m.add(plate([(-W / 2, 4), (W / 2, 4), (W / 2, H), (-W / 2, H)], (-D / 2, D / 2 - 6), 2, axis='z', mat='vend_red', tag='case', share=False).density(.42).drop(lambda n, c: n[2] > .9 or n[1] < -.9)); m.add(box(84, 4.4, 64, 0, at=(0, 2.2, -3), axis='y', mat='black_m', tag='plinth').density(.3)); sg = quad([(45.15, 72, 24), (45.15, 72, -32), (45.15, 148, -32), (45.15, 148, 24)], mat='vend_red', tag='side').density(.62); m.add(sg); m.inst(sg, T(0, 0, -8) @ R('y', 180))
     # door frame with a recessed lit window, a glowing header and a control column
     f = plate([(-W / 2 + .4, 5), (W / 2 - .4, 5), (W / 2 - .4, H - .6), (-W / 2 + .4, H - .6)], (D / 2 - 6, D / 2), 2, axis='z', mat='vend_red', tag='door', back=False, share=False, dens=.85, hc=1.4, holes=[[(-40, 46), (17, 46), (17, 154), (-40, 154)], [(-34, 17), (12, 17), (12, 33), (-34, 33)]]); m.add(f)
     m.add(quad([(-41, 45, D / 2 - 5.6), (18, 45, D / 2 - 5.6), (18, 155, D / 2 - 5.6), (-41, 155, D / 2 - 5.6)], mat='white', tag='window')); m.add(quad([(-35, 16, D / 2 - 5.6), (13, 16, D / 2 - 5.6), (13, 34, D / 2 - 5.6), (-35, 34, D / 2 - 5.6)], mat='black_m', tag='slot')); m.add(plate(rrect(82, 24, 2, 1, 0, 171), (D / 2 - 1, D / 2 + 1.6), .8, axis='z', mat='white', tag='header', back=False)); m.add(plate(rrect(17, 60, 1.5, 1, 31, 112), (D / 2 - 1, D / 2 + 1.0), .6, axis='z', mat='black_l', tag='panel', back=False)); m.add(plate(rrect(44, 14, 1, 1, -11, 25), (D / 2 - 4, D / 2 - 3), .4, axis='z', mat='steel_d', tag='flap', back=False))

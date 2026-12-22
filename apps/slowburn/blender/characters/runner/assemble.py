@@ -35,10 +35,10 @@ def hidden(c, yoke_faces, yoke_edge):
     cen = V[F].mean(1)
     d, _ = M.polyline_distance(V, yoke_edge)
     h = np.zeros(len(F), bool)
-    h[yoke_faces] = (d[F[yoke_faces]].min(1) > .024)
+    h[yoke_faces] = (d[F[yoke_faces]].min(1) > .032)
     q = V - ct.PACK['o']
     x, y = q @ ct.PACK['right'], q @ ct.PACK['up']
-    inside = (np.abs(x) < ct.PACK['half'][0] - .022) & (np.abs(y) < ct.PACK['half'][1] - .022) & (V[:, 2] < -.05)
+    inside = (np.abs(x) < ct.PACK['half'][0] - .030) & (np.abs(y) < ct.PACK['half'][1] - .034) & (V[:, 2] < -.05)
     return h | inside[F].all(1)
 
 

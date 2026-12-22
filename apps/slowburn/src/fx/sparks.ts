@@ -27,6 +27,7 @@ out vec3 vS;          /* along, across, length: in half widths */
 out vec3 vClip;
 flat out vec4 vCol;   /* hue, brightness */
 flat out vec2 vKind;  /* kind, heat */
+flat out float vPix;  /* radius on screen */
 flat out vec4 vTurn;  /* screen direction of across and along */
 flat out vec3 vC; flat out vec3 vX; flat out vec3 vY; flat out vec3 vZ;
 vec3 place(float t, out float rest) {
@@ -80,6 +81,7 @@ void main() {
   vCol = vec4(aC.rgb, bright * fogAt(dist) * smoothstep(0.12, 0.45, dist));
   vKind = vec2(kind, heat);
   vC = vX = vY = vZ = vec3(0.0);
+  vPix = wid / px;
   vTurn = vec4(dot(side, camX()), dot(side, camY()), dot(up, camX()), dot(up, camY()));
   if (kind > 0.5 && kind < 2.5) {
     Light l = lightAt(p);
@@ -99,6 +101,7 @@ in vec3 vS;
 in vec3 vClip;
 flat in vec4 vCol;
 flat in vec2 vKind;
+flat in float vPix;
 flat in vec4 vTurn;
 flat in vec3 vC; flat in vec3 vX; flat in vec3 vY; flat in vec3 vZ;
 void main() {
@@ -108,7 +111,7 @@ void main() {
   float seen = smoothstep(-0.02, 0.03, behind(vClip) - vClip.z);
   float along = vS.z > 0.01 ? sat(vS.x / vS.z) : 1.0;
   if (vKind.x > 0.5 && vKind.x < 1.5) {
-    vec4 c = dropLook(vTurn.xy * vS.y + vTurn.zw * over, Light(vC, vX, vY, vZ));
+    vec4 c = dropLook(vTurn.xy * vS.y + vTurn.zw * over, Light(vC, vX, vY, vZ), vPix);
     float o = c.a * vCol.a * vKind.y * seen;
     oColor = vec4(c.rgb * vCol.rgb * o, o * 0.42);
     return;

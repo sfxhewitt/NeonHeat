@@ -26,6 +26,7 @@ out vec3 vClip;
 flat out vec4 vCol;
 flat out vec4 vK;   /* card, theirs, left, seed */
 flat out vec4 vL;   /* length, half width, slug radius, flown */
+flat out float vFine;
 void main() {
   if (aW.z <= 0.0 || (aW.z < 1.0 && part.z > 0.5)) GONE
   vec3 p = aP.xyz, D = aD.xyz, to = cameraPosition - p;
@@ -52,6 +53,7 @@ void main() {
     w = p + (camX() * part.x + camY() * part.y) * wide;
     vL = vec4(1.0, wide, max(aW.x, least * 0.16), aD.w);
   }
+  vFine = smoothstep(7.0, 16.0, 0.182 / (uPx * dist));
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
   vClip = gl_Position.xyw;
   vQ = part.xy;
@@ -65,6 +67,7 @@ in vec3 vClip;
 flat in vec4 vCol;
 flat in vec4 vK;
 flat in vec4 vL;
+flat in float vFine;
 void main() {
   float gap = behind(vClip) - vClip.z, seen = smoothstep(-0.03, 0.02, gap), i = 0.0, h = 1.0;
   vec3 extra = vec3(0.0);
@@ -80,7 +83,7 @@ void main() {
     h = sat(0.18 + 0.95 * core * pow(1.0 - t, 2.2));
     /* two threads of vapour wound round the path, fixed in the world */
     float turns = (vL.w - back) * 6.2832 * 5.5, reach = vL.y * 0.62 * smoothstep(0.0, 0.5, back) * mix(1.0, 1.35, 1.0 - left);
-    float air = uBurn * exp(-back * 0.75) * smoothstep(0.02, 0.16, back) * smoothstep(1.0, 0.8, t) * left * left;
+    float air = uBurn * vFine * exp(-back * 0.75) * smoothstep(0.02, 0.16, back) * smoothstep(1.0, 0.8, t) * left * left;
     vec4 g = texture(tGrain, vec2(x * 3.0, (vL.w - back) * 0.45) + vK.w);
     for (int k = 0; k < 2; k++) {
       float a = turns + float(k) * PI, xh = sin(a) * reach, front = 0.62 + 0.38 * cos(a);

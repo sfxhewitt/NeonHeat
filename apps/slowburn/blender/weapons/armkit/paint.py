@@ -56,11 +56,17 @@ class Sub:
         pt, s = self.pt, self.s
         pt.col[s] = self.col; pt.rough[s] = self.rough; pt.metal[s] = self.metal; pt.emis[s] = self.emis; pt.h[s] = self.h; pt.occ[s] = self.occ; pt.chip[s] = self.chip
 
-    def fbm(self, f, oct=4, seed=0, mode=0, gain=0.5):
-        return native.fbm(self.P + self._off, f, oct, gain, self.seed * 31 + seed + 7, mode)
+    def band(self, f, oct=1, gain=0.5):
+        """Keep noise coarser than the texels it lands on: finer octaves would only alias into grit. -> freq, octaves, amplitude."""
+        lim = 0.45 / max(float(np.median(self.px)), 1e-9); f = np.array([f] * 3 if np.isscalar(f) else f, np.float32); top = float(f.max()); g = np.minimum(f, lim)
+        o = max(1, min(oct, 1 + int(math.floor(math.log2(lim / float(g.max())) + 1e-6)))); r = lambda n: math.sqrt(sum(gain ** (2 * i) for i in range(n))) / sum(gain ** i for i in range(n))
+        return g, o, r(oct) / r(o) * min(1.0, lim / top) ** .5
+
+    def fbm(self, f, oct=4, seed=0, mode=0, gain=0.5, P=None):
+        f, o, a = self.band(f, oct, gain); v = native.fbm(self.P + self._off if P is None else P, f, o, gain, self.seed * 31 + seed + 7, mode); return v * a if mode == 0 else v
 
     def cells(self, f, seed=0, jitter=1.0):
-        return native.worley(self.P + self._off, f, self.seed * 13 + seed + 3, jitter)
+        return native.worley(self.P + self._off, self.band(f)[0], self.seed * 13 + seed + 3, jitter)
 
     def mix(self, m, col=None, rough=None, metal=None, emis=None, h=None, occ=None):
         """Lay something over what is there: m is coverage 0..1; h adds height (mm)."""

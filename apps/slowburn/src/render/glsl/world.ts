@@ -19,6 +19,9 @@ in vec3 position;
 #ifdef INSTANCED
 in vec4 iPos;   /* xyz, scale */
 in vec4 iQuat;
+#ifdef PROXY
+in vec3 iSize;  /* half extents */
+#endif
 #endif
 out vec3 vPos;
 #ifdef GROUND_PASS
@@ -46,7 +49,11 @@ out vec2 vUv1;
 ${QUAT}
 void main() {
 #ifdef INSTANCED
+#ifdef PROXY
+  vec3 p = iPos.xyz + qrot(iQuat, position * iSize);
+#else
   vec3 p = iPos.xyz + qrot(iQuat, position * iPos.w);
+#endif
 #else
   vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
 #endif
@@ -175,9 +182,13 @@ void main() {
 #endif
   Wet w = wetness(vPos, ng, vCol.a, vLayer.z, 0.5 - relief);
 
+#if defined(LEAN) && defined(LIGHTMAP)
+  vec3 n = ng;
+#else
   vec3 tn = m.tn * vLayer.y * (1.0 - 0.3 * w.damp) * (1.0 - 0.45 * w.film) * (1.0 - w.puddle);
   mat3 tbn = cotangentFrame(ng, -d, vUv);
   vec3 n = normalize(tbn * vec3(tn.xy, sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.06))));
+#endif
 #ifdef RIPPLES
   n = normalize(n + ripples(vPos) * uWet.z * (0.75 * w.puddle + 0.25 * w.film));
 #endif
@@ -196,10 +207,16 @@ void main() {
   s.f0 = mix(vec3(0.045), m.albedo, metal);
 
   /* baked light, turned towards or away from the lamp by the normal map */
+#if !defined(LEAN) || !defined(LIGHTMAP)
   Probe pb = probeFetch(vPos + ng * 0.14);
+#endif
 #ifdef LIGHTMAP
   vec3 g = bakedGroups();
   vec3 e = bakedBase() + g.r * uGroupColors[0] + g.g * uGroupColors[1] + g.b * uGroupColors[2];
+#endif
+#if defined(LIGHTMAP) && defined(LEAN)
+  float level = 1.0;
+#elif defined(LIGHTMAP)
   float level = lum(e) / max(lum(probeE(pb, ng)), 0.004);
   e *= clamp(probeE(pb, n) / max(probeE(pb, ng), vec3(1e-3)), 0.4, 2.5);
 #else
@@ -233,8 +250,13 @@ void main() {
   float a = s.rough * s.rough;
   vec3 r = reflect(-v, n);
   r = normalize(mix(n, r, (1.0 - a) * (sqrt(1.0 - a) + a)));
-  float ref;
+  float ref = 1.0;
+#ifdef LEAN
+  /* matt things mirror nothing worth looking up */
+  vec3 env = s.rough < 0.55 || metal > 0.5 ? envLight(vPos, r, s.rough, ref) * uSpec.x : e * 0.6;
+#else
   vec3 env = envLight(vPos, r, s.rough, ref) * uSpec.x;
+#endif
   float shade = saturate(lum(e + diff) / max(ref, 0.01));
   env *= mix(1.0, shade, uSpec.y * (0.3 + 0.7 * s.rough)) * mix(1.0, open, 0.6);
   env *= saturate(1.0 + 1.2 * dot(r, ng)); /* bumps must not mirror the inside of the wall */

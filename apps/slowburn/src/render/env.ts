@@ -1,7 +1,7 @@
 /** Reflection maps: at load the fixed scene is photographed from each authored point and blurred for every roughness. */
 import { DataUtils, PerspectiveCamera, Vector3, type Scene } from 'three';
 import type { LevelData, LoadedLevel, Vec3Tuple } from '../core/contracts';
-import { CFG, ENV_LEVELS, ENV_MAX, ENV_SIZE, LAYER } from './config';
+import { CFG, ENV_LEVELS, ENV_MAX, LAYER, type Features } from './config';
 import type { Gfx, GpuTexture } from './gfx';
 import * as P from './glsl/passes';
 import type { Registry } from './materials';
@@ -27,7 +27,7 @@ export function probeLevel(l: LoadedLevel, p: Vec3Tuple): { base: number; groups
 
 export class EnvMaps {
   private tex: GpuTexture | null = null;
-  constructor(private readonly gfx: Gfx, private readonly s: Shared, private readonly groups: boolean) {}
+  constructor(private readonly gfx: Gfx, private readonly s: Shared, private readonly f: Features) {}
 
   /** Points used by a level; one in the middle when none are authored. Smallest rooms first, the biggest is the fallback. */
   private points(l: LevelData): LevelData['reflectionProbes'] {
@@ -37,8 +37,8 @@ export class EnvMaps {
       : [{ pos: [(b.min[0] + b.max[0]) / 2, b.min[1] + 1.8, (b.min[2] + b.max[2]) / 2] as Vec3Tuple, min: b.min, max: b.max }];
     const vol = (p: LevelData['reflectionProbes'][number]): number => (p.max[0] - p.min[0]) * (p.max[1] - p.min[1]) * (p.max[2] - p.min[2]);
     list.sort((x, y) => vol(x) - vol(y));
-    if (list.length > ENV_MAX) console.warn(`SLOWBURN render: ${list.length} reflection probes, only ${ENV_MAX} are used`);
-    return list.slice(-ENV_MAX);
+    // The biggest rooms stay when there are more than this tier wants to pay for.
+    return list.slice(-Math.min(ENV_MAX, this.f.envProbes));
   }
 
   capture(scene: Scene, reg: Registry, l: LoadedLevel, onProgress?: (f: number) => void): void {
@@ -46,14 +46,15 @@ export class EnvMaps {
     const s = this.s;
     const pts = this.points(l.data);
     g.free(this.tex);
-    this.tex = g.texArray(ENV_SIZE, ENV_SIZE, pts.length * 2, 'rgba16f', { levels: ENV_LEVELS, filter: 'mip' });
+    const edge = this.f.envSize;
+    this.tex = g.texArray(edge, edge, pts.length * 2, 'rgba16f', { levels: ENV_LEVELS, filter: 'mip' });
     // While capturing nothing may read the array being written: capture shaders do not sample reflections.
-    const size = CFG.env.size;
+    const size = Math.min(CFG.env.size, edge);
     const cube = g.texCube(size, 'rgba16f', Math.log2(size) + 1);
     const faces = FACES.map((_, i) => g.target(size, size, { color: cube, layer: i, depthBuffer: 'depth24' }));
     const cam = new PerspectiveCamera(90, 1, 0.05, 150);
     cam.layers.set(LAYER.capture);
-    const filter = g.pass('env-filter', P.ENV_FILTER, { tCube: { value: cube.handle }, uRough: { value: 0 }, uSize: { value: 1 }, uCubeSize: { value: size } });
+    const filter = g.pass('env-filter', P.ENV_FILTER(this.f.envSamples), { tCube: { value: cube.handle }, uRough: { value: 0 }, uSize: { value: 1 }, uCubeSize: { value: size } });
     const target = new Vector3();
     s.uEnvCount.value = pts.length;
     pts.forEach((p, i) => {
@@ -62,7 +63,7 @@ export class EnvMaps {
       s.uEnvMin.value[i]!.set(p.min[0], p.min[1], p.min[2], lv.base);
       s.uEnvMax.value[i]!.set(p.max[0], p.max[1], p.max[2], lv.groups);
       cam.position.set(p.pos[0], p.pos[1], p.pos[2]);
-      for (let part = 0; part < (this.groups ? 2 : 1); part++) {
+      for (let part = 0; part < (this.f.envGroups ? 2 : 1); part++) {
         s.uCapture.value = part;
         FACES.forEach(([f, u], k) => {
           cam.up.set(u[0], u[1], u[2]);
@@ -74,7 +75,7 @@ export class EnvMaps {
         });
         g.mips(cube);
         for (let m = 0; m < ENV_LEVELS; m++) {
-          const n = ENV_SIZE >> m;
+          const n = edge >> m;
           filter.uniforms.uRough!.value = m / (ENV_LEVELS - 1);
           filter.uniforms.uSize!.value = n;
           const t = g.target(n, n, { color: this.tex, layer: i * 2 + part, level: m });

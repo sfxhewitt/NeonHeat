@@ -18,14 +18,14 @@
 
     "gunsmoke":  { "like": "dust", "size": [0.14, 0.22], "grow": 1.7, "albedo": [0.42, 0.43, 0.46], "opacity": 0.20, "life": [0.7, 1.2], "drag": 5, "gravity": -0.35, "frames": [6, 60], "soft": 0.15 },
     "thread":    { "book": "wisp", "size": [0.26, 0.36], "grow": 1.25, "life": [1.5, 2.1], "albedo": [0.55, 0.57, 0.62], "opacity": 0.50, "hue": [1, 1, 1], "heat": 0, "drag": 1, "gravity": -0.10, "soft": 0.10, "frames": [2, 62], "fade": [0.05, 0.60], "spin": 0, "slip": 2, "stands": true },
-    "muzzleFire":{ "book": "jet", "size": [0.16, 0.22], "grow": 1.0, "life": [0.16, 0.22], "albedo": [0.30, 0.30, 0.33], "opacity": 0.30, "hue": [1.0, 0.42, 0.10], "heat": 16, "drag": 6, "gravity": 0, "soft": 0.08, "frames": [6, 40], "fade": [0.0, 0.5], "spin": 0, "slip": 4, "stands": true },
-    "muzzleCold":{ "like": "muzzleFire", "hue": [0.16, 0.62, 1.0], "heat": 15 },
+    "muzzleFire":{ "book": "jet", "size": [0.16, 0.22], "grow": 1.0, "life": [0.16, 0.22], "albedo": [0.30, 0.30, 0.33], "opacity": 0.30, "hue": [1.0, 0.40, 0.06], "heat": 7, "drag": 6, "gravity": 0, "soft": 0.08, "frames": [6, 40], "fade": [0.0, 0.5], "spin": 0, "slip": 4, "stands": true },
+    "muzzleCold":{ "like": "muzzleFire", "hue": [0.08, 0.52, 1.0], "heat": 7 },
 
-    "faction":   { "book": "blast", "size": [0.20, 0.32], "grow": 1.2, "life": [0.40, 0.70], "albedo": [0.10, 0.10, 0.12], "opacity": 0.10, "hue": [1, 1, 1], "heat": 5.5, "drag": 4.5, "gravity": -0.3, "soft": 0.18, "frames": [3, 40], "fade": [0.0, 0.35], "spin": 0.4, "slip": 6 },
-    "fireball":  { "book": "blast", "size": [1.05, 1.50], "grow": 1.15, "life": [1.5, 2.2], "albedo": [0.17, 0.155, 0.15], "opacity": 0.92, "hue": [1.0, 0.36, 0.07], "heat": 22, "drag": 2.7, "gravity": -1.0, "soft": 0.6, "frames": [0, 62], "fade": [0.0, 0.62], "spin": 0.14, "slip": 5 },
-    "fireLick":  { "like": "fireball", "size": [0.45, 0.75], "life": [0.7, 1.1], "opacity": 0.7, "heat": 18, "frames": [2, 48], "fade": [0.0, 0.45] },
-    "soot":      { "like": "fireball", "size": [1.2, 1.9], "grow": 1.4, "life": [2.6, 4.2], "albedo": [0.20, 0.19, 0.19], "opacity": 0.52, "heat": 0, "drag": 1.6, "gravity": -0.65, "frames": [22, 62], "fade": [0.10, 0.45] },
-    "plasma":    { "like": "fireball", "size": [0.8, 1.15], "life": [0.8, 1.3], "albedo": [0.34, 0.42, 0.56], "opacity": 0.30, "hue": [0.10, 0.52, 1.0], "heat": 13, "drag": 3.2, "gravity": -0.2, "fade": [0.0, 0.4] },
+    "faction":   { "book": "blast", "size": [0.13, 0.20], "grow": 1.8, "life": [0.16, 0.28], "albedo": [0.10, 0.10, 0.12], "opacity": 0.0, "hue": [1, 1, 1], "heat": 0.9, "drag": 4.5, "gravity": -0.3, "soft": 0.18, "frames": [3, 40], "fade": [0.0, 0.35], "spin": 0.4, "slip": 6 },
+    "fireball":  { "book": "blast", "size": [1.7, 2.3], "grow": 1.15, "life": [1.9, 2.7], "albedo": [0.34, 0.31, 0.30], "opacity": 0.92, "hue": [1.0, 0.33, 0.045], "heat": 9.5, "drag": 2.7, "gravity": -1.0, "soft": 0.6, "frames": [0, 62], "fade": [0.0, 0.62], "spin": 0.14, "slip": 5 },
+    "fireLick":  { "like": "fireball", "size": [0.7, 1.15], "life": [0.8, 1.3], "opacity": 0.7, "heat": 8, "frames": [2, 48], "fade": [0.0, 0.45] },
+    "soot":      { "like": "fireball", "size": [1.7, 2.6], "grow": 1.4, "life": [2.8, 4.4], "albedo": [0.40, 0.38, 0.38], "opacity": 0.60, "heat": 0, "drag": 1.6, "gravity": -0.65, "frames": [22, 62], "fade": [0.10, 0.45] },
+    "plasma":    { "like": "fireball", "size": [1.2, 1.7], "life": [0.9, 1.4], "albedo": [0.34, 0.42, 0.56], "opacity": 0.30, "hue": [0.06, 0.42, 1.0], "heat": 7, "drag": 3.2, "gravity": -0.2, "fade": [0.0, 0.4] },
     "frost":     { "like": "dust", "size": [0.6, 1.0], "grow": 1.4, "albedo": [0.62, 0.74, 0.90], "opacity": 0.30, "life": [1.4, 2.4], "gravity": 0.15 },
     "steam":     { "book": "jet", "size": [0.75, 1.15], "grow": 1.4, "life": [2.2, 3.4], "albedo": [0.72, 0.75, 0.80], "opacity": 0.20, "hue": [1, 1, 1], "heat": 0, "drag": 1.1, "gravity": -0.25, "soft": 0.45, "frames": [7, 60], "fade": [0.10, 0.35], "spin": 0, "slip": 5, "stands": true }
   },
@@ -251,8 +251,8 @@
       "glows": [ { "use": "launchRing", "n": 1, "axis": "up", "scale": [0.45, 0.5] } ]
     },
     "hitArmour": {
-      "sparks": [ { "use": "chrome", "n": 20, "axis": "back", "cone": 1.0, "speed": [2.5, 11] }, { "use": "tinted", "n": 10, "axis": "back", "cone": 1.3, "speed": [1.5, 7], "tint": "light" }, { "use": "tinted", "n": 6, "axis": "dir", "cone": 0.6, "speed": [3, 9], "tint": "light" } ],
-      "puffs": [ { "use": "faction", "n": 2, "axis": "back", "speed": [0.3, 1.2], "cone": 0.8, "tint": "light" }, { "use": "faction", "n": 1, "axis": "dir", "speed": [1.0, 2.0], "cone": 0.4, "tint": "light", "scale": [0.7, 0.9] } ],
+      "sparks": [ { "use": "chrome", "n": 28, "axis": "back", "cone": 1.0, "speed": [2.5, 11] }, { "use": "tinted", "n": 7, "axis": "back", "cone": 1.3, "speed": [2.5, 9], "tint": "light" }, { "use": "glitter", "n": 12, "axis": "back", "cone": 1.2, "speed": [1, 5] } ],
+      "puffs": [ { "use": "faction", "n": 1, "axis": "back", "speed": [0.3, 1.0], "cone": 0.8, "tint": "light" }, { "use": "gunsmoke", "n": 1, "axis": "back", "speed": [0.4, 1.0], "cone": 0.6, "scale": [0.7, 0.9] } ],
       "solids": [ { "use": "armour", "n": 4, "axis": "back", "speed": [1.5, 5], "cone": 1.2, "lift": 1.0 }, { "use": "plate", "n": 3, "axis": "back", "speed": [1.5, 6], "cone": 1.2, "scale": [0.4, 0.8] } ],
       "glows": [ { "use": "popLight", "n": 1, "tint": "light" }, { "use": "starCold", "n": 1, "scale": [0.7, 1.0] } ],
       "light": { "power": 0.9, "range": 3.2, "life": 0.10, "push": 0.35, "cap": 1.6 }
@@ -334,8 +334,8 @@
 
     "blastBarrel": {
       "glows": [ { "use": "core", "n": 1, "fixed": true }, { "use": "burst", "n": 1, "fixed": true }, { "use": "shell", "n": 1, "fixed": true }, { "use": "groundRing", "n": 1, "fixed": true, "axis": "up", "push": -0.3 } ],
-      "puffs": [ { "use": "soot", "n": 4, "axis": "up", "speed": [0.6, 1.8], "cone": 0.9, "wait": [0.08, 0.3], "spread": 0.5 }, { "use": "fireball", "n": 5, "axis": "up", "speed": [1.8, 5.0], "cone": 1.45, "spread": 0.25 }, { "use": "fireball", "n": 1, "fixed": true, "axis": "up", "speed": [0.8, 1.2], "scale": [1.25, 1.35] }, { "use": "fireLick", "n": 7, "axis": "up", "speed": [4.0, 9.0], "cone": 1.5, "spread": 0.2 }, { "use": "dustRoll", "n": 12, "axis": "up", "ring": true, "cone": 0.12, "speed": [4.5, 8.0], "scale": [1.3, 1.9], "push": -0.35 } ],
-      "sparks": [ { "use": "sparkBig", "n": 70, "axis": "up", "cone": 1.7, "speed": [4, 19] }, { "use": "ember", "n": 40, "axis": "up", "cone": 1.5, "speed": [1.0, 6.0], "spread": 0.6, "wait": [0.0, 0.3] } ],
+      "puffs": [ { "use": "soot", "n": 6, "axis": "up", "speed": [0.8, 2.4], "cone": 0.9, "wait": [0.06, 0.4], "spread": 0.7 }, { "use": "fireball", "n": 5, "axis": "up", "speed": [1.8, 5.0], "cone": 1.45, "spread": 0.25 }, { "use": "fireball", "n": 1, "fixed": true, "axis": "up", "speed": [0.8, 1.2], "scale": [1.25, 1.35] }, { "use": "fireLick", "n": 7, "axis": "up", "speed": [4.0, 9.0], "cone": 1.5, "spread": 0.2 }, { "use": "dustRoll", "n": 12, "axis": "up", "ring": true, "cone": 0.12, "speed": [4.5, 8.0], "scale": [1.3, 1.9], "push": -0.35 } ],
+      "sparks": [ { "use": "sparkBig", "n": 70, "axis": "up", "cone": 1.7, "speed": [4, 19] }, { "use": "ember", "n": 70, "axis": "up", "cone": 1.5, "speed": [1.0, 7.0], "spread": 0.8, "wait": [0.0, 0.5] } ],
       "solids": [ { "use": "shardHot", "n": 14, "axis": "up", "speed": [4, 12], "cone": 1.4 }, { "use": "chunk", "n": 10, "axis": "up", "speed": [3, 9], "cone": 1.3, "tint": "surface" } ],
       "warps": [ { "use": "heat", "n": 2, "axis": "up", "speed": [0.6, 1.4], "cone": 0.6, "push": 0.5, "wait": [0.1, 0.3] } ],
       "light": { "color": [1.0, 0.52, 0.20], "power": 46, "range": 16, "life": 0.42, "push": 1.7, "cap": 13 }
@@ -421,7 +421,7 @@
 
   "glass": { "thick": 0.014, "bevel": 0.0065, "drag": 0.35, "bounce": [0.2, 0.42], "life": 9.0, "belly": 0.012, "bend": 0.042, "crackSpeed": 34, "hole": [0.24, 0.62], "hang": [0.05, 0.42], "star": [0.22, 0.32], "spread": 1.18 },
 
-  "rain": { "streaks": 1100, "box": [17, 10, 17], "closeDrops": 1300, "close": [6.4, 5.0, 6.4], "speed": 9.2, "width": 0.0016, "bright": 1.0, "splashes": 240, "splashRange": 6.5, "shutter": 0.028 },
+  "rain": { "streaks": 1100, "box": [17, 10, 17], "closeDrops": 1300, "close": [6.4, 5.0, 6.4], "speed": 9.2, "width": 0.0017, "bright": 2.1, "splashes": 240, "splashRange": 6.5, "shutter": 0.028 },
   "air": { "motes": 220, "box": 8, "bright": 1.0, "embers": 90 },
 
   "vents": { "lantern": [[3.5, 0.03, 9.3, 0.05, 1, 0, 0.5], [1.0, 0.03, -6.6, 0, 1, 0.05, 0.8], [-0.7, 0.03, -21.4, 0, 1, 0, 0.9], [1.5, 0.03, -30.2, 0, 1, 0, 0.8], [4.4, 0.03, -40.6, 0, 1, 0, 0.8], [0.98, 0.93, 9.9, 1, 0.22, 0, 0.6], [4.42, 1.18, 13.4, -1, 0.22, 0, 0.6], [4.42, 1.0, 3.0, -1, 0.22, 0, 0.6], [-12.05, 1.6, -17.55, 0.1, 1, 0, 0.7], [-12.05, 1.65, -18.4, 0.1, 1, 0, 0.8], [-12.05, 1.5, -19.3, 0.1, 1, 0, 0.6], [-8.86, 1.2, -17.3, 0, 1, 0, 0.2], [-8.9, 1.2, -18.4, 0, 1, 0, 0.2], [-8.84, 1.2, -20.2, 0, 1, 0, 0.2], [-8.9, 1.2, -21.25, 0, 1, 0, 0.2]], "choir": [], "tower": [], "helipad": [], "testroom": [] }

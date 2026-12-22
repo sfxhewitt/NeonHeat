@@ -47,6 +47,8 @@ float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /* White hot at h = 1, sinking through its own hue to nothing. */
 vec3 hot(vec3 hue, float h) { return pow(vec3(max(h, 0.0)), 1.0 + 3.4 * (1.0 - hue)); }
+/* Burning gas: its own colour where it is thin, paling towards white only where it is densest. */
+vec3 fire(vec3 hue, float h) { float k = h * h; return hue * (h * 0.9) + mix(hue, vec3(1.0), 0.40) * (k * k * h * 1.5); }
 mat3 turn(vec3 a, float r) {
   float c = cos(r), s = sin(r), k = 1.0 - c;
   return mat3(c + a.x * a.x * k, a.y * a.x * k + a.z * s, a.z * a.x * k - a.y * s,
@@ -182,16 +184,19 @@ float behind(vec3 clip) {
  * (-1..1, y up), light in the drop's own axes. Returns colour and cover.
  */
 export const DROP = /* glsl */ `
-vec4 dropLook(vec2 q, Light l) {
+vec4 dropLook(vec2 q, Light l, float pixels) {
   float d2 = dot(q, q);
   if (d2 > 1.0) return vec4(0.0);
+  float big = smoothstep(3.0, 8.0, pixels);
+  vec3 bead = (l.c * 1.7 + abs(l.x) * 0.9 + abs(l.y) * 0.9 + max(-l.z, vec3(0.0)) * 0.6) * (exp(-d2 * 2.2) + 1.6 * exp(-dot(q - vec2(-0.2, 0.25), q - vec2(-0.2, 0.25)) * 14.0));
+  if (big <= 0.0) return vec4(bead, 1.0 - d2);
   float edge = sqrt(d2), a = smoothstep(1.0, 0.80, edge);
   vec3 dir = normalize(vec3(-q * 1.7, -0.55));
   vec3 inside = max(l.c + l.x * (dir.x * 2.0) + l.y * (dir.y * 2.0) + l.z * (dir.z * 1.2), vec3(0.0));
   vec3 rim = max(l.c + l.x * (q.x * 1.6) + l.y * (q.y * 1.6), vec3(0.0)) * pow(edge, 5.0) * 1.4;
   vec2 g0 = q - vec2(-0.32, 0.36), g1 = q - vec2(0.28, -0.52);
   float glint = exp(-dot(g0, g0) * 26.0) * 5.0 + exp(-dot(g1, g1) * 34.0) * 2.0;
-  return vec4(inside * 0.75 + rim + (l.c + abs(l.x) + abs(l.y)) * glint, a);
+  return mix(vec4(bead, 1.0 - d2), vec4(inside * 0.75 + rim + (l.c + abs(l.x) + abs(l.y)) * glint, a), big);
 }
 `;
 

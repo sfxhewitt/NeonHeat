@@ -2,7 +2,9 @@
 import { Group, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three';
 import type { LoadedLevel } from '../core/contracts';
 import { ensureAttribute, meshesOf } from '../assets/load';
+import { CFG } from './config';
 import type { NeonTable } from './groups';
+import { thin } from './lod';
 import type { PassMaterials, Registry } from './materials';
 
 export interface LevelMaterials {
@@ -60,6 +62,7 @@ export class LevelView {
   readonly layers = new Set<number>();
   private readonly gates = new Map<string, GateView>();
   private readonly meshes: Mesh[] = [];
+  private readonly extra: BufferGeometry[] = [];
   readonly counts: Record<string, number> = {};
   triangles = 0;
 
@@ -84,11 +87,16 @@ export class LevelView {
         case 'static':
           ensureAttribute(mesh.geometry, 'uv1', 2, [0.5, 0.5]);
           layersIn(mesh.geometry, this.layers);
-          reg.add(mesh, m.level, { staticCaster: true });
+          {
+            // The mirror and the reflection maps get the same walls without their slivers: a fifth of the triangles.
+            const plain = thin(mesh.geometry, CFG.mirror.thin[0], CFG.mirror.thin[1]);
+            this.extra.push(plain);
+            reg.add(mesh, m.level, { staticCaster: true, shapes: { mirror: plain, capture: plain }, reach: { mirror: CFG.mirror.reach, depth: Infinity } });
+          }
           break;
         case 'emit':
           neon.measure(mesh.geometry);
-          reg.add(mesh, m.emit);
+          reg.add(mesh, m.emit, { reach: { mirror: CFG.mirror.reach * 2, depth: Infinity } });
           break;
         case 'decal':
           mesh.renderOrder = 10;
@@ -130,6 +138,7 @@ export class LevelView {
       this.reg.remove(m);
       m.geometry.dispose();
     }
+    for (const g of this.extra) g.dispose();
     this.root.removeFromParent();
     this.loaded.lightmap.dispose();
     this.loaded.groupmap.dispose();

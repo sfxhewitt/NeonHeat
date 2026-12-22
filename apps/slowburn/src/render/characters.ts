@@ -83,7 +83,7 @@ export class BodyView implements CharacterView {
   constructor(readonly model: Model, readonly row: number, private readonly data: Float32Array, private readonly owner: Bodies) {
     this.object.name = `body:${model.id}`;
     const o = this.at(0);
-    data.set([0.1, 0.9, 1, 0, 0, 0, 0, (row * 0.37) % 1, ...model.tint, 0, 0, 0, 0, 0], o);
+    data.set([0.1, 0.9, 1, 0, 0, 0, 0, (row * 0.37) % 1, ...model.tint, model.id === 'runner' ? 1 : 0, 0, 0, 0, 0], o);
     for (let i = 0; i < MAX_BONES; i++) data.set([0, -100, 0, 0, 0, 0, 0, 1], o + (SKIN_HEAD + i * 2) * 4);
   }
   private at(texel: number): number {
@@ -136,7 +136,6 @@ export class BodyView implements CharacterView {
     const t = v?.tint ?? [1, 1, 1];
     const o = this.at(2);
     for (let i = 0; i < 3; i++) this.data[o + i] = this.model.tint[i]! * t[i]!;
-    this.data[o + 3] = n;
   }
   setVisible(v: boolean): void {
     this.visible = v;
@@ -270,7 +269,9 @@ export class Bodies {
         mesh.name = `${id}:${src.name}${kit ? `:${kit}` : ''}`;
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
-        this.reg.add(mesh, src.name === 'glow' ? lit : mats, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[2] } });
+        const worn = src.name === 'glow' ? lit : mats;
+        // Pads and pouches are too small to matter in shadows and puddles: one draw each, not four.
+        this.reg.add(mesh, kit ? { main: worn.main } : worn, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[2] } });
         this.scene.add(mesh);
         pieces.push({ name: src.name, kit, mesh, geos, count: 0, rows });
       }

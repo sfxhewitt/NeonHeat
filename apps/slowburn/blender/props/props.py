@@ -17,7 +17,7 @@ PRESETS = {
     'steel_d': 'metal:#5a5f69,.40,k=3', 'steel': 'metal:#9aa0a8,.32,k=3', 'chrome': 'metal:#c6cad1,.13,wear=.1,dirt=.08,k=3,var=.35', 'gold': 'metal:#d0a254,.19,wear=.25,dirt=.12,bright=#f2dba6,k=3,var=.4', 'copper': 'copper:#c4713d,.3,k=3', 'alu': 'metal:#b4b9c0,.34,z,k=2', 'alu2': 'metal:#a9aeb6,.32,k=3', 'galv': 'galv', 'mesh': 'metal:#9aa0a8,.5,k=2',
     'top_b': 'stone:#16151b,#5d5570,.11', 'pot': 'stone:#1d1d23,#4d4c58,.24', 'marble': 'stone:#e9e6e3,#8b8a96,.18', 'plinth': 'stone:#19191e,#6a6875,.13', 'marble_b': 'stone:#dedbd7,#85848f,.5,rough_out=.68',
     'rusty': 'rust:#74452b', 'burnt': 'rust:#2a1d18,bare=#3a3634,amount=.8', 'embers': 'embers', 'fanhole': 'void:#0b0c10', 'void': 'void',
-    'hot': 'glow:#ff7a1f', 'cryo': 'glow:#4fb0ff', 'screen': 'glow:#0a1a24,.3', 'white': 'glow:#ffffff', 'flood': 'glow:#fff0d0', 'bulb': 'glow:#ffe2b0', 'shade_in': 'glow:#ffb066,.35', 'white_l': 'coat:#e8e8e8',
+    'hot': 'glow:#ff7a1f', 'cryo': 'glow:#4fb0ff', 'screen': 'glow:#0a1a24,.3', 'white': 'glow:#ffffff', 'flood': 'glow:#fff0d0', 'bulb': 'glow:#ffe2b0', 'shade_in': 'glow:#ffb066,.35', 'white_l': 'coat:#e8e8e8', 'tag_y': 'coat:#e0b02a,.4,.3,k=3',
 }
 QUALITY = dict(albedo=68, nrm=72, mask=64)
 BAKE = dict(ao=.22, cav=.022, edge=.009, bevel=.0045, spp=16, nspp=8, spacing=4.0)

@@ -9,7 +9,10 @@ out vec4 oColor;
 /** Undo the knee encoding once the samples have been averaged. */
 export const DECODE = HEAD + /* glsl */ `
 uniform sampler2D tSrc;
-void main() { oColor = vec4(hdrDecode(texelFetch(tSrc, ivec2(gl_FragCoord.xy), 0).rgb), 1.0); }
+void main() {
+  vec4 c = texelFetch(tSrc, ivec2(gl_FragCoord.xy), 0);
+  oColor = vec4(hdrDecode(c.rgb), c.a); /* alpha 0 marks foes, see skin.ts */
+}
 `;
 
 /** Straight copy with a level of detail. */
@@ -42,7 +45,7 @@ void main() {
 }
 `;
 /** GGX prefiltering of one captured cube into one level of one octahedral layer. */
-export const ENV_FILTER = HEAD + /* glsl */ `
+export const ENV_FILTER = (samples: number): string => HEAD + /* glsl */ `
 uniform samplerCube tCube;
 uniform float uRough;
 uniform float uSize;     /* of the level being written */
@@ -64,7 +67,7 @@ void main() {
   float a = uRough * uRough, a2 = a * a;
   vec3 acc = vec3(0.0);
   float sum = 0.0;
-  const int N = 48;
+  const int N = ${samples};
   for (int i = 0; i < N; i++) {
     vec2 x = vec2((float(i) + 0.5) / float(N), radical(uint(i)));
     float ct = sqrt((1.0 - x.y) / (1.0 + (a2 - 1.0) * x.y)), st = sqrt(1.0 - ct * ct), ph = 6.2831853 * x.x;

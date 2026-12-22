@@ -10,20 +10,20 @@ def chair():
     fr = sweep([(20.5, .6, 20.8), (18.6, 42.5, 17), (18.6, 43.5, -15)], (1.25, 6), mat='chrome', tag='leg_f', smooth=65, up=(1, 0, 0)); m.add(fr, mirror=True)
     bk = sweep([(20.5, .6, -20.8), (18.8, 43, -15.5), (17.6, 66, -18), (16.4, 87.6, -20.6)], (1.25, 6), mat='chrome', tag='leg_b', smooth=65, up=(1, 0, 0)); m.add(bk, mirror=True)
     m.add(tube((-19.4, 24, 18.6), (19.4, 24, 18.6), .8, 5, mat='chrome', tag='bar')); m.add(tube((-19.4, 22, -18.2), (19.4, 22, -18.2), .8, 5, mat='chrome', tag='bar2'))
-    m.add(plate(rrect(38, 39, 7, 2, 1.5, 0), (43.2, 46.2), 1.2, axis='y', mat='seat_o', tag='seat', share=True, cs=2, smooth=60))
+    m.add(plate(rrect(38, 39, 7, 2, 1.5, 0), (43.2, 46.2), 1.2, axis='y', mat='seat_o', tag='seat', share=True, cs=2, smooth=60).density(1.15))
     def back(u, v, off):
         x = (u - .5) * 38; y = 62 + v * 28; return (x, y, -18.2 - (v * 28) * .115 + 3.0 * (2 * u - 1) ** 2 + off)
     sec = []
     for u, k in ((0, .86), (.12, 1), (.5, 1), (.88, 1), (1, .86)):
         lo, hi = .5 - .5 * k, .5 + .5 * k; sec.append([back(u, lo, .9), back(u, hi, .9), back(u, hi, -.9), back(u, lo, -.9)])
-    m.add(loft(sec, smooth=40, mat='seat_o', tag='back', share=True)); m.stamp('rect', on='back', dir='F', at=(0, 82), w=13, h=3.4, r=1.6, d=6, mul=.25, tol=.3); m.stamp('rect', on='seat', dir='T', at=(0, 1.5), w=24, h=1, r=.4, n=4, pitch=(0, 4), d=3, mul=.5); return m
+    m.add(loft(sec, smooth=40, mat='seat_o', tag='back', share=True).density(1.15)); m.stamp('rect', on='back', dir='F', at=(0, 82), w=13, h=3.4, r=1.6, d=6, mul=.25, tol=.3); m.stamp('rect', on='seat', dir='T', at=(0, 1.5), w=24, h=1, r=.4, n=4, pitch=(0, 4), d=3, mul=.5); return m
 
 
 def table_long():
     m = P('table_long', 'box', 34, 'wood', .5, .15, 110, 'planks', dens=.85)
     for i, x in enumerate((-26.3, -8.8, 8.8, 26.3)):
         if i < 2:
-            q = plate([(-80, x - 8.6), (80, x - 8.6), (80, x + 8.6), (-80, x + 8.6)], (71, 75), .5, axis='x', mat='oak_x', tag=f'top{i}', share=False).tf(np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]])) if False else plate([(x - 8.6, -80), (x + 8.6, -80), (x + 8.6, 80), (x - 8.6, 80)], (71, 75), .5, axis='y', mat='oak_x', tag=f'top{i}', share=False)
+            q = plate([(-80, x - 8.6), (80, x - 8.6), (80, x + 8.6), (-80, x + 8.6)], (71, 75), .5, axis='x', mat='oak_x', tag=f'top{i}', share=False).tf(np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]])) if False else plate([(x - 8.6, -80), (x + 8.6, -80), (x + 8.6, 80), (x - 8.6, 80)], (71, 75), .5, axis='y', mat='oak_x', tag=f'top{i}', share=True, dens=1.2)
             q.drop(lambda n, c: n[1] < -.9 and False); m.add(q)
         else:
             m.inst(m.items[i - 2][0], T(0, 0, 35.1))
@@ -37,7 +37,7 @@ def planter():
     q = lambda k, y: [(x * k, y, z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     def cut(h, c, y):
         return [(-h + c, y, -h), (h - c, y, -h), (h, y, -h + c), (h, y, h - c), (h - c, y, h), (-h + c, y, h), (-h, y, h - c), (-h, y, -h + c)]
-    pot = loft([cut(17, 2, 0), cut(18, 2, 1.4), cut(24, 2.4, 44), cut(25.5, 2.6, 45), cut(25.5, 2.6, 49), cut(24.6, 2.4, 50), cut(21.5, 2, 50), cut(21, 2, 45.5)], smooth=48, mat='pot', tag='pot', cap_mat='soil', caps=(True, True)); m.add(pot.share(0, 2))
+    pot = loft([cut(17, 2, 0), cut(18, 2, 1.4), cut(24, 2.4, 44), cut(25.5, 2.6, 45), cut(25.5, 2.6, 49), cut(24.6, 2.4, 50), cut(21.5, 2, 50), cut(21, 2, 45.5)], smooth=48, mat='pot', tag='pot', cap_mat='soil', caps=(False, True)).density(.85); m.add(pot.share(0, 2))
     rs = np.random.RandomState(11); blades = []
     kinds = []
     for k in range(3):
@@ -111,14 +111,14 @@ def sculpture():
 
 def suitcase():
     m = P('suitcase', 'box', 9, 'plastic', .4, .25, 0, 'none')
-    m.add(plate(rrect(42, 56, 5, 3, 0, 32), 24, 2.2, axis='z', mat='shell_t', tag='shell', share=False, cs=2)); w = lathe([(-1.1, 0), (-1.1, 2.4), (1.1, 2.4), (1.1, 0)], 8, axis='x', rep=2, mat='rubber', tag='wheel')
+    m.add(plate(rrect(42, 56, 5, 3, 0, 32), 24, 2.2, axis='z', mat='shell_t', tag='shell', share=True, cs=2)); m.add(quad([(5.0, 44.4, 12.12), (14.2, 44.4, 12.12), (14.2, 51.6, 12.12), (5.0, 51.6, 12.12)], mat='shell_t', tag='sticker')); m.add(quad([(-14.6, 14.4, 12.12), (-5.4, 14.4, 12.12), (-5.4, 23.6, 12.12), (-14.6, 23.6, 12.12)], mat='shell_t', tag='sticker2')); w = lathe([(-1.1, 0), (-1.1, 2.4), (1.1, 2.4), (1.1, 0)], 8, axis='x', rep=2, mat='rubber', tag='wheel')
     for i, (x, z) in enumerate(((15, 8), (-15, 8), (15, -8), (-15, -8))):
         M = T(x, 2.4, z); m.add(w, M) if i == 0 else m.inst(w, M)
     y = box(3.4, 3, 3.4, .4, mat='black_l', tag='caster'); m.add(y, T(15, 3.6, 8)); m.inst(y, T(-15, 3.6, 8), T(15, 3.6, -8), T(-15, 3.6, -8)); m.add(sweep([(-8, 59.6, -9), (-8, 63, -9), (8, 63, -9), (8, 59.6, -9)], rrect(2, 1.4, .4, 1), mat='black_l', tag='handle', up=(0, 0, 1)))
-    for d in 'FK':
+    for d in 'F':
         m.stamp('rect', on='shell', dir=d, at=(0, 32), w=2.2, h=44, r=1.1, n=7, pitch=(5.2, 0), d=-5, soft=.25)
     m.stamp('line', on='shell', dir='S', pts=[(0, -2), (0, 70)], w=1, d=4, tol=.2); m.stamp('line', on='shell', dir='T', pts=[(-30, 0), (30, 0)], w=1, d=4, tol=.2); m.stamp('line', on='shell', dir='B', pts=[(-30, 0), (30, 0)], w=1, d=4, tol=.2)
-    m.stamp('rect', on='shell', dir='F', at=(9.6, 48), w=9, h=6.4, rot=-12, r=.3, col='#ffd166', d=-.6); m.stamp('text', on='shell', dir='F', s='ANYWHERE', at=(9.6, 49), rot=-12, h=1.8, font='anton', col='#15161a'); m.stamp('text', on='shell', dir='F', s='BUT HERE', at=(9.6, 46.6), rot=-12, h=1.8, font='anton', col='#15161a'); m.stamp('circle', on='shell', dir='F', at=(-10, 19), r=4.4, col='#ff2b8a', d=-.6); m.stamp('text', on='shell', dir='F', s='VEY', at=(-10, 19), rot=14, h=3, font='anton', col='#f4f2ee'); return m
+    m.stamp('rect', on='sticker', dir='F', at=(9.6, 48), w=12, h=12, col='#ffd166'); m.stamp('text', on='sticker', dir='F', s='ANYWHERE', at=(9.6, 49.6), h=2.3, font='anton', col='#15161a'); m.stamp('text', on='sticker', dir='F', s='BUT HERE', at=(9.6, 46.4), h=2.3, font='anton', col='#15161a'); m.stamp('circle', on='sticker2', dir='F', at=(-10, 19), r=4.4, col='#ff2b8a'); m.stamp('text', on='sticker2', dir='F', s='VEY', at=(-10, 19), rot=14, h=3.2, font='anton', col='#f4f2ee'); return m
 
 
 def extinguisher():

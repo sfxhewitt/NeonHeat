@@ -37,6 +37,8 @@ export class Burst {
   light: readonly number[] = [1, 1, 1];
   /** Everything starts this much later. */
   wait = 0;
+  /** Shortens flashes and flames (not smoke): 1 = as written. */
+  haste = 1;
   /** Extra velocity all pieces share. */
   readonly carry = new Vector3();
 
@@ -50,6 +52,7 @@ export class Burst {
     if (dir && dir.lengthSq() > 1e-6) this.dir.copy(dir).normalize();
     else this.dir.copy(this.normal).negate();
     this.wait = 0;
+    this.haste = 1;
     this.carry.set(0, 0, 0);
     return this;
   }
@@ -125,14 +128,14 @@ export class Burst {
       if (kind === 2) {
         const g = cfg.glows[spec]!;
         const len = s.length ? rng.range(s.length[0], s.length[1]) * scale : 1;
-        if (g.shape === 'floor' || g.shape === 'pool') l.glows.emit(g, _p.x, _p.y, _p.z, _a.x, _a.y, _a.z, k, w, tint, power);
-        else if (s.length) l.glows.emit(g, _p.x, _p.y, _p.z, _v.x * len, _v.y * len, _v.z * len, k, w, tint, power);
-        else l.glows.emit(g, _p.x, _p.y, _p.z, 0, 0, 0, k, w, tint, power);
+        if (g.shape === 'floor' || g.shape === 'pool') l.glows.emit(g, _p.x, _p.y, _p.z, _a.x, _a.y, _a.z, k, w, tint, power, this.haste);
+        else if (s.length) l.glows.emit(g, _p.x, _p.y, _p.z, _v.x * len, _v.y * len, _v.z * len, k, w, tint, power, this.haste);
+        else l.glows.emit(g, _p.x, _p.y, _p.z, this.carry.x, this.carry.y, this.carry.z, k, w, tint, power, this.haste);
         continue;
       }
       const v = rng.range(sp0, sp1) * pace;
       const vx = _v.x * v + this.carry.x, vy = _v.y * v + this.carry.y + (s.lift ?? 0) * (0.5 + rng.next()), vz = _v.z * v + this.carry.z;
-      if (kind === 0) l.puffs.emit(cfg.puffs[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, k, w, s.tint === 'light' ? tint : null, s.tint === 'surface' ? tint : null);
+      if (kind === 0) l.puffs.emit(cfg.puffs[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, k, w, s.tint === 'light' ? tint : null, s.tint === 'surface' ? tint : null, this.haste);
       else if (kind === 4) l.warps.emit(cfg.warps[spec]!, _p.x, _p.y, _p.z, vx, vy, vz, k, w);
       else {
         const floor = env.ground.floorBelow(_p.x + vx * 0.12, _p.y, _p.z + vz * 0.12);

@@ -81,7 +81,6 @@ _AXES = {'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1), 'd': (.7071, .7071, 0)}
 def wood(t, col='#7a5231', dark='#3f2817', axis='z', rough=.62, k=3.0, wear=.5, dirt=.45, ring=1.0, boards=0.0, off=0.0):
     """Sawn timber: long rings bent by noise, fibres, end-grain rings where the face looks along the grain.
     axis 'auto' = frame boards: rails run sideways, stiles run up. boards: plank width in metres (each its own tone)."""
-    from . import native
     if axis == 'auto':
         side = np.where(np.abs(t.N[:, 0]) > np.abs(t.N[:, 2]), t.P[:, 2], t.P[:, 0]); y = t.P[:, 1]; rail = np.abs(y) > .255
         for q, m in (('h', rail), ('y', ~rail)):
@@ -92,8 +91,8 @@ def wood(t, col='#7a5231', dark='#3f2817', axis='z', rough=.62, k=3.0, wear=.5, 
     Q = np.stack([P @ a, P @ b, P @ c], 1); tone = 0
     if boards:
         across = Q[:, 1] if np.abs(b[1]) < .5 else Q[:, 2]; across = across - (t._off @ (b if np.abs(b[1]) < .5 else c)) ; i = np.floor((across + off) / boards); r = np.modf(np.abs(np.sin(i * 12.9898 + 4.1) * 43758.5453))[0].astype(np.float32); Q[:, 0] += r * 7.3; Q[:, 1] += r * 1.7; tone = (r - .5) * .55
-    n = lambda f, o, sd, mode=0, gain=.5: native.fbm(Q, f, o, gain, t.seed * 31 + sd, mode); s = 3 / k; warp = n((1.1 * s, 10 * s, 10 * s), 3, 1)
-    r = np.hypot(Q[:, 1] % .4 - .2 + .05 * warp, (Q[:, 2] % .4 - .2) * .55 + .04 * warp + .017) * 95 * s * ring + 1.4 * warp; band = r - np.floor(r); rings = ss(.0, .75, band) * (1 - ss(.82, 1.0, band)); fib = n((7 * s, 340 * s, 340 * s), 4, 2, 0, .65); c0, c1 = lin(col), lin(dark); t.base(col, rough)
+    n = lambda f, o, sd, mode=0, gain=.5: t.fbm(f, o, sd, mode, gain, P=Q); s = 3 / k; warp = n((1.1 * s, 10 * s, 10 * s), 3, 1)
+    r = np.hypot(Q[:, 1] % .4 - .2 + .05 * warp, (Q[:, 2] % .4 - .2) * .55 + .04 * warp + .017) * 95 * s * ring + 1.4 * warp; band = r - np.floor(r); rings = ss(.0, .75, band) * (1 - ss(.82, 1.0, band)); fib = .6 * n((4 * s, 90 * s, 90 * s), 4, 2, 0, .7) + .4 * n((9 * s, 260 * s, 260 * s), 2, 12, 0, .6); c0, c1 = lin(col), lin(dark); t.base(col, rough)
     m = np.clip(.52 * rings + .30 * fib + .22 * warp + .12, 0, 1); t.col[:] = c0 + (c1 - c0) * (m * .85)[:, None]; t.rough += .08 * fib; t.h += .10 * fib * (k / 3) - .10 * rings * (k / 3); lo = t.fbm(5 * s, 3, 8); t.col *= (1 + .16 * lo + tone)[:, None] if boards else (1 + .16 * lo)[:, None]; _dirt(t, dirt, col='#1c140d', k=k)
     e = t.edge * 1.7 + .5 * t.fbm(40 * s, 4, 5); th = lerp(1.4, .5, wear); w = ss(th, th + .25, e); t.mix(w * .7, col=np.clip(c0 * 1.7 + .02, 0, .8), rough=.7); t.h -= .3 * w * (k / 3); t.chip[:] = w * .8; _scratch(t, .5, k=k)
 

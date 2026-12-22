@@ -11,9 +11,9 @@ def crate():
         f = plate([(-35, -35), (35, -35), (35, 35), (-35, 35)], (30.5, 35), 1.1, axis='z', holes=[[(-25.5, -25.5), (25.5, -25.5), (25.5, 25.5), (-25.5, 25.5)]], hc=.7, mat='pine', tag='frame_' + name, back=False)
         f.drop(lambda n, c: abs(c[0]) > 34.9 or abs(c[1]) > 34.9)
         p = quad([(-26, -26, 31.4), (26, -26, 31.4), (26, 26, 31.4), (-26, 26, 31.4)], mat='pine2', tag='panel_' + name)
-        parts = [f, p]
+        f.dens = p.dens = 1.4; parts = [f, p]
         if q == 0:
-            parts.append(plate([(-25.8, -25.8), (-17, -25.8), (25.8, 17), (25.8, 25.8), (17, 25.8), (-25.8, -17)], (31, 34.2), .8, axis='z', mat='pine', tag='brace', back=False))
+            parts.append(plate([(-25.8, -25.8), (-17, -25.8), (25.8, 17), (25.8, 25.8), (17, 25.8), (-25.8, -17)], (31, 34.2), .8, axis='z', mat='pine', tag='brace', back=False).density(1.4))
         face = [R('y', 0), R('y', 180)] if q == 0 else [R('y', 90), R('y', -90), R('x', -90), R('x', 90) @ R('z', 90)]
         for a in parts:
             m.add(a, face[0]); m.inst(a, *face[1:])
@@ -53,7 +53,7 @@ def crate_plastic():
 def cardbox():
     m = P('cardbox', 'box', 3.2, 'fabric', .7, .05, 12, 'card')
     W, H, D = 50, 40, 40
-    s = plate([(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)], D, .5, axis='z', mat='card', tag='box', share=False, smooth=60).density(.8); m.add(s)
+    s = plate([(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)], D, .5, axis='z', mat='card', tag='box', share=False, smooth=60); m.add(s)
     # one flap has sprung
     m.add(plate([(-W / 2 + .3, 0), (W / 2 - .3, 0), (W / 2 - 1, D / 2 - .5), (-W / 2 + 1, D / 2 - .5)], .5, 0, axis='z', mat='card', tag='flap', share=False).rot('x', -84).move(0, H + .15, D / 2 - .4)) if False else None
     m.stamp('line', on='box', dir='T', pts=[(-26, 0), (26, 0)], w=.35, d=4); m.stamp('rect', on='box', dir='T', at=(0, 0), w=52, h=5.4, col='#c9ab74', rough=.25, d=-.4, a=.75)
@@ -68,7 +68,7 @@ def barrel():
     m = P('barrel', 'cylinder', 40, 'metal', .5, .2, 30, 'explode', glow=(1, .35, .05))
     r = 28.2; n = 18
     prof = [(0, 0), (0, 27), (1.2, 29), (3, r), (28, r), (29.2, 29), (31, 29), (32.2, r), (58, r), (59.2, 29), (61, 29), (62.2, r), (87, r), (88.8, 29), (90, 28.2), (90, 26.6), (87.4, 26), (87.4, 0)]
-    m.add(lathe(prof, n, axis='y', rep=2, smooth=50, mats=['drum'] * 17, tag='drum').density(.9))
+    m.add(lathe(prof, n, axis='y', rep=2, smooth=50, mats=['drum'] * 17, tag='drum').density(1.12))
     # bungs and the glowing gauge band
     m.add(lathe([(87.4, 4.4), (89, 4.4), (89.6, 3.6), (89.6, 0)], 8, axis='y', at=(14, 0, 8), mat='steel', tag='bung'))
     g = band_patch(28.9, 36, 54, -38, 38, 4); m.add(g.named('label').mat('drum'))
@@ -141,7 +141,7 @@ def sign_board():
 def table():
     """Square cafe table: slatted top, four splayed legs."""
     m = P('table', 'box', 13, 'wood', .5, .15, 70, 'planks')
-    sl = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat', share=False); s2 = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat2', share=False); m.add(sl, T(0, 0, -25.8)); m.inst(sl, T(0, 0, 8.6)); m.add(s2, T(0, 0, -8.6)); m.inst(s2, T(0, 0, 25.8) @ R('y', 180))
+    sl = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat', share=True, dens=1.15); s2 = plate([(-8.4, -34), (8.4, -34), (8.4, 34), (-8.4, 34)], (70.8, 74), .6, axis='y', mat='teak_x', tag='slat2', share=True, dens=1.15); m.add(sl, T(0, 0, -25.8)); m.inst(sl, T(0, 0, 8.6)); m.add(s2, T(0, 0, -8.6)); m.inst(s2, T(0, 0, 25.8) @ R('y', 180))
     leg = sweep([(33, .4, 33), (27.5, 70, 27.5)], rrect(3.6, 3.6, .6, 1), mat='enamel_t', tag='leg', smooth=35); m.add(leg); m.inst(leg, R('y', 90), R('y', 180), R('y', 270)); ap = box(54, 5, 2, .4, at=(0, 68, 27), axis='z', mat='enamel_t', tag='apron'); m.add(ap); m.inst(ap, R('y', 90), R('y', 180), R('y', 270)); br = tube((30.6, 30, 30.6), (-30.6, 30, -30.6), .8, 5, mat='steel_d', tag='brace'); m.add(br); m.inst(br, R('y', 90))
     m.stamp('screw', on='slat*', dir='T', at=[(a, b) for a in (-28.4, 28.4) for b in (-31, -20.6, -13.8, -3.4)], r=.75, dark=True); m.stamp('circle', on='slat', dir='T', at=[(12, -24)], r=3.9, ring=.4, col='#2c1a10', rough=.4, a=.7, d=0); m.stamp('text', on='apron', dir='F', s='WIPE YOUR OWN', at=(0, 68), h=2.2, font='anton', col='#e8e2d2', chips=1); return m
 

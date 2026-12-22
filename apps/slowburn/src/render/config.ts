@@ -17,6 +17,12 @@ export interface Features {
   /** Fewer noise reads and no baked glint: for weak phones and software rendering. */
   lean: boolean;
   lampGlints: number;
+  /** Reflection maps: how many at most, size of one, and samples per texel when they are blurred. */
+  envProbes: number;
+  envSize: number;
+  envSamples: number;
+  /** Extra shrink of the 3D picture against the canvas. */
+  renderScale: number;
   textureSize: number;
   aniso: number;
 }
@@ -34,7 +40,7 @@ interface Config {
   wet: { scale: number; puddles: number; ripple: number; rainFloor: number };
   grime: { variation: number; streaks: number; scale: number; foot: number };
   spec: { environment: number; occlusion: number; glint: number; mirrorBoost: number };
-  mirror: { strength: number; distortion: number; levels: number; clip: number };
+  mirror: { strength: number; distortion: number; levels: number; clip: number; thin: [number, number]; reach: number };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
   body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number]; flash: number };
@@ -54,7 +60,6 @@ export const featuresFor = (tier: Tier): Features => CFG.features[tier];
 export const LAYER_COUNT = 20;
 /** Most reflection maps one level can have. */
 export const ENV_MAX = 8;
-export const ENV_SIZE = 256;
 export const ENV_LEVELS = 6;
 
 /** Which passes an object takes part in. Layer 2 is reserved for the distortion objects of fxScene. */

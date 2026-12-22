@@ -318,10 +318,19 @@ def straps(rig, surf, W2, over):
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(H, axis=0), axis=1))]
         at = lambda v: np.stack([np.interp(v, L, H[:, k]) for k in range(3)], 1)
 
-        def ride(Q, h, it=5):
+        def ride(Q, h, it=5, half=.010):
+            """Lie on the folds, not in them: the highest cloth under the strap's width carries it."""
             P, N = surf.lift(Q, 0.0)
-            P0, _ = surf.lift(Q, 0.0, exact=True)
-            d = np.maximum(np.sum((P0 - P) * N, 1), 0) + over(Q)
+            T = np.gradient(Q, axis=0)
+            S = np.cross(N, T)
+            S /= np.maximum(np.linalg.norm(S, axis=1, keepdims=True), 1e-9)
+            d = np.zeros(len(Q))
+            for o in (-1, -.5, 0, .5, 1):
+                q = Q + S * half * o
+                P0, _ = surf.lift(q, 0.0, exact=True)
+                P1, _ = surf.lift(q, 0.0)
+                d = np.maximum(d, np.sum((P0 - P1) * N, 1))
+            d = np.max(np.stack([np.roll(np.pad(d, 1, mode='edge'), k_)[1:-1] for k_ in (-1, 0, 1)]), 0) + over(Q)
             k = np.ones(5) / 5
             d = np.convolve(np.pad(d, 2, mode='edge'), k, 'valid')
             P = P + N * (d + h)[:, None]
@@ -331,7 +340,7 @@ def straps(rig, surf, W2, over):
             return P, N / np.linalg.norm(N, axis=1, keepdims=True)
         v = np.linspace(-.012, ct.PAD_S, 20)
         Q = at(np.maximum(v, 0))
-        P, N = ride(Q, .0015)
+        P, N = ride(Q, .0015, half=.020)
         # the top end runs in under the pack
         P[0] = P[1] + (P[1] - P[2]) * .8
         W = surf.carry(Q, W2)
@@ -345,7 +354,7 @@ def straps(rig, surf, W2, over):
         out.append(Part('pad_' + s, V, F, Z.WEB, np.repeat(W, 4, 0), 0, N=M.normals(V, F), density=.95, tag={'u': u, 'v': vv, 'pad': np.ones(len(V))}))
         v = np.linspace(ct.PAD_S - .018, L[-1], 15)
         Q = at(v)
-        P, N = ride(Q, .0012)
+        P, N = ride(Q, .0022)
         P[0] += N[0] * .0045
         W = surf.carry(Q, W2)
         k2 = M.smoothstep(L[-1] - .07, L[-1], v)[:, None]

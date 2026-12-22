@@ -38,7 +38,7 @@ out vec2 vUv;
 out vec3 vBind;
 flat out vec4 vGlow;   /* rgb, intensity */
 flat out vec4 vState;  /* flash, dissolve, wet, seed */
-flat out vec4 vTint;   /* rgb, variant */
+flat out vec4 vTint;   /* rgb, 0 = foe or 1 = Runner */
 flat out int vRow;
 #endif
 ${QUAT}
@@ -276,7 +276,8 @@ void main() {
   vec3 accent = vGlow.rgb / max(max3(vGlow.rgb), 0.05);
   col += accent * (vState.x * uStruck * (0.05 + 0.95 * pow(1.0 - s.nov, 2.2)));
   col += burnt * (vGlow.rgb * 14.0 + vec3(1.2));
-  oColor = vec4(hdrEncode(col), 1.0);
+  /* alpha marks who this is for the grade: 0 = a foe, 1 = the Runner and everything else */
+  oColor = vec4(hdrEncode(col), vTint.a);
 }
 `;
 

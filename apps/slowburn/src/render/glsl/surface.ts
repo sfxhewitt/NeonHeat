@@ -16,6 +16,9 @@ void layerFetch(float slot, vec2 uv, vec2 dx, vec2 dy, out vec3 a, out vec3 n) {
   vec4 p = textureGrad(tAlbedo, vec3(uv, slot), dx, dy);
   a = p.rgb;
   n = vec3(textureGrad(tNrm, vec3(uv, slot), dx, dy).PACKED, p.a);
+#elif defined(LEAN)
+  a = texture(tAlbedo, vec3(uv, slot)).rgb;
+  n = texture(tNrm, vec3(uv, slot)).rgb;
 #else
   a = textureGrad(tAlbedo, vec3(uv, slot), dx, dy).rgb;
   n = textureGrad(tNrm, vec3(uv, slot), dx, dy).rgb;

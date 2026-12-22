@@ -87,6 +87,9 @@ export class Fx implements FxApi {
   private readonly lastTrail = new Vector3();
   private diveAt = -99;
   private laserAt = -99;
+  /** The Runner's velocity as the world sees it (they are quicker than the world in Slowburn). */
+  private readonly drift = new Vector3();
+  private readonly was = new Vector3();
 
   constructor(private readonly render: RenderApi, private readonly bus: EventBus) {}
 
@@ -182,6 +185,11 @@ export class Fx implements FxApi {
     const res = this.render.shared.uResolution.value;
     const px = (env.u.uPx as { value: number }).value;
     this.distort.uvPerM.set(1 / (px * Math.max(1, res.x)), 1 / (px * Math.max(1, res.y)));
+    const chest = this.chest;
+    if (chest) {
+      if (time.worldDt > 1e-5) this.drift.subVectors(chest, this.was).divideScalar(time.worldDt).clampLength(0, 30);
+      this.was.copy(chest);
+    }
     this.rounds.update(this.bullets);
     this.smokeBarrel(time.worldDt);
     this.trailDive();
@@ -323,7 +331,13 @@ export class Fx implements FxApi {
   private shot(e: GameEvents['shot']): void {
     const g = cfg.guns[e.weapon] ?? cfg.guns.gunner!;
     const hero = e.owner === 'hero';
-    this.burst.at(e.pos, e.dir, e.dir).play(g.muzzle, 1);
+    this.burst.at(e.pos, e.dir, e.dir);
+    if (hero) {
+      this.burst.haste = 1 - 0.62 * this.env.burn;
+      this.burst.carry.copy(this.drift);
+    }
+    this.burst.play(g.muzzle, 1);
+    this.burst.carry.set(0, 0, 0);
     if (hero) {
       this.muzzle.copy(e.pos);
       this.lastShot = this.env.now;
