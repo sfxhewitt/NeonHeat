@@ -8,7 +8,7 @@ _dir = '/tmp/nh/foes/lib'
 os.makedirs(_dir, exist_ok=True)
 _so = f'{_dir}/fast_{_tag}.so'
 if not os.path.exists(_so):
-    subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', '-o', _so + '.tmp', _src, '-lm'])
+    subprocess.check_call(['gcc', '-O3', '-march=native', '-mprefer-vector-width=256', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', '-o', _so + '.tmp', _src, '-lm'])
     os.replace(_so + '.tmp', _so)
 L = C.CDLL(_so)
 _fp = np.ctypeslib.ndpointer(np.float32, flags='C')

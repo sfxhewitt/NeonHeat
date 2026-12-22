@@ -47,16 +47,18 @@ uniform vec3 uStreakTint;
 uniform vec4 uVig;      // amount, start, end, exposure
 uniform int uShocks;
 uniform vec4 uShock[${MAX_SHOCKS}];  // eye-relative centre, radius now
-uniform vec4 uShockK[${MAX_SHOCKS}]; // screen position of the centre, strength, width
-uniform vec3 uShockLook; // bend, split, crest
+uniform vec4 uShockK[${MAX_SHOCKS}]; // screen position of the centre, strength, 0
+uniform vec4 uShockLook; // most it bends and splits (screen heights, at strength 1), glint, width
 uniform vec2 uOriginUv;
-uniform vec4 uFrontLook; // bend, split, crest light, screen ring radius
+uniform vec4 uRing;     // lens ring: radius, bend, colour split, width, all in screen heights
+uniform vec4 uFrontLook; // where the front crosses things: bend, line light, glow, wake
 uniform vec3 uCrestCol;
 uniform vec3 uWakeCol;
-uniform vec4 uRim;      // start, blur, split, held
+uniform vec4 uRim;      // held: start, blur, split, strength
+uniform vec4 uBlast;    // exit, outside the middle of the frame only: blur, colour split, where the middle ends; contrast punch
 uniform vec4 uHurt;     // damage, damage smear, low health, heartbeat
 uniform vec3 uHurtCol;
-uniform vec4 uFlash;    // gain, white, snap split, 0
+uniform vec2 uFlash;    // gain, white
 uniform vec4 uDead;     // tint, desaturation
 uniform vec4 uFrame;    // darken, letterbox, fade, 0
 
@@ -73,7 +75,7 @@ void main() {
   float fl = max(length(fromRunner), 1e-4);
   vec2 away = q / ql, burst = fromRunner / fl;
   vec2 move = texture(tDistort, vUv).xy * asp * uDistort, smear = vec2(0.0);
-  float split = 0.0, gain = 1.0;
+  float prism = 0.0, gain = 1.0; // prism: how far red and blue may part, in screen heights
   vec3 add = vec3(0.0);
 
 #if ${o.motion ? 1 : 0}
@@ -84,65 +86,67 @@ void main() {
   }
 #endif
 
-  // Shock rings: the rim of a growing glass sphere in the world. Nearer walls hide it.
+  // Shock rings: the rim of a growing glass sphere in the world, a thin clean line on screen. Nearer walls hide it.
   for (int i = 0; i < uShocks; i++) {
     vec3 c = uShock[i].xyz;
     vec4 k = uShockK[i];
-    float tc = dot(c, D), x = (length(D * tc - c) - uShock[i].w) / k.w;
-    if (tc < 0.3 || abs(x) > 2.6) continue;
+    float tc = dot(c, D);
+    if (tc < 0.3) continue;
+    float x = (length(D * tc - c) - uShock[i].w) * uFocal * 0.5 / (tc * uShockLook.w);
+    if (abs(x) > 2.6) continue;
     float g = exp(-x * x) * k.z * smoothstep(-0.3, 0.2, far - tc);
     vec2 dir = normalize((vUv - k.xy) * asp + 1e-5);
-    float w = min(k.w * uFocal * 0.5 / tc, 0.12);
-    move -= dir * (x * g * w * uShockLook.x * 2.3);
-    smear += dir * (g * w * uShockLook.y);
-    split = max(split, g);
-    gain += g * uShockLook.z * 6.0;
-    add += g * uShockLook.z * vec3(0.55, 0.8, 1.0) * 0.4;
+    move -= dir * (x * g * 2.33 * uShockLook.x);
+    smear += dir * (g * uShockLook.y);
+    prism = max(prism, g * uShockLook.y);
+    gain += g * uShockLook.z;
   }
 
-  // The Slowburn front: a sphere in the world, drawn where it crosses things, and a lens ring that passes the camera.
+  // The Slowburn front: a sphere in the world, drawn as a line of light where it crosses things.
   vec3 p = vRay * z;
   float slow = slowAt(vRay * min(z, 55.0));
   if (uFront.y > 0.0) {
     float x = frontX(vRay * min(z, 55.0));
-    // A hard bright line, a cyan glow around it and a magenta wake behind it; it lights what it crosses.
-    float crest = exp(-x * x * 26.0), glow_ = exp(-x * x * 4.5), wake = smoothstep(0.1, -0.5, x) * exp(min(x, 0.0) * 1.1);
-    gain += (crest * 7.0 + glow_ * 1.6 + wake * 1.0) * uFront.y * uFrontLook.z;
-    add += (uCrestCol * (crest * 0.5 + glow_ * 0.11) + uWakeCol * wake * 0.12) * uFront.y * uFrontLook.z;
+    // The line, a glow around it and a wake behind it. It lights what it crosses but never veils it: shadows stay dark.
+    float crest = exp(-x * x * 40.0), glow_ = exp(-x * x * 5.0), wake = smoothstep(0.1, -0.5, x) * exp(min(x, 0.0) * 1.3);
+    gain += (crest * 2.0 + glow_ * 0.5) * uFront.y;
+    add += (uCrestCol * (crest * uFrontLook.y + glow_ * uFrontLook.z) + uWakeCol * wake * uFrontLook.w) * uFront.y;
     move -= burst * (crest * uFrontLook.x * uFront.y);
-    smear += burst * (crest * uFrontLook.y * uFront.y);
-    float s = (fl - uFrontLook.w) / 0.075, ring = exp(-s * s) * uFront.y;
-    move -= burst * (s * ring * uFrontLook.x * 1.6);
-    smear += burst * (ring * uFrontLook.y * 1.4);
-    split = max(split, max(ring, crest * uFront.y));
-    gain += ring * 0.35;
+  }
+  // The lens ring that passes the camera, on entry and on the snap.
+  if (uRing.y > 0.0) {
+    float s = (fl - uRing.x) / uRing.w, g = exp(-s * s);
+    move -= burst * (s * g * 2.33 * uRing.y);
+    smear += burst * (g * uRing.z);
+    prism = max(prism, g * uRing.z);
+    gain += g * 0.22;
   }
   move += fromRunner * uSlow.y * exp(-fl * fl * 2.2);
 
   // Held: the rim of the picture is soft and splits into colour; the middle, where you aim, stays clean.
   float e = smoothstep(uRim.x, 1.05, r) * uRim.w;
   smear += away * (e * e * uRim.y);
-  split = max(split, e * uRim.z);
-  // Snap: everything is thrown outwards from the Runner.
-  smear += fromRunner * uSlow.z;
-  split = max(split, uFlash.z);
+  prism = max(prism, 0.76 * e * e * e * uRim.y * uRim.z);
+  // Snap: only outside the middle of the frame.
+  float outer = smoothstep(uBlast.z, uBlast.z + 0.55, length(vUv * 2.0 - 1.0));
+  smear += away * (outer * uBlast.x);
+  prism = max(prism, outer * uBlast.y);
   float hurt = uHurt.x * smoothstep(0.42, 1.06, r);
   smear += away * (hurt * uHurt.y);
-  split = max(split, hurt * step(1e-4, uHurt.y));
+  prism = max(prism, hurt * uHurt.y * 0.4);
 
   vec2 uv = vUv + move / asp;
-  float px = length(smear) * uRes.y;
+  float long_ = length(smear), px = long_ * uRes.y;
   vec3 c;
   if (px < 0.8) c = texture(tColor, uv).rgb;
   else {
     int n = int(clamp(px * 0.45 + 2.5, 3.0, float(TAPS)));
     vec2 st = smear / asp;
-    float jit = ign(gl_FragCoord.xy);
+    float jit = ign(gl_FragCoord.xy), split = clamp(prism / (0.76 * long_), 0.0, 1.0);
     vec3 sum = vec3(0.0), ws = vec3(0.0);
-    split = min(split, 1.0);
     for (int i = 0; i < n; i++) {
       float t = (float(i) + mix(0.5, jit, 0.6)) / float(n);
-      // Red bends least, blue most: a small prism.
+      // Red bends least, blue most: a small prism. The two end up 0.76 of the smear apart at full split.
       vec3 w = mix(vec3(1.0), clamp(1.6 - abs(t - vec3(0.12, 0.5, 0.88)) * 4.2, 0.02, 1.0), split);
       vec2 at = uv + st * (t - 0.5);
       // Long smears read the half-size picture: already soft, so few taps leave no noise on bright thin tubes.
@@ -175,6 +179,8 @@ void main() {
 
   c = c * gain + add;
   c *= 1.0 + slow * uSlow.w * exp(-far * 0.05); // afterglow of the front
+  // The punch of the snap: contrast around middle grey. Blacks sink, lights jump, nothing is lifted.
+  if (uBlast.w > 0.0) c *= clamp(pow(max(luma(c) * uVig.w, 1e-4) / 0.18, uBlast.w), 0.3, 2.0);
   c *= uVig.w * (1.0 - uVig.x * smoothstep(uVig.y, uVig.z, r));
 
   c = c * uFlash.x + uFlash.y * vec3(1.0, 0.93, 0.84);

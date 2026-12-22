@@ -9,6 +9,9 @@ export const PARENT = new Int8Array(rigJson.bones.map((b) => b.parent));
 export const REST = new Float32Array(rigJson.bones.flatMap((b) => b.head));
 /** Offset from the parent's head in the bind pose (root: its own head). */
 export const OFF = new Float32Array(rigJson.bones.flatMap((b) => b.head.map((v, k) => v - (b.parent < 0 ? 0 : rigJson.bones[b.parent]!.head[k]!))));
+export type Side = 0 | 1;
+/** Left, right. */
+export const SIDES: readonly Side[] = [0, 1];
 /** Bone indices by name. */
 export const B = {
   hips: 0, spine1: 1, spine2: 2, spine3: 3, neck: 4, head: 5, clavL: 6, uarmL: 7, farmL: 8, handL: 9, clavR: 10, uarmR: 11, farmR: 12, handR: 13,

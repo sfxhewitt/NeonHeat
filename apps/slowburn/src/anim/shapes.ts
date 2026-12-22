@@ -7,7 +7,7 @@
 import tune from '../../content/anim.json';
 import { clamp01 } from '../core/math';
 import { qAxis, qExp, qMul, type F32 } from './quat';
-import { B } from './rig';
+import { B, SIDES } from './rig';
 
 const RAD = Math.PI / 180;
 /** pelvis tip, chest tip, height, pelvis twist, then flex abd turn knee ankle for the left and the right leg. */
@@ -85,7 +85,7 @@ export function landShape(time: number, w: F32, o: F32): void {
 const T = new Float32Array(8);
 /** Leg angles (degrees) to parent-relative rotations of thigh, calf, foot and toe. */
 export function legPose(o: F32, l: F32): void {
-  for (const s of [0, 1] as const) {
+  for (const s of SIDES) {
     const a = s ? LEG_R : LEG_L, b = (s ? B.thighR : B.thighL) * 4, sg = s ? -1 : 1;
     qExp(l, b, 0, 0, o[a + 1]! * RAD * sg);
     qExp(T, 0, -o[a]! * RAD, 0, 0); qMul(l, b, l, b, T, 0);

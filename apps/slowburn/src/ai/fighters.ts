@@ -5,7 +5,7 @@ import { CFG, atDifficulty } from './config';
 import { sight } from './cover';
 import { range, T, type Ctx, type Foe } from './foe';
 import { laser, pointAt, shoot, strike, track } from './gun';
-import { goTo, halt } from './steer';
+import { goTo, halt, left } from './steer';
 
 const pace = (c: Ctx): number => atDifficulty(CFG.difficulty.pace, c.difficulty);
 const toHero = new Vector3();
@@ -26,7 +26,13 @@ export function think(c: Ctx, f: Foe, dt: number): void {
   if (!c.hero.alive) { if (f.act !== 'idle' && f.act !== 'spawn' && f.act !== 'getup') standDown(c, f); return; }
   if (f.act === 'idle') place(c, f);
   if (f.act === 'spawn') {
-    if (f.actT >= f.notice) { f.aware = true; f.anim?.play('none'); c.squad.call(c, f); place(c, f); } else if (f.notice === Infinity) loiter(c, f, dt);
+    if (f.actT >= f.notice) {
+      f.aware = true;
+      f.anim?.play('none');
+      c.squad.call(c, f);
+      // One or two let fly from where they stand while the rest run for cover: that is how a fight breaks out.
+      if (f.type === 'gunner' && c.squad.openers > 0 && f.sees && f.heroDist < f.cfg.range[2]) { c.squad.openers--; f.cool = 0; f.wantT = 3; sidestep(c, f); f.set('open'); } else place(c, f);
+    } else if (f.notice === Infinity) loiter(c, f, dt);
     return;
   }
   if (f.act === 'react' || f.act === 'stagger' || f.act === 'getup') return;
@@ -34,7 +40,7 @@ export function think(c: Ctx, f: Foe, dt: number): void {
     f.pushDelay -= dt;
     if (f.pushDelay < 0) { if (f.role === 'none') f.role = 'push'; f.wants = false; place(c, f); return; }
   }
-  if (f.type === 'rusher') thinkRusher(c, f, dt);
+  if (f.type === 'rusher') thinkRusher(c, f);
   else thinkShooter(c, f, dt);
 }
 
@@ -82,7 +88,7 @@ export function place(c: Ctx, f: Foe): void {
   }
   const tooFar = f.heroDist > far;
   if (c.covers.open(c, f, want, f.type === 'heavy' ? 0.8 : 1.6, f.type === 'sniper' || tooFar || !f.sees ? 26 : 6.5, f.type === 'sniper' ? 1 : 0)) {
-    const go = f.type === 'sniper' || tooFar || !f.sees || f.role === 'push';
+    const go = f.type === 'sniper' || tooFar || !f.sees || f.role === 'push' || f.role === 'flank';
     goTo(f, T.e.x, T.e.y, T.e.z, go ? f.cfg.run : f.cfg.combat, 0.25);
   } else goTo(f, c.hero.pos.x, c.hero.pos.y, c.hero.pos.z, f.cfg.run * 0.8, near + 1);
   f.moveLimit = f.type === 'sniper' ? 9 : 4.5;
@@ -110,11 +116,23 @@ const ready = (c: Ctx, f: Foe): boolean => f.cool <= 0 && f.heroDist < f.cfg.ran
 function thinkShooter(c: Ctx, f: Foe, dt: number): void {
   const g = f.cfg, s = c.covers.of(f), { rng } = c;
   switch (f.act) {
-    case 'move': {
-      if (f.blocked || f.actT > f.moveLimit || !s) { f.blocked = false; place(c, f); break; }
+    case 'move':
+    case 'dash': {
+      if (f.blocked || (f.act === 'move' && f.actT > f.moveLimit) || !s) { f.blocked = false; c.squad.release(f); place(c, f); break; }
       // The Runner went round: this cover is no longer any good.
-      if (!c.covers.shields(c, s)) { f.exposedT += dt; if (f.exposedT > 0.3) { place(c, f); break; } }
+      if (!c.covers.shields(c, s)) { f.exposedT += dt; if (f.exposedT > 0.3) { c.squad.release(f); place(c, f); break; } }
+      if (f.act === 'move' && g.hip) { // a burst on the way over, if there is a gap in the shooting
+        f.wants = ready(c, f) && f.sees && left(f) > 2;
+        if (f.token === 1) { f.shotN = f.shotsLeft = 0; f.speed = g.hip.speed; startAim(c, f, 'dash'); break; }
+      } else if (f.act === 'dash' && ((f.shotN > 0 && f.shotsLeft <= 0) || f.unseenT > 0.3)) {
+        c.squad.release(f);
+        f.cool = range(rng, g.rest) * f.fac.rest * pace(c);
+        f.speed = g.run;
+        f.moveLimit = 2 + left(f) / g.run * 1.9;
+        f.set('move');
+      }
       if (f.arrived) {
+        c.squad.release(f);
         halt(f);
         f.hideFor = range(rng, g.hide) * f.fac.hide * pace(c) * (f.role === 'hunt' ? 0.5 : 1);
         f.exposedT = 0;
@@ -175,11 +193,7 @@ function thinkShooter(c: Ctx, f: Foe, dt: number): void {
         if (f.type === 'gunner' && rng.next() < 0.35) f.blind = true; else { giveUp(c, f); break; }
       }
       if (f.actT >= need && (f.type === 'sniper' || Math.abs(angleDelta(f.aimYaw, f.heroYaw)) < 0.5)) {
-        f.shotsLeft = f.shotOf = Math.round(range(rng, g.shots));
-        f.shotN = 0;
-        f.shotT = 0;
-        f.missSide = missSide(c, f);
-        c.squad.brief(c, f);
+        openFire(c, f, g.shots);
         f.set('fire');
       }
       break;
@@ -203,13 +217,21 @@ function thinkShooter(c: Ctx, f: Foe, dt: number): void {
   }
 }
 
-function startAim(c: Ctx, f: Foe): void {
+function startAim(c: Ctx, f: Foe, act: 'aim' | 'dash' = 'aim'): void {
   f.aimAt.copy(c.hero.chest);
   // Come up looking a little to one side, then settle: the swing onto the target is the tell.
   const side = c.rng.sign() * 0.6;
   f.aimAt.x += Math.cos(f.heroYaw) * side;
   f.aimAt.z -= Math.sin(f.heroYaw) * side;
-  f.set('aim');
+  f.set(act);
+}
+/** The burst begins: how many, and how they will be aimed. */
+function openFire(c: Ctx, f: Foe, shots: readonly [number, number]): void {
+  f.shotsLeft = f.shotOf = Math.round(range(c.rng, shots));
+  f.shotN = 0;
+  f.shotT = 0;
+  f.missSide = missSide(c, f);
+  c.squad.brief(c, f);
 }
 function giveUp(c: Ctx, f: Foe): void {
   c.squad.release(f);
@@ -229,7 +251,7 @@ function missSide(c: Ctx, f: Foe): number {
 }
 
 /* ------------------------------------------------------------------ rushers */
-function thinkRusher(c: Ctx, f: Foe, dt: number): void {
+function thinkRusher(c: Ctx, f: Foe): void {
   const M = CFG.melee, { hero, rng } = c;
   switch (f.act) {
     case 'stalk': {
@@ -253,7 +275,7 @@ function thinkRusher(c: Ctx, f: Foe, dt: number): void {
         f.swung = false;
         f.anim?.play('melee');
         f.set('swing');
-      } else if (f.blocked || f.actT > 8) { f.cool = 1; backOff(c, f); }
+      } else if (f.blocked || f.actT > 8 || (f.arrived && f.heroDist > M.lunge)) { f.cool = 1; backOff(c, f); }
       break;
     }
     case 'swing':
@@ -265,7 +287,6 @@ function thinkRusher(c: Ctx, f: Foe, dt: number): void {
     default:
       f.set('stalk');
   }
-  void dt;
 }
 function backOff(c: Ctx, f: Foe): void {
   c.squad.release(f);
@@ -295,6 +316,14 @@ export function act(c: Ctx, f: Foe): void {
     case 'move':
       f.face = 'move'; f.aimW = 0.12; f.crouchW = 0;
       break;
+    case 'dash': {
+      f.face = 'hero'; f.aimW = 1; f.crouchW = 0;
+      const h = g.hip!, k = clamp01(f.actT / (h.windup * pace(c)));
+      threat = 0.25 + 0.6 * k;
+      if (k >= 1 && f.shotN === 0 && f.shotsLeft <= 0) openFire(c, f, h.shots);
+      trigger(c, f);
+      break;
+    }
     case 'hide': {
       const s = c.covers.of(f);
       if (s && !f.hasGoal) { f.face = 'yaw'; f.faceYaw = Math.atan2(s.dx, s.dz); } else f.face = 'hero';
@@ -329,13 +358,7 @@ export function act(c: Ctx, f: Foe): void {
     case 'fire': {
       f.face = 'hero'; f.aimW = 1; f.crouchW = 0;
       threat = 1;
-      f.shotT -= dt;
-      while (f.shotsLeft > 0 && f.shotT <= 0) {
-        // A friend in the line: wait a moment, then give it up rather than hold the turn.
-        if (!shoot(c, f)) { if (f.actT > 0.9) f.shotsLeft = 0; else f.shotT = 0.06; break; }
-        f.shotsLeft--;
-        f.shotT += g.interval;
-      }
+      trigger(c, f);
       if (f.shotsLeft <= 0) { if (f.type === 'sniper') laser(c, f, 0); f.set('hold'); }
       break;
     }
@@ -403,6 +426,18 @@ export function act(c: Ctx, f: Foe): void {
   if (f.type !== 'sniper' || f.act !== 'aim') { if (f.aware) track(c, f); pointAt(c, f); }
   f.threat = damp(f.threat, threat, 14, dt);
   pose(c, f);
+}
+
+/** Lets off whatever of the burst is due this frame. */
+function trigger(c: Ctx, f: Foe): void {
+  if (f.shotsLeft <= 0) return;
+  f.shotT -= c.dt;
+  while (f.shotsLeft > 0 && f.shotT <= 0) {
+    // A friend in the line: wait a moment, then give it up rather than hold the turn.
+    if (!shoot(c, f)) { if (f.actT > 1.2) { f.shotsLeft = 0; f.shotN ||= 1; } else f.shotT = 0.06; return; }
+    f.shotsLeft--;
+    f.shotT += f.cfg.interval;
+  }
 }
 
 /** Eases the body towards the posture asked for. */

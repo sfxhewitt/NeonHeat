@@ -202,7 +202,7 @@ describe('the squad', () => {
     let most = 0, still = 0, worst = 0;
     const covers = new Set<number>(), since = new Map<number, number>(), last = new Map<number, Vector3>();
     s.run(45, () => {
-      const busy = s.living.filter((f) => f.act === 'aim' || f.act === 'fire' || f.act === 'hold').length;
+      const busy = s.living.filter((f) => f.act === 'aim' || f.act === 'fire' || f.act === 'hold' || f.act === 'dash').length;
       most = Math.max(most, busy);
       for (const f of s.living) {
         if (f.act === 'hide') covers.add(f.cover);
@@ -231,6 +231,17 @@ describe('the squad', () => {
       expect(s.shotsBy.gunner).toBeGreaterThanOrEqual(4);
       expect(s.hurtTotal).toBe(0);
     }
+  });
+
+  it('somebody on the charge goes through a shop window, not round it', async () => {
+    const base = greybox(), s = await fight({ level: arena({ ...base, data: { ...base.data, spawns: [{ id: 'bar', pos: [-2, 0, 4.2], yaw: Math.PI }] } }, [['rusher']]) });
+    s.god = true;
+    s.pilot = stand(-2, -5);
+    s.run(8, () => (s.counts.glassBreak ?? 0) > 0);
+    expect(s.counts.glassBreak).toBe(1);
+    expect(s.living[0]!.act).toBe('rush');
+    s.run(4, () => (s.hitsBy.rusher ?? 0) > 0);
+    expect(s.hitsBy.rusher ?? 0).toBeGreaterThan(0);
   });
 
   it('rushers reach a Runner who stands still, and hit; the sniper shows his laser first', async () => {
@@ -290,8 +301,10 @@ describe('the director', () => {
     expect([...(s.physics as FakePhysics).movers.keys()]).toEqual([0]);
     expect((s.physics as FakePhysics).ragdolls).toHaveLength(0);
     s.place(at.pos, at.yaw);
-    s.pilot = fighter(EXPERT);
     s.god = true;
+    s.pilot = stand(0, 3); // in through the door again, and only then the shooting
+    s.run(8, () => gates.length === 3);
+    s.pilot = fighter(EXPERT);
     s.run(90, () => (s.counts.encounterClear ?? 0) > 0);
     expect(s.counts.encounterClear).toBe(1);
     expect(gates).toEqual([false, true, false, true]);

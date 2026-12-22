@@ -7,3 +7,8 @@ playwright-report
 .DS_Store
 .vite
 .claude/worktrees/
+
+# Blender and Python scratch
+__pycache__/
+*.pyc
+*.so

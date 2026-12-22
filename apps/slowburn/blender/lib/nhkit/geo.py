@@ -275,9 +275,10 @@ def box(size, bevel=0.012):
 
 
 # ---------------------------------------------------------------- 2D profiles
-def profile(pts, closed=False, bevel=0.0, smooth=35.0):
+def profile(pts, closed=False, bevel=0.0, smooth=35.0, wrap=True):
     """Polyline -> points, normals (right of travel: outwards for anticlockwise loops), inset direction, length, segments.
-    Convex corners sharper than `smooth` degrees get a bevel; the rest are smoothed or left crisp."""
+    Convex corners sharper than `smooth` degrees get a bevel; the rest are smoothed or left crisp. wrap=False starts a new
+    patch after every bevel, so that long outlines do not unwrap into one endless strip."""
     p = np.asarray(pts, float)[:, :2]
     keep = np.linalg.norm(p - np.roll(p, 1, 0), axis=1) > 1e-6
     keep[0] = keep[0] or not closed
@@ -306,6 +307,8 @@ def profile(pts, closed=False, bevel=0.0, smooth=35.0):
             c = min(bevel, 0.4 * ln[a], 0.4 * ln[b])
             put(p[i] - d[a] * c, nr[a], nr[a], False)
             put(p[i] + d[b] * c, nr[b], nr[b], False)
+            if not wrap:
+                put(p[i] + d[b] * c, nr[b], nr[b], True)
         else:
             put(p[i], nr[a], m, False)
             put(p[i], nr[b], m, True)
@@ -359,7 +362,8 @@ def prism(outline, depth, holes=(), bevel=0.012, smooth=35.0, caps='both', rows=
         lp = np.asarray(loop, float)[:, :2]
         if (_area(lp) > 0) == (k > 0):
             lp = lp[::-1]
-        P, N, I, L, segs = profile(lp, True, bevel, smooth)
+        around = np.linalg.norm(lp - np.roll(lp, 1, 0), axis=1).sum()
+        P, N, I, L, segs = profile(lp, True, bevel, smooth, wrap=around < 3.0)
         q = P - I * b
         m = len(P)
         z = [(q, 0.0, (0, 0, -1.0)), (P, b, None)] if b > 0 else [(P, 0.0, None)]

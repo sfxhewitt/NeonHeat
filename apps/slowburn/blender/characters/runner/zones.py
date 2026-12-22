@@ -25,3 +25,10 @@ class Z:
     COLLAR = 20
     CUFF = 21
     FLAP = 22
+    PACKW = 23      # pack lid: white hard shell
+    PACKG = 24      # pack tray, guards, bezel: graphite
+    PEAK = 25       # translucent rain peak
+    PEAKE = 26      # its lit edge
+    CAPE = 27       # storm yoke
+    WAIST = 28      # waist casing
+    MESH = 29       # vent mesh, foam

@@ -313,6 +313,8 @@ def plaster():
     c = desat(s["a"], 0.0)
     warmth = (c[..., 0] - c[..., 2]) / np.maximum(luma(c), 1e-3)
     flake = blur(smooth(0.22, 0.34, blur(warmth, 1.0)), 0.8)  # the scan's bare patches are the warm ones
+    big = blur(flake, 26)  # the widest ones would be recognised every 2.6 m: let them half heal
+    flake = flake * smooth(0.80, 0.42, big)
     a = grey(s["a"], 0.30, 0.10, NEUTRAL, k=1.0, sigma=260)
     m = luma(grey(b["a"], 1.0, 0.0, k=1.2, sigma=120))
     a = a * (0.8 + 0.2 * m)[..., None]
@@ -336,7 +338,8 @@ def plaster():
     wet = damp(85)
     r = r - 0.24 * wet
     a = a * (1 - 0.20 * wet)[..., None]
-    s["p"], s["q"] = s["p"] * 0.9 + b["p"] * 0.30, s["q"] * 0.9 + b["q"] * 0.30
+    soft = 0.9 * (1 - 0.6 * smooth(0.10, 0.40, big))
+    s["p"], s["q"] = s["p"] * soft + b["p"] * 0.30, s["q"] * soft + b["q"] * 0.30
     s["a"], s["r"] = a, r
     return add_height(s, -0.0009 * flake - 0.0010 * blur(crack, 1.0), M)
 
@@ -407,11 +410,11 @@ def metal_brushed():
     line = unit(line + 0.6 * spectral(122, 0.9, 2, 1000, ax=0.03, ay=1.0))
     a = np.ones((S, S, 3), f32) * np.array([0.500, 0.520, 0.556], f32) * (1 + 0.045 * line)[..., None]
     wipe = norm01(scan("Metal055A")["r"], 2, 99)  # cloth marks
-    film = damp(124, beta=2.7)
-    band = damp(127, hi=120) * norm01(spectral(128, 1.8, 3, 200, ax=0.10, ay=1.0))
+    film = smooth(-1.8, 2.2, spectral(124, 3.0, 3, 60, ax=0.55, ay=1.0))  # breath and grease: slow and faint, metal shows everything
+    band = norm01(spectral(128, 1.8, 3, 200, ax=0.05, ay=1.0))
     scr = scratches(125, 110, length=(0.02, 0.18), width=(0.7, 1.4), angle=0.0, spread=0.5)
-    r = 0.21 + 0.050 * line + 0.15 * film + 0.13 * wipe + 0.08 * band + 0.12 * scr
-    a = a * (1 - 0.08 * film)[..., None] * (1 + 0.12 * scr)[..., None]
+    r = 0.255 + 0.045 * line + 0.055 * film + 0.045 * wipe + 0.05 * band + 0.12 * scr
+    a = a * (1 - 0.05 * film)[..., None] * (1 + 0.12 * scr)[..., None]
     s = flat_surface()
     s["a"], s["r"] = np.clip(a, 0, 0.75), r
     s["q"] = 0.030 * line
@@ -480,13 +483,13 @@ def brass():
     s = scan("Metal048C")
     M = 1.2
     line = spectral(151, 0.8, 2, 900, ax=0.02, ay=1.0)
-    tarn = damp(152, beta=2.0, hi=600)
+    tarn = smooth(-1.6, 2.2, spectral(152, 2.5, 3, 300, ax=0.7, ay=1.0))
     pit = smooth(0.5, 0.9, norm01(s["r"], 1, 99.7))
     a = np.ones((S, S, 3), f32) * np.array([0.69, 0.462, 0.190], f32) * (1 + 0.03 * line)[..., None]
-    a = mix(a, np.array([0.40, 0.235, 0.095], f32), tarn * 0.5)
+    a = mix(a, np.array([0.40, 0.235, 0.095], f32), tarn * 0.36)
     a = mix(a, np.array([0.13, 0.095, 0.060], f32), pit * 0.6)
     wipe = norm01(scan("Metal055A")["r"], 2, 99)
-    r = 0.13 + 0.035 * line + 0.13 * tarn + 0.12 * wipe + 0.25 * pit
+    r = 0.185 + 0.035 * line + 0.065 * tarn + 0.05 * wipe + 0.22 * pit
     scr = scratches(154, 140, length=(0.02, 0.14), width=(0.7, 1.3))
     r = r + 0.12 * scr
     s = flat_surface()
@@ -597,7 +600,7 @@ def tiles():
     u, v, d = un["u"], un["v"], un["d"]
     edge = np.exp(-np.maximum(d, 0) / 0.0040)
     fine = spectral(204, 1.6, 8, 120)
-    a = np.ones((S, S, 3), f32) * np.array([0.440, 0.458, 0.468], f32) * (1 + 0.050 * tone + 0.015 * fine - 0.14 * edge)[..., None]
+    a = np.ones((S, S, 3), f32) * np.array([0.425, 0.445, 0.456], f32) * (1 + 0.075 * tone + 0.015 * fine - 0.14 * edge)[..., None]
     # crazing: one tile in six, fine and pale
     f, _, _ = worley(205, 96, jitter=1.0, k=2)
     old = per_unit(un, 206) > 0.66
@@ -638,21 +641,22 @@ def tiles():
 # ------------------------------------------------------------------ soft
 @recipe
 def velvet():
-    """Velvet, nap running down, stroked here and there. Where the pile leans in it catches light, where it leans away it goes dark."""
+    """Velvet, nap running down, stroked here and there. Where the pile leans in it catches light, where it leans away it goes dark.
+    Quiet on purpose: curtains and seats bring their own folds."""
     M = 1.4
-    big = spectral(221, 4.4, 3, 20, ax=1.2, ay=0.6)
-    z = unit(big + 0.30 * spectral(222, 2.6, 8, 90, ax=1.4, ay=0.5))
+    big = spectral(221, 4.0, 5, 24, ax=1.25, ay=0.6)
+    z = unit(big + 0.35 * spectral(222, 2.4, 10, 160, ax=1.5, ay=0.5))
     lean = np.tanh(0.8 * z)
     pile = spectral(225, 0.4, 160, 1000, ax=1.6, ay=0.5)
-    nap = spectral(226, 1.4, 30, 400, ax=1.8, ay=0.35)
+    nap = spectral(226, 1.2, 30, 500, ax=1.8, ay=0.30)
     a = np.ones((S, S, 3), f32) * np.array([0.080, 0.080, 0.087], f32)
-    a = a * np.exp(0.40 * lean + 0.10 * pile + 0.05 * nap)[..., None]
-    r = 0.64 - 0.12 * lean + 0.04 * pile
+    a = a * np.exp(0.26 * lean + 0.12 * pile + 0.09 * nap)[..., None]
+    r = 0.62 - 0.08 * lean + 0.04 * pile + 0.02 * nap
     s = flat_surface()
     s["a"], s["r"] = np.clip(a, 0.015, 0.4), r
-    p, q = slopes(0.0060 * big, M)
-    s["p"] = np.clip(p, -0.25, 0.25) + 0.05 * pile + 0.012 * nap
-    s["q"] = np.clip(q, -0.25, 0.25) + 0.13 * lean + 0.04 * np.roll(pile, 5, 0)
+    p, q = slopes(0.0024 * big, M)
+    s["p"] = np.clip(p, -0.2, 0.2) + 0.06 * pile + 0.022 * nap
+    s["q"] = np.clip(q, -0.2, 0.2) + 0.07 * lean + 0.05 * np.roll(pile, 5, 0)
     return s
 
 

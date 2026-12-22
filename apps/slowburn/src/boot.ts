@@ -67,8 +67,9 @@ export async function boot(createAudio: (baseUrl: string) => AudioApi): Promise<
     loadJson<ExtraBones>(`${base}characters/runner.json`).catch(() => undefined),
     render.init(),
     physics.init(),
-    audio.load('title').catch(() => undefined),
   ]);
+  // Sound can only decode after the first tap on a phone, so nothing ever waits for it.
+  void audio.load('title').catch(() => undefined);
   const fx = createFx(render, bus);
   await fx.init();
   ui.setLoading(0.1, '');

@@ -4,7 +4,7 @@
  * limbs lag, overshoot and get whipped about by the next hit: a stunt performer, not a dropped coat and not a statue.
  */
 import { tuning, PARTS, PART_COUNT, partIndex } from './skeleton';
-import { qaxis, qfromTo, qmul, qrot, qrotInv, RAD, smoothstep } from './vec';
+import { RAD, len3, qaxis, qfromTo, qmul, qrot, qrotInv, smoothstep } from './vec';
 import type { Rng } from '../core/math';
 
 const T = tuning.acting;
@@ -74,7 +74,7 @@ function euler(o: Float64Array, part: number, flex: number, side: number, twist:
  */
 export function perform(a: Act, Q: Float64Array, vx: number, vy: number, vz: number, spin: number, air: number, land: number): void {
   const o = a.target;
-  const speed = Math.hypot(vx, vy, vz), inv = speed > 0.01 ? 1 / speed : 0;
+  const speed = len3(vx, vy, vz), inv = speed > 0.01 ? 1 / speed : 0;
   const flying = smoothstep(0, T.airborne, air);
   const stream = smoothstep(T.streamSpeed[0]!, T.streamSpeed[1]!, speed) * flying;
   const fall = smoothstep(T.fallSpeed[0]!, T.fallSpeed[1]!, -vy) * flying;
@@ -191,7 +191,7 @@ export function slump(a: Act): void {
 
 /** Points a limb whose rest axis is (ax, ay, az) along D, rolled about itself. */
 function limb(o: Float64Array, part: number, ax: number, ay: number, az: number, roll: number): void {
-  const l = Math.hypot(D[0]!, D[1]!, D[2]!) || 1;
+  const l = len3(D[0]!, D[1]!, D[2]!) || 1;
   qfromTo(qb, 0, ax, ay, az, D[0]! / l, D[1]! / l, D[2]! / l);
   if (roll !== 0) {
     qaxis(qa, 0, ax, ay, az, roll * RAD);

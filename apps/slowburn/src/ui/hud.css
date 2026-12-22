@@ -28,7 +28,7 @@
 .sb-call { left: var(--l); top: calc(var(--t) + 48 * var(--u)); width: calc(292 * var(--u)); opacity: 0; transform: translateX(calc(-10 * var(--u))); transition: opacity 0.4s, transform 0.4s; }
 .sb-call.is-on { opacity: 1; transform: none; transition-duration: 0.2s; }
 /* While someone is talking, the light also falls off from the left edge behind the words. */
-.sb-hud .sb-call::before { content: ''; position: absolute; z-index: -1; left: calc(-1 * var(--l)); top: calc(-22 * var(--u)); bottom: calc(-26 * var(--u)); width: calc(var(--l) + 372 * var(--u)); background: linear-gradient(90deg, rgb(5 6 13 / 0.76), rgb(5 6 13 / 0.62) 58%, transparent); -webkit-mask: linear-gradient(transparent, #000 26%, #000 74%, transparent); mask: linear-gradient(transparent, #000 26%, #000 74%, transparent); }
+.sb-hud .sb-call::before { content: ''; position: absolute; z-index: -1; left: calc(-1 * var(--l)); top: calc(-46 * var(--u)); bottom: calc(-50 * var(--u)); width: calc(var(--l) + 430 * var(--u)); background: radial-gradient(100% 50% at 0 50%, rgb(5 6 13 / 0.8), rgb(5 6 13 / 0.7) 40%, rgb(5 6 13 / 0.36) 68%, rgb(5 6 13 / 0.1) 88%, transparent); }
 .sb-call__who { display: flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(13.5 * var(--u)); line-height: 1.2; text-shadow: var(--glass-text); }
 .sb-call__who .sb-mark { width: calc(9 * var(--u)); height: calc(9 * var(--u)); filter: drop-shadow(0 0 1px var(--night)); }
 .sb-call p { margin-top: calc(3 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.34; text-wrap: pretty; text-shadow: var(--glass-text); }
@@ -127,20 +127,26 @@
 .sb-slow__glow { inset: calc(-20 * var(--k)); border-radius: 50%; background: radial-gradient(closest-side, rgb(255 180 90 / 0.62), rgb(255 122 47 / 0.3) 45%, transparent); transition: opacity 0.16s; will-change: opacity; }
 .sb-slow__wave { inset: calc(2 * var(--k)); border-radius: 50%; border: calc(2 * var(--k)) solid var(--ember); will-change: transform, opacity; }
 .sb-slow__in { inset: 0; transition: transform 0.08s; will-change: transform; }
-.sb-slow__track, .sb-ring { inset: calc(-14 * var(--k)); width: calc(112 * var(--k)); height: calc(112 * var(--k)); }
-.sb-slow__track circle { fill: none; stroke: rgb(242 244 255 / 0.26); stroke-width: 1.4; }
+.sb-ring { position: absolute; }
+.sb-ring__track, .sb-ring__turn svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sb-ring__track circle { fill: none; stroke: rgb(242 244 255 / 0.26); stroke-width: 1.4; }
 .sb-ring__half { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; }
 .sb-ring__half.is-r { left: 50%; }
 .sb-ring__half.is-l { left: 0; }
 .sb-ring__turn { position: absolute; top: 0; width: 200%; height: 100%; will-change: transform; }
 .sb-ring__half.is-r .sb-ring__turn { left: -100%; }
 .sb-ring__half.is-l .sb-ring__turn { left: 0; }
-.sb-ring__turn svg { width: 100%; height: 100%; }
 .sb-ring path { fill: none; }
 .sb-ring .halo { stroke: var(--deep); stroke-width: 7; opacity: 0.6; filter: blur(3px); }
 .sb-ring .core { stroke: var(--ember); stroke-width: 3; }
 .sb-ring__arm { position: absolute; inset: 0; will-change: transform; }
-.sb-ring__head { position: absolute; left: calc(50% - 4 * var(--k)); top: calc(13 * var(--k)); width: calc(8 * var(--k)); height: calc(8 * var(--k)); border-radius: 50%; background: var(--hot); box-shadow: 0 0 calc(6 * var(--k)) calc(1.5 * var(--k)) var(--ember), 0 0 calc(16 * var(--k)) calc(4 * var(--k)) rgb(255 122 47 / 0.8); }
+.sb-ring__head { position: absolute; left: calc(50% - 4 * var(--k)); top: calc(var(--head) - 4 * var(--k)); width: calc(8 * var(--k)); height: calc(8 * var(--k)); border-radius: 50%; background: var(--hot); box-shadow: 0 0 calc(6 * var(--k)) calc(1.5 * var(--k)) var(--ember), 0 0 calc(16 * var(--k)) calc(4 * var(--k)) rgb(255 122 47 / 0.8); }
+.sb-ring.is-button { inset: calc(-14 * var(--k)); width: calc(112 * var(--k)); height: calc(112 * var(--k)); }
+.sb-ret .sb-ring.is-centre { left: calc(-75 * var(--u)); top: calc(-75 * var(--u)); width: calc(150 * var(--u)); height: calc(150 * var(--u)); will-change: transform, opacity; }
+.sb-ring.is-centre .core { stroke-width: 2; }
+.sb-ring.is-centre .halo { stroke-width: 5; opacity: 0.45; }
+.sb-ring.is-centre .sb-ring__track circle { stroke: rgb(242 244 255 / 0.2); stroke-width: 1; }
+.sb-ring.is-centre .sb-ring__head { scale: 0.8; }
 .sb-slow__flame { left: 50%; top: 50%; width: calc(48 * var(--k)); height: calc(48 * var(--k)); margin: calc(-24 * var(--k)) 0 0 calc(-24 * var(--k)); fill: none; }
 .sb-slow__flame path { stroke: var(--hot); stroke-width: 2; stroke-linejoin: round; }
 .sb-slow__flame .in { fill: var(--ember); stroke: none; opacity: 0.9; }
@@ -149,7 +155,7 @@
 .sb-slow.is-out .sb-slow__flame { opacity: 0.38; }
 .sb-slow.is-out .sb-slow__flame .in { opacity: 0; }
 .sb-slow.is-full .sb-ring .core { stroke: #ffc67d; }
-.sb-slow.is-denied .sb-slow__track circle { stroke: var(--red); stroke-width: 2.6; }
+.sb-slow.is-denied .sb-ring__track circle { stroke: var(--red); stroke-width: 2.6; }
 .sb-slow__aim { inset: 0; will-change: transform, opacity; }
 .sb-slow__aim svg { position: absolute; left: 50%; top: calc(-15 * var(--k)); width: calc(20 * var(--k)); height: calc(12 * var(--k)); margin-left: calc(-10 * var(--k)); fill: none; stroke: var(--hot); stroke-width: 3; filter: drop-shadow(0 0 1px var(--night)) drop-shadow(0 0 4px var(--deep)); }
 
@@ -159,7 +165,6 @@
 .sb-gun__pic svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: translateX(calc(16 * var(--k))); transition: opacity 0.12s, transform 0.12s; }
 .sb-gun__pic svg.is-on { opacity: 1; transform: none; transition: opacity 0.18s 0.05s, transform 0.26s 0.05s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .sb-gun__svg .solid { fill: var(--pearl); fill-opacity: 0.94; }
-.sb-gun__svg .gap { fill: none; stroke: rgb(5 6 13 / 0.9); stroke-width: 3.4; }
 .sb-gun__svg .cut { fill: none; stroke: rgb(5 6 13 / 0.82); stroke-width: 1.6; }
 .sb-gun__pic { filter: drop-shadow(0 0 1px rgb(5 6 13 / 0.9)) drop-shadow(0 0 4px rgb(5 6 13 / 0.5)); }
 .sb-gun__mag { right: 0; bottom: calc(1 * var(--k)); width: calc(72 * var(--k)); height: calc(2.4 * var(--k)); overflow: hidden; background: rgb(242 244 255 / 0.2); }
@@ -181,8 +186,8 @@
 .sb-fan__band path { fill: rgb(5 6 13 / 0.78); }
 .sb-fan__band .rim { fill: none; stroke: var(--ember); stroke-width: 1.6; }
 .sb-fan.is-open .sb-fan__band { opacity: 1; transform: none; }
-.is-left .sb-fan__band { transform: scale(-0.9, 0.9) rotate(9deg); }
-.is-left .sb-fan.is-open .sb-fan__band { transform: scaleX(-1); }
+.is-lefty .sb-fan__band { transform: scale(-0.9, 0.9) rotate(9deg); }
+.is-lefty .sb-fan.is-open .sb-fan__band { transform: scaleX(-1); }
 .sb-fan__item { position: absolute; left: calc(-40 * var(--k)); top: calc(-20 * var(--k)); width: calc(80 * var(--k)); height: calc(40 * var(--k)); display: grid; justify-items: center; align-content: center; gap: calc(2 * var(--k)); opacity: 0; transform: scale(0.5); transition: opacity 0.12s, transform 0.14s; }
 .sb-fan.is-open .sb-fan__item { opacity: 0.74; transform: translate(var(--x), var(--y)); transition: opacity 0.14s var(--d), transform 0.24s var(--d) cubic-bezier(0.2, 1.1, 0.3, 1); }
 .sb-fan__item svg { width: calc(62 * var(--k)); height: calc(27.6 * var(--k)); }
@@ -201,11 +206,13 @@
 .sb-pausebtn { right: calc(var(--r) - 15px); top: calc(var(--t) + 10 * var(--u) - 25px); width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; gap: calc(5 * var(--u)); }
 .sb-pausebtn i { width: calc(3.4 * var(--u)); height: calc(17 * var(--u)); background: var(--pearl); opacity: 0.86; box-shadow: 0 0 3px rgb(5 6 13 / 0.8); }
 
-.is-left .sb-slow, .is-left .sb-gun { right: auto; left: var(--l); }
-.is-left .sb-gun__pic, .is-left .sb-gun__mag, .is-left .sb-gun__name { right: auto; left: 0; }
-.is-left .sb-gun__ammo { right: auto; left: calc(82 * var(--k)); align-items: flex-start; }
-.is-left .sb-firebtn { right: auto; left: calc(var(--l) + 110 * var(--k)); }
-.is-left .sb-body { left: auto; right: calc(var(--r) + 128 * var(--k)); }
+.is-lefty .sb-slow, .is-lefty .sb-gun { right: auto; left: var(--l); }
+.is-lefty .sb-gun__pic, .is-lefty .sb-gun__mag, .is-lefty .sb-gun__name { right: auto; left: 0; }
+.is-lefty .sb-gun__ammo { right: auto; left: calc(82 * var(--k)); align-items: flex-start; }
+.is-lefty .sb-gun__pic { transform: scaleX(-1); }
+.is-lefty .sb-gun__mag i { transform-origin: 0 50%; }
+.is-lefty .sb-firebtn { right: auto; left: calc(var(--l) + 110 * var(--k)); }
+.is-lefty .sb-body { left: auto; right: calc(var(--r) + 128 * var(--k)); }
 
 /* ---------------------------------------------------------------- Slowburn: the rest of the HUD holds its breath */
 .is-slow .sb-calm { opacity: 0.2; }
@@ -262,4 +269,6 @@
 .is-touch:is(.is-burn, .is-dive) .sb-hints__text { right: calc(var(--r) + 108 * var(--k)); bottom: calc(var(--b) + 56 * var(--k)); }
 .is-touch.is-swap .sb-hints__text { right: calc(var(--r) + 92 * var(--k)); bottom: calc(var(--b) + 206 * var(--k)); }
 .sb-hints:is(.is-mouse, .is-pad) .sb-hints__text { left: 50%; bottom: calc(var(--b) + 60 * var(--u)); transform: translateX(-50%); }
-.is-left .is-touch.is-move .sb-ghost.is-left { left: auto; right: calc(var(--r) + 108 * var(--k)); }
+/* Left-handed: the lesson is the same, seen in a mirror. */
+.is-lefty .sb-hints, .is-lefty .sb-hints__text { transform: scaleX(-1); }
+.is-lefty .is-touch:is(.is-shoot, .is-juggle) .sb-hints__text { transform: translateX(-50%) scaleX(-1); }

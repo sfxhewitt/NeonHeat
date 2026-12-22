@@ -5,9 +5,11 @@ import {
 } from 'three';
 import rig from '../../content/rig.json';
 import { loadCharacter, type CharacterAsset } from '../assets/load';
+import { CFG } from './config';
 import type { CharacterView, ModelId, Vec3Tuple, WorldPose } from '../core/contracts';
 import type { LightField } from './field';
 import { SKIN_HEAD } from './glsl/skin';
+import { simplify } from './lod';
 import type { Materials, PassMaterials, Registry } from './materials';
 import type { Shared } from './shared';
 
@@ -30,7 +32,9 @@ interface Piece {
   /** 0 = always worn, 1..4 = only by outfit kit - 1. */
   kit: number;
   mesh: Mesh;
-  geo: InstancedBufferGeometry;
+  /** Full shape, then the mirror's and the shadow's: all drawn for the same bodies. */
+  geos: InstancedBufferGeometry[];
+  count: number;
   rows: InstancedBufferAttribute;
 }
 interface Model {
@@ -230,23 +234,30 @@ export class Bodies {
       if (skinned) this.remap(src as SkinnedMesh, names);
       else g.applyMatrix4(src.matrixWorld);
       for (const [kit, index] of splitKits(g)) {
-        const geo = new InstancedBufferGeometry();
-        geo.setIndex(index);
-        for (const k of ['position', 'normal', 'tangent', 'uv', 'skinIndex', 'skinWeight']) {
-          const a = g.getAttribute(k);
-          if (a) geo.setAttribute(k, a);
-        }
         const rows = new InstancedBufferAttribute(new Float32Array(ROWS), 1);
         rows.setUsage(DynamicDrawUsage);
-        geo.setAttribute('iRow', rows);
-        geo.instanceCount = 0;
-        const mesh = new Mesh(geo);
+        const instanced = (from: BufferGeometry, idx: BufferAttribute | null): InstancedBufferGeometry => {
+          const geo = new InstancedBufferGeometry();
+          geo.setIndex(idx);
+          for (const k of ['position', 'normal', 'tangent', 'uv', 'skinIndex', 'skinWeight']) {
+            const at = from.getAttribute(k);
+            if (at) geo.setAttribute(k, at);
+          }
+          geo.setAttribute('iRow', rows);
+          geo.instanceCount = 0;
+          return geo;
+        };
+        const full = instanced(g, index);
+        const mirror = simplify(g, index, CFG.body.lod[0], true);
+        const shade = simplify(g, index, CFG.body.lod[1], false);
+        const geos = [full, instanced(mirror, mirror.getIndex()), instanced(shade, shade.getIndex())];
+        const mesh = new Mesh<BufferGeometry>(full);
         mesh.name = `${id}:${src.name}${kit ? `:${kit}` : ''}`;
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
-        this.reg.add(mesh, src.name === 'glow' ? lit : mats);
+        this.reg.add(mesh, src.name === 'glow' ? lit : mats, { shapes: { mirror: geos[1], depth: geos[2], ground: geos[2] } });
         this.scene.add(mesh);
-        pieces.push({ name: src.name, kit, mesh, geo, rows });
+        pieces.push({ name: src.name, kit, mesh, geos, count: 0, rows });
       }
     }
     const m: Model = {
@@ -277,7 +288,7 @@ export class Bodies {
   update(eye: PerspectiveCamera): void {
     _f.setFromProjectionMatrix(_m.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
     for (const m of this.ready) {
-      for (const p of m.pieces) p.geo.instanceCount = 0;
+      for (const p of m.pieces) p.count = 0;
       for (const v of m.views) {
         if (!v.visible || !v.object.visible || v.dissolved >= 0.995) continue;
         v.sync();
@@ -288,12 +299,13 @@ export class Bodies {
         const hide = m.asset.file.variants?.[v.variant]?.hide;
         for (const p of m.pieces) {
           if ((p.kit > 0 && p.kit !== v.variant + 1) || hide?.includes(p.name)) continue;
-          (p.rows.array as Float32Array)[p.geo.instanceCount++] = v.row;
+          (p.rows.array as Float32Array)[p.count++] = v.row;
         }
       }
       for (const p of m.pieces) {
-        p.mesh.visible = p.geo.instanceCount > 0;
-        p.rows.needsUpdate = true;
+        for (let i = 0; i < p.geos.length; i++) p.geos[i]!.instanceCount = p.count;
+        p.mesh.visible = p.count > 0;
+        if (p.count > 0) p.rows.needsUpdate = true;
       }
     }
     this.texture.needsUpdate = true;

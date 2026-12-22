@@ -766,7 +766,7 @@ class Level(Fixtures):
         self.views[name] = dict(cam=G.vec(cam), target=G.vec(target), fov=fov, hero=hero)
 
     # ------------------------------------------------------------ results
-    def preview(self, cam, target=None, out=None, w=960, h=440, spp=32, fov=52, hero=None, clean=False):
+    def preview(self, cam, target=None, out=None, w=960, h=440, spp=24, fov=52, hero=None, clean=False):
         """Path-traced picture with the game's materials, plus fog, halos, shafts and bloom painted on. cam may be a view name."""
         from . import preview
         if isinstance(cam, str):
@@ -775,7 +775,7 @@ class Level(Fixtures):
             cam, target, fov, hero = v['cam'], v['target'], v['fov'], hero or v['hero']
         return preview.render(self, cam, target, out, w, h, spp, fov, hero, clean)
 
-    def walkthrough(self, names=None, out=None, w=640, h=294, spp=20, cols=2):
+    def walkthrough(self, names=None, out=None, w=640, h=294, spp=16, cols=2):
         """Contact sheet of the saved views (or of (cam, target) pairs)."""
         from . import preview
         return preview.walkthrough(self, names or list(self.views), out or f'/tmp/nh/{self.id}/walk.png', w, h, spp, cols)
@@ -809,13 +809,13 @@ class Level(Fixtures):
                         print(self.preview(n))
                     else:
                         print(self.preview(n, out=f'/tmp/nh/{self.id}/{n}_look.png', w=480, h=220, spp=16))
-            elif c == 'clay':
+            elif c in ('clay', 'game'):
                 from . import preview
                 names = []
                 while a and a[0] in self.views:
                     names.append(a.pop(0))
                 for n in names or list(self.views):
-                    print(preview.clay(self, n))
+                    print(getattr(preview, c)(self, n))
             elif c in ('baked', 'light'):
                 from . import preview
                 names = []
@@ -826,7 +826,7 @@ class Level(Fixtures):
             elif c in ('none', 'draft', 'mid', 'final'):
                 self.build(c)
             else:
-                raise SystemExit(f'{c}? use: plan | clay | look | view | baked | light [{" ".join(self.views)}] | walk | none | draft | mid | final')
+                raise SystemExit(f'{c}? use: plan | clay | look | view | game | baked | light [{" ".join(self.views)}] | walk | none | draft | mid | final')
 
 
 def _quad(w, h):

@@ -2,7 +2,7 @@
  * What every effect shares: one set of uniforms, the fx clock, our own copy of recent flashes (so smoke and debris light
  * up with the guns), the brightest neon tubes near the camera for reflections, the key light, and the ground below.
  */
-import { DataTexture, FloatType, NearestFilter, RedFormat, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { DataTexture, FloatType, NearestFilter, Quaternion, RedFormat, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
 import type { LevelData, RenderApi, TimeState, Vec3Tuple } from '../core/contracts';
 import { FLASHES, TUBES } from './glsl';
 import { Ground } from './ground';
@@ -32,6 +32,9 @@ interface Lamp {
 
 const _d = new Vector3();
 const _s = new Vector2();
+const _q = new Quaternion();
+/** Size of a pooled light squared: how the renderer softens its falloff close up. */
+const SOURCE = 0.12;
 
 export class Env {
   /** Fx clock: world seconds since the last rebase (kept small so floats stay sharp). */
@@ -116,9 +119,28 @@ export class Env {
     for (const l of this.lamps) if (l.neon === id) l.on = false;
   }
 
-  /** Lights the world through the renderer and our own particles through uniforms. */
-  flash(pos: Vector3, color: Vec3Tuple, intensity: number, range: number, life: number, world = true): void {
-    if (world) this.render.lights.flash(pos, color, intensity, range, life);
+  /** Metres from p to the nearest wall, floor or counter, at most `far`. */
+  clearance(p: Vector3, far = 3): number {
+    let best = far;
+    for (const c of this.level?.colliders ?? []) {
+      _d.set(p.x - c.c[0], p.y - c.c[1], p.z - c.c[2]);
+      if (Math.abs(_d.x) > far + c.h[0] + c.h[1] + c.h[2] || Math.abs(_d.z) > far + c.h[0] + c.h[1] + c.h[2]) continue;
+      if (c.q) _d.applyQuaternion(_q.set(-c.q[0], -c.q[1], -c.q[2], c.q[3]));
+      const x = Math.max(0, Math.abs(_d.x) - c.h[0]), y = Math.max(0, Math.abs(_d.y) - c.h[1]), z = Math.max(0, Math.abs(_d.z) - c.h[2]);
+      const d = Math.sqrt(x * x + y * y + z * z);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  /**
+   * Lights the world through the renderer and our own particles through uniforms. `cap` is the brightest it may make the
+   * surface next to it: a flash an arm's length from a counter must not burn the counter white.
+   */
+  flash(pos: Vector3, color: Vec3Tuple, intensity: number, range: number, life: number, cap = 3): void {
+    const d = this.clearance(pos);
+    intensity = Math.min(intensity, cap * (d * d + SOURCE));
+    if (intensity > 0.02) this.render.lights.flash(pos, color, intensity, range, life);
     let slot = this.flashes[0]!;
     let worst = Infinity;
     for (const f of this.flashes) {
@@ -157,7 +179,7 @@ export class Env {
       const n = (this.now - f.born) / f.life;
       const k = n >= 0 && n < 1 ? (1 - n) * (1 - n) : 0;
       fp[i]!.set(f.pos.x, f.pos.y, f.pos.z, 1 / (f.range * f.range));
-      fc[i]!.set(f.r * k, f.g * k, f.b * k, 0.05);
+      fc[i]!.set(f.r * k, f.g * k, f.b * k, SOURCE);
     }
     this.pickLamps();
   }

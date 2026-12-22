@@ -40,7 +40,7 @@ interface Pop {
 const SPOTS: readonly (readonly [number, number])[] = [[0, -1], [0, -2.15], [0, 1.2], [1, -0.7], [-1, -0.7], [1, 0.5], [-1, 0.5], [0, -3.3], [0, 2.3], [1.4, -1.8], [-1.4, -1.8]];
 
 export class Pops {
-  readonly el = html('<div class="sb-pops"></div>');
+  readonly el = html('<div class="sb-pops" aria-hidden="true"></div>');
   project: Project | null = null;
   /** Where the score is, in app pixels. */
   readonly target = { x: 800, y: 28 };

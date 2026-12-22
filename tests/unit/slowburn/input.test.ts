@@ -3,6 +3,7 @@ import type { InputFrame } from '../../../apps/slowburn/src/core/contracts';
 import { Desk } from '../../../apps/slowburn/src/input/desk';
 import { Gestures, lookGain } from '../../../apps/slowburn/src/input/gestures';
 import { toApp, toClient } from '../../../apps/slowburn/src/input/screen';
+import { DEFAULTS, parseSettings } from '../../../apps/slowburn/src/ui/settings';
 
 const W = 956;
 const H = 440;
@@ -540,5 +541,15 @@ describe('desk', () => {
     f = empty();
     d.samplePad(pad([0, 0, 0, 0], [4, 7]), 1 / 60, f);
     expect(f).toMatchObject({ slowburn: false, fire: true });
+  });
+});
+
+describe('saved settings', () => {
+  it('survives nothing, nonsense and old saves', () => {
+    expect(parseSettings(null)).toEqual(DEFAULTS);
+    expect(parseSettings('{oops')).toEqual(DEFAULTS);
+    expect(parseSettings('[1,2]')).toEqual(DEFAULTS);
+    const s = parseSettings(JSON.stringify({ sensitivity: 99, autoFire: 'yes', quality: 'ultra', leftHanded: true, volumes: { music: -3 } }));
+    expect(s).toMatchObject({ sensitivity: 2.5, autoFire: DEFAULTS.autoFire, quality: 'auto', leftHanded: true, volumes: { ...DEFAULTS.volumes, music: 0 } });
   });
 });

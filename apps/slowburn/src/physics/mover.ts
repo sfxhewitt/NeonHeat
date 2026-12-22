@@ -10,7 +10,7 @@ import { Kind } from './registry';
 import type { Registry } from './registry';
 import { capsuleShape } from './shapes';
 import { tuning } from './skeleton';
-import { RAD } from './vec';
+import { RAD, len2, len3 } from './vec';
 
 const C = tuning.mover;
 
@@ -81,9 +81,9 @@ export class MoverImpl implements Mover {
     let vx = vel.x, vy = vel.y, vz = vel.z;
     if (this.grounded && !rising) {
       // Uphill: aim along the slope, or the ground eats the effort twice over.
-      const n = char.GetGroundNormal(), nx = n.GetX(), ny = n.GetY(), nz = n.GetZ(), into = vx * nx + vz * nz, flat = Math.hypot(vx, vz);
+      const n = char.GetGroundNormal(), nx = n.GetX(), ny = n.GetY(), nz = n.GetZ(), into = vx * nx + vz * nz, flat = len2(vx, vz);
       if (into < -1e-3 && ny > this.steepest && flat > 0.01) {
-        const tx = vx - nx * into, ty = -ny * into, tz = vz - nz * into, k = flat / Math.hypot(tx, ty, tz);
+        const tx = vx - nx * into, ty = -ny * into, tz = vz - nz * into, k = flat / len3(tx, ty, tz);
         vx = tx * k;
         vy = ty * k;
         vz = tz * k;

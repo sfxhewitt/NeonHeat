@@ -6,13 +6,13 @@ import type { Quaternion, Vector3 } from 'three';
 import tune from '../../content/anim.json';
 import type { AnimAction, AnimInput, Animator, WeaponId, WorldPose } from '../core/contracts';
 import { angleDelta, clamp, clamp01, lerp, smooth } from '../core/math';
-import { Arms, holdOf, type ArmsIn, type Hold, type HoldId } from './arms';
+import { Arms, arcLerp, holdOf, type ArmsIn, type Hold, type HoldId } from './arms';
 import { Chains, type ExtraBones } from './chains';
-import { accumulate, gaitTime, sample, type Clip, type ClipBank } from './clips';
+import { accumulate, gaitTime, sample, type Clip, type ClipBank, type Gait } from './clips';
 import { Inertia } from './inertia';
-import { FOLLOW, LOCK, Legs, type LegsIn } from './legs';
+import { LOCK, Legs, blend3, type LegsIn } from './legs';
 import { Spring, qCopy, qEuler, qExp, qFrame, qLog, qLook, qMul, qMulInvA, qNlerp, qNorm, qPow, qRot, qRotInv, qSlerp, qYaw, springStep, type F32 } from './quat';
-import { ARM, B, Hinge, LEG, N, OFF, PARENT, REST, fk, ik } from './rig';
+import { ARM, B, Hinge, LEG, N, OFF, PARENT, REST, SIDES, fk, ik, type Side } from './rig';
 import { CH, CHEST, HEIGHT, LEG_L, LEG_R, PELVIS, TWIST, diveShape, landShape, legPose, tip, weigh } from './shapes';
 
 export type StyleId = Exclude<keyof typeof tune.styles, 'about'>;
@@ -41,11 +41,13 @@ class Track {
 
 // Scratch, shared by all bodies (never live across update calls).
 const S = new Float32Array(64);
+/** Pelvis heading relative to the facing, and its speed: one spring in the shape springStep wants. */
+const REL = new Float32Array(2), R1 = REL.subarray(1);
 const HI = new Float32Array(3), HG = new Float32Array(3), LT = new Float32Array(N * 4);
-/** Points that hold a lying body off the floor: bone, rest position, radius. */
-const SUP: readonly (readonly [number, number, number, number, number])[] = [
-  [B.hips, 0, 0.94, -0.02, 0.1], [B.hips, 0.07, 0.93, -0.03, 0.095], [B.hips, -0.07, 0.93, -0.03, 0.095], [B.spine1, 0, 1.12, 0.01, 0.1],
-  [B.spine3, 0.08, 1.38, -0.01, 0.11], [B.spine3, -0.08, 1.38, -0.01, 0.11], [B.uarmL, 0.2, 1.44, -0.065, 0.06], [B.uarmR, -0.2, 1.44, -0.065, 0.06], [B.head, 0, 1.69, 0.005, 0.1],
+/** Points that hold a lying body off the floor: bone, rest position, radius (five numbers each). */
+const SUP = [
+  B.hips, 0, 0.94, -0.02, 0.1, B.hips, 0.07, 0.93, -0.03, 0.095, B.hips, -0.07, 0.93, -0.03, 0.095, B.spine1, 0, 1.12, 0.01, 0.1,
+  B.spine3, 0.08, 1.38, -0.01, 0.11, B.spine3, -0.08, 1.38, -0.01, 0.11, B.uarmL, 0.2, 1.44, -0.065, 0.06, B.uarmR, -0.2, 1.44, -0.065, 0.06, B.head, 0, 1.69, 0.005, 0.1,
 ];
 const SPINE = [0.28, 0.34, 0.38];
 
@@ -57,14 +59,15 @@ export class BodyAnimator implements Animator {
   /** Called when a foot comes down: side, ground speed. For footstep sounds and splashes; position is in `footPos`. */
   onStep: ((side: 'l' | 'r', x: number, y: number, z: number, speed: number) => void) | null = null;
 
-  private readonly st: (typeof tune.styles)['runner'];
+  private readonly st: Omit<(typeof tune.styles)['runner'], 'low'> & { low: ArmsIn['low'] };
   private readonly styleId: StyleId;
   private readonly legs: Legs;
   private readonly arms = new Arms();
   readonly chains: Chains;
   private readonly inert = new Inertia();
-  private readonly in: LegsIn = { dt: 0, x: 0, y: 0, z: 0, hipYaw: 0, speed: 0, dirYaw: 0, crouch: 0, aim: 0, width: 1, step: 1, turnRate: 0 };
-  private readonly armIn: ArmsIn = { dt: 0, time: 0, hold: null, aimL: 0, aimR: 0, yaw: 0, pitch: 0, swing: 0, grip: 0, elbow: 0, sway: 1, reach: 1, recoil: 1, floor: -1e9 };
+  private readonly idleClip: Clip; private readonly lowClip: Clip; private readonly jumpClip: Clip;
+  private readonly in: LegsIn = { dt: 0, x: 0, y: 0, z: 0, hipYaw: 0, speed: 0, dirYaw: 0, crouch: 0, aim: 0, width: 1, step: 1, cadence: 1, turnRate: 0 };
+  private readonly armIn: ArmsIn = { dt: 0, time: 0, hold: null, aimL: 0, aimR: 0, yaw: 0, pitch: 0, swing: 0, grip: 0, elbow: 0, sway: 1, reach: 1, gun: [0, 0, 0, 0], low: null, floor: -1e9 };
 
   /** Base pose: hips world rotation, then parent-relative rotations; and the hips' place relative to the feet point. */
   private readonly l = new Float32Array(N * 4);
@@ -91,6 +94,9 @@ export class BodyAnimator implements Animator {
   private aimWas = 0; private pitchWas = 0; private aimV = 0; private pitchV = 0;
   private readonly aimL = new Spring(); private readonly aimR = new Spring();
   private readonly grip = new Spring(); private readonly swing = new Spring(); private readonly spineW = new Spring(); private readonly crouch = new Spring(); private readonly cowerW = new Spring();
+  /** How much of the chest's steadying is for the aim rather than for carrying. */
+  private aimShare = 1;
+  private readonly ring = new Spring();
   /** Pelvis heading. */
   private body = 0; private bodyV = 0; private turning = false; private still = 0;
   private speed = 0; private dirYaw = 0;
@@ -126,6 +132,8 @@ export class BodyAnimator implements Animator {
     this.styleId = o.style ?? 'runner';
     this.st = tune.styles[this.styleId];
     this.legs = new Legs(bank, this.st.walk as 'walk' | 'formal');
+    this.idleClip = bank.get('Idle_Loop'); this.lowClip = bank.get('Crouch_Idle_Loop'); this.jumpClip = bank.get('Jump_Loop');
+    this.armIn.gun = this.st.gun; this.armIn.low = this.st.low;
     this.chains = new Chains(o.extra);
     const n = N + this.chains.count;
     this.pose = { p: new Float32Array(n * 3), q: new Float32Array(n * 4) };
@@ -211,7 +219,7 @@ export class BodyAnimator implements Animator {
     this.cut(blend);
   }
   private freeLegs(): void {
-    for (const s of [0, 1] as const) if (!this.legFree[s]) { this.legFree[s] = true; this.legCut[s] = true; }
+    for (const s of SIDES) if (!this.legFree[s]) { this.legFree[s] = true; this.legCut[s] = true; }
   }
   private startClip(d: ClipDef, speed: number): void {
     this.mode = 'clip'; this.def = d; this.clip = this.bank.get(d.clip); this.clipT = d.from; this.clipLoops = d.to <= 0; this.clipEnd = this.clipLoops ? this.clip.dur : Math.min(d.to, this.clip.dur);
@@ -233,8 +241,8 @@ export class BodyAnimator implements Animator {
   recoil(strength: number, side: 'l' | 'r' | 'both'): void {
     const r = tune.recoil, k = strength * this.st.recoil, two = !!this.hold && this.hold.kind !== 'dual';
     const j = Math.sin(this.time * 91.7) * 0.6 + (side === 'l' ? 0.5 : -0.5);
-    if (side !== 'r') this.arms.fire(k, 0, j, two);
-    if (side !== 'l') this.arms.fire(k, 1, j, two);
+    if (side !== 'r' && !two) this.arms.fire(k, 0, j, two);
+    if (side !== 'l' || two) this.arms.fire(k, 1, j, two);
     const s = side === 'l' ? 1 : side === 'r' ? -1 : 0;
     this.torsoP.kick(r.torsoPitch * RAD * k * (two ? 1.25 : 1), r.bodyRate);
     this.torsoY.kick(-s * r.torsoYaw * RAD * k * (two ? 1.4 : 1), r.bodyRate);
@@ -268,6 +276,7 @@ export class BodyAnimator implements Animator {
     if (trunk) { turn(B.neck, F.head * 0.4, -1); turn(B.head, F.head * 0.6, -1); }
     // A hit off the centre line also twists the chest.
     const off = b === B.uarmL || b === B.farmL || b === B.handL || b === B.clavL ? 1 : b === B.uarmR || b === B.farmR || b === B.handR || b === B.clavR ? -1 : 0;
+    if (off) this.arms.knock(off > 0 ? 0 : 1, dx * F.hand * k, (dy + 0.25) * F.hand * k, dz * F.hand * k);
     if (off) { const fwd = Math.sin(this.body) * dx + Math.cos(this.body) * dz; this.fv[B.spine3 * 3 + 1]! -= off * fwd * F.spine * 1.6 * RAD * k * w * Math.E * 0.7; }
     const leg = b >= B.thighL;
     this.hipX.kick(dx * F.hips * k, w); this.hipZ.kick(dz * F.hips * k, w); this.hipY.kick(-F.drop * k * (leg ? 2.4 : 1), w);
@@ -337,9 +346,9 @@ export class BodyAnimator implements Animator {
       const dip = this.dip - (this.onFeet ? this.bob.x - this.legs.drop : 0) + this.stagW.x * tune.stagger.drop;
       this.wasH[1]! += dip; this.was2H[1]! += dip;
       this.inert.begin(this.was, this.wasH, this.was2, this.was2H, l, h, this.wasDt, this.cutBlend);
-      for (const s of [0, 1] as const) if (!this.legFree[s]) this.inert.drop(LEG[s].a, LEG[s].a + 4);
+      for (const s of SIDES) if (!this.legFree[s]) this.inert.drop(LEG[s].a, LEG[s].a + 4);
       this.cutBlend = 0; this.held.fill(0);
-    } else for (const s of [0, 1] as const) if (this.legCut[s]) this.inert.begin(this.was, this.wasH, this.was2, this.was2H, l, h, this.wasDt, 0.09, LEG[s].a, LEG[s].a + 4);
+    } else for (const s of SIDES) if (this.legCut[s]) this.inert.begin(this.was, this.wasH, this.was2, this.was2H, l, h, this.wasDt, 0.09, LEG[s].a, LEG[s].a + 4);
     this.legCut[0] = this.legCut[1] = false;
     this.inert.apply(l, h, dt);
     this.was2.set(this.was); this.was2H.set(this.wasH); this.wasDt = dt;
@@ -350,7 +359,7 @@ export class BodyAnimator implements Animator {
     this.reach(i, dt, p, q);
     for (let k = LEG[0].a * 4; k < N * 4; k++) this.legWas[k] = this.was[k] = l[k]!;
     this.chains.step(p, q, dt, this.windX, this.windY, this.windZ, i.grounded || this.mode !== 'ground' ? i.pos.y : -1e9);
-    if (this.onStep) for (const s of [0, 1] as const) { const f = this.legs.feet[s]; if (f.fell > 0 && !this.legFree[s] && i.grounded) this.onStep(s ? 'r' : 'l', f.out[0]!, i.pos.y, f.out[2]!, f.fell); }
+    if (this.onStep) for (const s of SIDES) { const f = this.legs.feet[s]; if (f.fell > 0 && !this.legFree[s] && i.grounded) this.onStep(s ? 'r' : 'l', f.out[0]!, i.pos.y, f.out[2]!, f.fell); }
   }
 
   private begin(i: AnimInput): void {
@@ -411,8 +420,11 @@ export class BodyAnimator implements Animator {
     this.pitchV += ((Math.abs(jp) < 0.22 ? clamp(jp * k, -A.feed, A.feed) : 0) - this.pitchV) * e;
     const r = st.aimRate, top = st.servo > 0 ? 3.2 : 19;
     this.gunYaw.step(i.aimYaw, this.aimV, A.gun * r, dt, top); this.gunPitch.step(i.aimPitch, this.pitchV, A.gun * r, dt, top);
+    const cv = this.chestYaw.v;
     this.chestYaw.step(i.aimYaw, this.aimV, A.chest * r, dt, top * 0.6); this.chestPitch.step(i.aimPitch, this.pitchV, A.chest * r, dt, top * 0.6);
     this.headYaw.step(i.aimYaw, this.aimV, A.head * (0.4 + 0.6 * r), dt, top * 0.8); this.headPitch.step(i.aimPitch, this.pitchV, A.head * r, dt, top * 0.8);
+    // A machine's joints ring when they stop.
+    if (st.servo > 0) { this.ring.v += (cv - this.chestYaw.v) * 0.45 * st.servo; this.ring.step(0, 40, 0.16, dt); }
     // Who holds what: clip actions take the arms away and give them back near the end.
     let want = armed * i.aiming, left = 1, spine = 1, grip = 1, swing = 0;
     if (tipped) want = armed * (this.mode === 'rise' && !this.armed ? i.aiming * smooth((this.actionTime / this.riseLen - 0.6) / 0.25) : 1);
@@ -435,7 +447,10 @@ export class BodyAnimator implements Animator {
     if (this.mode === 'ground') swing = 0.92 * smooth((this.speed - 0.6) / 2.2);
     if (left === 0) swing = Math.max(swing, 1);
     this.swing.step(swing, 12, 1, dt);
-    this.spineW.step(clamp01(Math.max(this.aimR.x, this.aimL.x)) * spine, 16, 1, dt);
+    // Aiming takes the chest over; carrying a long gun at a run only steadies it.
+    const aimed = clamp01(Math.max(this.aimR.x, this.aimL.x)), calm = this.hold && this.hold.kind !== 'dual' && this.mode === 'ground' ? A.calm * smooth((this.speed - 0.8) / 2) : 0;
+    this.spineW.step(Math.max(aimed, calm) * spine, 16, 1, dt);
+    this.aimShare = aimed / Math.max(aimed, calm, 1e-3);
     const duck = this.action === 'crouch' || this.action === 'cower' ? 1 : i.crouch;
     this.crouch.step(duck, 11, 1, dt);
     this.cowerW.step(this.action === 'cower' ? 1 : 0, 13, 1, dt);
@@ -465,7 +480,7 @@ export class BodyAnimator implements Animator {
     this.hipX.step(0, tune.flinch.rate, 0.7, dt); this.hipY.step(0, tune.flinch.rate, 0.7, dt); this.hipZ.step(0, tune.flinch.rate, 0.7, dt);
     this.offYaw.step(0, tune.flinch.rate, 0.7, dt); this.offPitch.step(0, tune.flinch.rate, 0.7, dt);
     this.torsoP.step(0, tune.recoil.bodyRate, 0.8, dt); this.torsoY.step(0, tune.recoil.bodyRate, 0.8, dt);
-    n.aim = clamp01(this.aimR.x); n.crouch = clamp01(this.crouch.x); n.speed = this.speed; n.dirYaw = this.dirYaw; n.width = st.width; n.step = st.step;
+    n.aim = clamp01(this.aimR.x); n.crouch = clamp01(this.crouch.x); n.speed = this.speed; n.dirYaw = this.dirYaw; n.width = st.width; n.step = st.step; n.cadence = st.cadence;
   }
 
   /** Where the pelvis should face: with the travel (or its opposite) when moving; planted, then stepping round, when not. */
@@ -473,53 +488,45 @@ export class BodyAnimator implements Animator {
     const b = tune.body, L = this.legs, aim = clamp01(this.aimR.x), n = this.in;
     const facing = i.yaw + angleDelta(i.yaw, this.chestYaw.x) * aim;
     if (L.advance(n, facing)) this.cut(0.1);
-    const stance = (this.hold ? this.hold.raw.stanceYaw : 0) * RAD * aim;
-    let rel = angleDelta(facing, this.body), v = this.bodyV;
-    const spring = (to: number, w: number): void => {
-      const y = rel - to, e = Math.exp(-w * dt), c = v + w * y;
-      rel = to + (y + c * dt) * e; v = (v - w * c * dt) * e;
-    };
+    const stance = (this.hold ? this.hold.raw.stanceYaw + this.st.stance : 0) * RAD * aim;
+    const R = REL;
+    R[0] = angleDelta(facing, this.body); R[1] = this.bodyV;
     if (L.gaitOn) {
       const off = clamp(angleDelta(facing, L.pathYaw), -b.hipsMax * RAD, b.hipsMax * RAD) * b.hipsShare;
-      spring(off + stance * 0.22 * (1 - Math.min(1, Math.abs(off))), b.moveRate * this.st.turn);
+      springStep(R, R1, 0, off + stance * 0.22 * (1 - Math.min(1, Math.abs(off))), b.moveRate * this.st.turn, dt);
       this.turning = false;
-      this.body = facing + rel;
+      this.body = facing + R[0]!;
     } else {
-      const err = Math.abs(angleDelta(stance, rel)), lim = lerp(b.turnIdle, b.turnAim, aim) * RAD;
+      const err = Math.abs(angleDelta(stance, R[0]!)), lim = lerp(b.turnIdle, b.turnAim, aim) * RAD;
       if (!this.turning && (err > lim || (this.still > b.settle && err > b.settleMin * RAD && Math.abs(this.aimV) < 0.15))) this.turning = true;
-      if (this.turning) { spring(stance, b.turnRate * this.st.turn); if (Math.abs(angleDelta(stance, rel)) < 0.02) this.turning = false; } else v *= Math.exp(-14 * dt);
-      this.body = facing + rel;
-      if (!this.turning) this.body += v * dt;
+      if (this.turning) { springStep(R, R1, 0, stance, b.turnRate * this.st.turn, dt); if (Math.abs(angleDelta(stance, R[0]!)) < 0.02) this.turning = false; } else R[1]! *= Math.exp(-14 * dt);
+      this.body = facing + R[0]!;
+      if (!this.turning) this.body += R[1]! * dt;
     }
     // The spine only twists so far; past that the pelvis is dragged along.
     const tw = angleDelta(this.body, this.chestYaw.x + (this.hold ? this.hold.raw.chestYaw : 0) * RAD), max = tune.aim.maxTwist * RAD;
     if (aim > 0.5 && Math.abs(tw) > max) this.body += clamp((tw - Math.sign(tw) * max) * (1 - Math.exp(-12 * dt)), -6 * dt, 6 * dt);
-    this.bodyV = v;
-    n.hipYaw = this.body; n.turnRate = v;
+    this.bodyV = R[1]!;
+    n.hipYaw = this.body; n.turnRate = this.bodyV;
   }
 
   private groundBase(i: AnimInput, dt: number): void {
     const l = this.l, h = this.h, st = this.st, L = this.legs, n = this.in, g = this.bank.gaits;
     this.heading(i, dt);
-    for (const s of [0, 1] as const) if (this.legFree[s] && this.airTime < tune.air.after) { L.adopt(s, this.pose.p, this.pose.q); this.legFree[s] = false; }
+    for (const s of SIDES) if (this.legFree[s] && this.airTime < tune.air.after) { L.adopt(s, this.pose.p, this.pose.q); this.legFree[s] = false; }
     const m = L.moving, c = n.crouch, u = 1 - c, aim = n.aim;
     // Trunk and arms from the cycles.
     l.fill(0); HI.fill(0); HG.fill(0);
-    const idle = this.bank.get('Idle_Loop'), low = this.bank.get('Crouch_Idle_Loop'), T = this.time;
-    if (m < 0.99) { if (u > 0.01) accumulate(idle, T, (1 - m) * u, l, HI); if (c > 0.01) accumulate(low, T, (1 - m) * c, l, HI); }
-    let my = 0, mw = 0;
-    const add = (id: 'walk' | 'formal' | 'jog' | 'sprint' | 'crouch', w: number): void => {
-      if (w < 0.01) return;
-      const G = g[id];
-      accumulate(G.clip, gaitTime(G, L.phase) * G.clip.dur, w, l, HG);
-      HG[0]! -= G.hips[0] * w; HG[2]! -= G.hips[2] * w; my += G.hips[1] * w; mw += w;
-    };
-    if (m > 0.01) { add(st.walk as 'walk', L.walk * u * m); add('jog', L.jog * u * m); add('sprint', L.sprint * u * m); add('crouch', c * m); }
+    const T = this.time;
+    if (m < 0.99) { if (u > 0.01) accumulate(this.idleClip, T, (1 - m) * u, l, HI); if (c > 0.01) accumulate(this.lowClip, T, (1 - m) * c, l, HI); }
+    this.my = 0; this.mw = 0;
+    if (m > 0.01) { this.cycle(g[st.walk as 'walk'], L.walk * u * m); this.cycle(g.jog, L.jog * u * m); this.cycle(g.sprint, L.sprint * u * m); this.cycle(g.crouch, c * m); }
+    const my = this.my, mw = this.mw;
     for (let k = 0; k < N * 4; k += 4) qNorm(l, k);
-    const sh = tune.stance, mix = (k: number): number => lerp(lerp(sh.idle.hips[k]!, sh.aim.hips[k]!, aim), sh.crouch.hips[k]!, c);
-    const stand = mix(1) - st.drop, gait = mw > 0.01 ? my / mw + L.raise - st.drop * 0.7 - 0.012 * aim : stand;
+    const sh = tune.stance, h1 = sh.idle.hips, h2 = sh.aim.hips, h3 = sh.crouch.hips;
+    const stand = blend3(h1, h2, h3, 1, aim, c) - st.drop, gait = mw > 0.01 ? my / mw + L.raise - st.drop * 0.7 - 0.012 * aim : stand;
     const y = lerp(stand, gait, m) + (mw > 0.01 ? (HG[1]! - my) * L.bounce * st.bounce : 0);
-    const bx = mix(0) * (1 - m), bz = lerp(mix(2), -0.03 - 0.1 * c, m);
+    const bx = blend3(h1, h2, h3, 0, aim, c) * (1 - m), bz = lerp(blend3(h1, h2, h3, 2, aim, c), -0.03 - 0.1 * c, m);
     // Airborne: legs trail, arms take what the aim leaves them.
     if (this.air.x > 0.01) this.airborne(clamp01(this.air.x));
     // Pelvis: heading, a share of the cycle's own swing, and the lean.
@@ -534,10 +541,18 @@ export class BodyAnimator implements Animator {
     if (this.cowerW.x > 0.004) this.cower(clamp01(this.cowerW.x));
   }
   private baseX = 0; private baseZ = 0;
+  /** Sums over the cycles in use: mean hips height and total share. */
+  private my = 0; private mw = 0;
+  private cycle(G: Gait, w: number): void {
+    if (w < 0.01) return;
+    accumulate(G.clip, gaitTime(G, this.legs.phase) * G.clip.dur, w, this.l, HG);
+    HG[0]! -= G.hips[0] * w; HG[2]! -= G.hips[2] * w;
+    this.my += G.hips[1] * w; this.mw += w;
+  }
   private twist = 0;
 
   private airborne(a: number): void {
-    sample(this.bank.get('Jump_Loop'), this.airTime, LT, HI);
+    sample(this.jumpClip, this.airTime, LT, HI);
     for (let b = 1; b < N; b++) qNlerp(this.l, b * 4, this.l, b * 4, LT, b * 4, a * (b >= B.thighL ? 1 : 0.7));
     if (a > 0.3 && this.airTime > tune.air.after) this.freeLegs();
   }
@@ -546,7 +561,7 @@ export class BodyAnimator implements Animator {
   private lookAndAim(i: AnimInput, dt: number, lx: number, lz: number): void {
     const l = this.l, st = this.st, A = tune.aim, w = clamp01(this.spineW.x), hold = this.hold?.raw;
     // The twist has a memory: an aim passing right behind the back swings the chest round the front, it does not flip it.
-    const lim = (A.maxTwist + 6) * RAD, tw0 = clamp(angleDelta(this.body, this.chestYaw.x + (hold ? hold.chestYaw : 0) * RAD), -lim, lim);
+    const lim = (A.maxTwist + 6) * RAD, tw0 = clamp(angleDelta(this.body, this.chestYaw.x + (hold ? hold.chestYaw + st.stance * 0.6 : 0) * RAD), -lim, lim) * this.aimShare;
     const gap = tw0 - this.twist, most = (5 + 11 * Math.abs(gap)) * dt;
     this.twist += clamp(gap, -most, most);
     if (st.hunch !== 0) for (let b = 1; b <= 5; b++) { qExp(S, 0, (b <= 3 ? st.hunch * SPINE[b - 1]! : -st.hunch * 0.4 + st.head * 0.5) * RAD * (b <= 3 ? 1 - w : 1 - w * 0.9), 0, 0); qMul(l, b * 4, l, b * 4, S, 0); }
@@ -554,12 +569,12 @@ export class BodyAnimator implements Animator {
       // The shoulders swing against the legs and dip over each landing, however steady the guns are.
       const L = this.legs, on = this.onFeet ? L.moving * clamp01(this.speed / 4.5) * RAD : 0, sw = tune.body.swing, ph = 6.283 * (L.phase - 0.05);
       const tw = this.twist + Math.cos(ph) * sw[0]! * on, side = Math.sin(ph + 0.2) * sw[1]! * on;
-      const pitch = ((hold ? hold.chestPitch : 0) + st.hunch * 0.75) * RAD - this.chestPitch.x * A.pitchChest + Math.cos(2 * ph - 1.2) * sw[2]! * on;
+      const pitch = ((hold ? hold.chestPitch : 0) + st.hunch * 0.85) * RAD - this.chestPitch.x * A.pitchChest * this.aimShare + Math.cos(2 * ph - 1.2) * sw[2]! * on;
       qYaw(S, 0, this.body + tw); qExp(S, 4, pitch, 0, side); qMul(S, 0, S, 0, S, 4);
       qExp(S, 4, lz, 0, -lx); qMul(S, 0, S, 4, S, 0);
       this.spineTo(S, 0, w);
     }
-    this.head(i, w, 0.36);
+    this.head(i, w * this.aimShare, 0.36);
   }
   /** Bend the spine so the chest reaches world rotation c[ci..], weight w. */
   private spineTo(c: F32, ci: number, w: number): void {
@@ -591,7 +606,7 @@ export class BodyAnimator implements Animator {
   private readonly neck = new Float32Array(3); private readonly neckV = new Float32Array(3);
   private cower(a: number): void {
     // Forearms over the head.
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const sg = s ? -1 : 1, u = (s ? B.uarmR : B.uarmL) * 4;
       qEuler(S, 0, 0, -78 * sg, 48 * sg); qNlerp(this.l, u, this.l, u, S, 0, a);
       qEuler(S, 0, 0, -128 * sg, 0); qNlerp(this.l, u + 4, this.l, u + 4, S, 0, a);
@@ -679,8 +694,8 @@ export class BodyAnimator implements Animator {
   /** Arms for a body without a weapon in play while tipped over: loosely ahead of the shoulders. */
   private armsIdle(): void {
     const u = this.mode === 'fall' ? smooth(this.actionTime / 0.25) : 1;
-    sample(this.bank.get('Idle_Loop'), 0, LT, HI);
-    for (const s of [0, 1] as const) {
+    sample(this.idleClip, 0, LT, HI);
+    for (const s of SIDES) {
       const sg = s ? -1 : 1, a = (s ? B.uarmR : B.uarmL) * 4;
       qCopy(this.l, a - 4, LT, a - 4); qCopy(this.l, a + 8, LT, a + 8);
       qEuler(S, 0, 0, -52 * sg, 26 * sg); qNlerp(this.l, a, LT, a, S, 0, u);
@@ -692,15 +707,15 @@ export class BodyAnimator implements Animator {
     const L = this.legs, D = tune.dive;
     if (this.push === -2) {
       const f = L.feet, sx = Math.sin(this.dir), sz = Math.cos(this.dir);
-      const back = (s: 0 | 1): number => (f[s].out[0]! - i.pos.x) * sx + (f[s].out[2]! - i.pos.z) * sz + (f[s].state === LOCK ? 0 : 0.6);
+      const back = (s: Side): number => (f[s].out[0]! - i.pos.x) * sx + (f[s].out[2]! - i.pos.z) * sz + (f[s].state === LOCK ? 0 : 0.6);
       this.push = i.grounded || this.actionTime < 0.05 ? (back(0) < back(1) ? 0 : 1) : -1;
       const free = this.push === 0 ? 1 : 0;
-      if (this.push >= 0 && this.legFree[this.push as 0 | 1]) this.push = -1;
+      if (this.push >= 0 && this.legFree[this.push as Side]) this.push = -1;
       if (this.push < 0) this.freeLegs();
-      else { if (!this.legFree[free]) { this.legFree[free] = true; this.legCut[free] = true; } const g = f[this.push as 0 | 1]; if (g.state !== LOCK) { g.state = LOCK; g.lock.set(g.out); g.lock[1] = i.pos.y + REST[B.toeL * 3 + 1]!; } }
+      else { if (!this.legFree[free]) { this.legFree[free] = true; this.legCut[free] = true; } const g = f[this.push as Side]; if (g.state !== LOCK) { g.state = LOCK; g.lock.set(g.out); g.lock[1] = i.pos.y + REST[B.toeL * 3 + 1]!; } }
     }
     if (this.push < 0) return;
-    const s = this.push as 0 | 1, f = L.feet[s];
+    const s = this.push as Side, f = L.feet[s];
     const far = Math.hypot(f.lock[0]! - i.pos.x, f.lock[2]! - i.pos.z);
     if (this.actionTime > D.push || far > 0.72) { this.push = -1; this.freeLegs(); }
   }
@@ -713,8 +728,8 @@ export class BodyAnimator implements Animator {
     o[PELVIS]! *= k; o[CHEST]! *= k * lerp(0.78, 0.6, u); o[TWIST]! *= k;
     o[HEIGHT] = lerp(this.riseFrom, stand, y);
     const first = this.w[1]! > 0.4 ? 1 : 0;
-    for (const n of [0, 1] as const) {
-      const s = (n === 0 ? first : 1 - first) as 0 | 1;
+    for (const n of SIDES) {
+      const s = (n === 0 ? first : 1 - first) as Side;
       if (!this.rose[s] && u >= R.steps[n]!) { this.rose[s] = true; L.adopt(s, this.pose.p, this.pose.q); L.stepNow(s, R.stepTime * this.riseLen * (this.armed ? 1 : 0.8)); this.legFree[s] = false; }
     }
     void i;
@@ -762,6 +777,7 @@ export class BodyAnimator implements Animator {
       for (let b = 1; b <= 3; b++) { a[b * 3]! += cy * tp * 0.34; a[b * 3 + 1]! += ty * 0.34; a[b * 3 + 2]! -= sy * tp * 0.34; }
       a[B.head * 3]! -= cy * tp * 0.7; a[B.head * 3 + 2]! += sy * tp * 0.7; a[B.head * 3 + 1]! -= ty * 0.8;
     }
+    if (this.st.servo > 0 && Math.abs(this.ring.x) > 1e-4) for (let b = 1; b <= 3; b++) a[b * 3 + 1]! += this.ring.x * 0.33;
     if (this.stagW.x > 0.002) {
       const T = tune.stagger, s = this.stagW.x * RAD, x = this.stagZ, z = -this.stagX;
       for (let b = 1; b <= 3; b++) { a[b * 3]! += (x * T.chest * s) / 3; a[b * 3 + 2]! += (z * T.chest * s) / 3; }
@@ -799,14 +815,14 @@ export class BodyAnimator implements Animator {
     // Off its feet: rest on the floor, never in it.
     if (!on) {
       let need = 0;
-      for (const [b, x, y, z, r] of SUP) { qRot(S, 0, q, b * 4, 0, y - REST[b * 3 + 1]!, z - REST[b * 3 + 2]!); qRot(S, 4, q, b * 4, x - REST[b * 3]!, 0, 0); need = Math.max(need, i.pos.y + r - (p[b * 3 + 1]! + S[1]! + S[5]!)); }
+      for (let k = 0; k < SUP.length; k += 5) { const b = SUP[k]!; qRot(S, 0, q, b * 4, SUP[k + 1]! - REST[b * 3]!, SUP[k + 2]! - REST[b * 3 + 1]!, SUP[k + 3]! - REST[b * 3 + 2]!); need = Math.max(need, i.pos.y + SUP[k + 4]! - p[b * 3 + 1]! - S[1]!); }
       need = this.rate3(0, need);
       if (need > 0) { for (let b = 0; b < B.thighL; b++) p[b * 3 + 1]! += need; this.h[1]! += need; this.wasH[1]! += need; }
     } else this.held[0] = 0;
   }
   /** Being pushed up out of the floor takes a few frames, never one. */
   private readonly held = new Float32Array(2);
-  private rate3(k: 0 | 1, want: number): number {
+  private rate3(k: Side, want: number): number {
     const dt = this.in.dt;
     return (this.held[k] = this.held[k]! + clamp(want - this.held[k]!, -3 * dt, 4.5 * dt));
   }
@@ -814,7 +830,7 @@ export class BodyAnimator implements Animator {
   private legwork(p: F32, q: F32): void {
     const l = this.l, floor = this.in.y;
     let lift = 0;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const t = LEG[s].a;
       if (!this.legFree[s]) continue;
       for (let b = t; b < t + 4; b++) {
@@ -836,7 +852,7 @@ export class BodyAnimator implements Animator {
       for (let b = 0; b < B.thighL; b++) p[b * 3 + 1]! += lift;
       this.wasH[1]! += lift;
     }
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const t = LEG[s].a;
       if (this.legFree[s]) {
         if (lift > 0) for (let b = t; b < t + 4; b++) p[b * 3 + 1]! += lift;
@@ -896,14 +912,16 @@ export class BodyAnimator implements Animator {
     this.plantW.step(on ? 1 : 0, 22, 1, dt);
     const w = clamp01(this.plantW.x);
     if (w < 0.004) return;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       if (!(this.planted & (1 << s))) continue;
       const m = ARM[s], sg = s ? -1 : 1, c = Math.cos(this.plantDir), d = Math.sin(this.plantDir);
       const a = m.a * 3;
-      if (on && u < 0.1) { this.plantAt[0] = p[a]! + (sg * c * 0.14 + d * 0.06); this.plantAt[2] = p[a + 2]! + (-sg * d * 0.14 + c * 0.06); }
+      if (on && u < 0.1) { this.plantAt[0] = p[a]! + (sg * c * 0.2 + d * 0.1); this.plantAt[2] = p[a + 2]! + (-sg * d * 0.2 + c * 0.1); }
       let tx = this.plantAt[0]!, tz = this.plantAt[2]!;
-      if (this.planted === 3) { tx = p[a]! + (sg * c * 0.12 + d * 0.05); tz = p[a + 2]! + (-sg * d * 0.12 + c * 0.05); }
-      const hx = lerp(p[m.c * 3]!, tx, w), hy = lerp(p[m.c * 3 + 1]!, i.pos.y + 0.05, w), hz = lerp(p[m.c * 3 + 2]!, tz, w);
+      if (this.planted === 3) { tx = p[a]! + (sg * c * 0.2 + d * 0.08); tz = p[a + 2]! + (-sg * d * 0.2 + c * 0.08); }
+      S[8] = tx; S[9] = i.pos.y + 0.05; S[10] = tz;
+      arcLerp(S, 12, p, a, p, m.c * 3, S, 8, w);
+      const hx = S[12]!, hy = S[13]!, hz = S[14]!;
       const dx = hx - p[a]!, dy = hy - p[a + 1]!, dz = hz - p[a + 2]!, dn = 1 / Math.max(1e-4, Math.sqrt(dx * dx + dy * dy + dz * dz)), H = this.plantElbow[s], ch = B.spine3 * 4;
       if (first) { qRot(S, 0, q, m.a * 4, 0, 0, -1); const ex = p[m.c * 3]! - p[a]!, ey = p[m.c * 3 + 1]! - p[a + 1]!, ez = p[m.c * 3 + 2]! - p[a + 2]!, en = 1 / Math.max(1e-4, Math.hypot(ex, ey, ez)); H.seed(q, ch, ex * en, ey * en, ez * en, S[0]!, S[1]!, S[2]!); qCopy(this.plantQ, s * 4, q, m.c * 4); }
       qRot(S, 0, q, m.a * 4, 0, 0, -1);
@@ -937,4 +955,3 @@ function keys(t: readonly number[], v: readonly number[], u: number): number {
   const x2 = x * x, x3 = x2 * x;
   return (2 * x3 - 3 * x2 + 1) * a + (x3 - 2 * x2 + x) * ma + (3 * x2 - 2 * x3) * b + (x3 - x2) * mb;
 }
-void FOLLOW;

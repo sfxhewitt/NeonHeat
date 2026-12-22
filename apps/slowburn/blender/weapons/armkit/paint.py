@@ -411,6 +411,7 @@ def _text(sub, a, b, st):
     x, y = rot2(a - st['at'][0], b - st['at'][1], st.get('rot', 0))
     if bool(st.get('flip')) != (str(st.get('dir', 'S')) in FLIP if isinstance(st.get('dir', 'S'), str) else False):
         x = -x
+    y = -y if st.get('vflip') else y
     al = st.get('al', 'c'); x = x + {'c': w / 2, 'l': 0, 'r': w}[al]
     u = x / w; v = 0.5 - y / h; k = (u > -.05) & (u < 1.05) & (v > -.1) & (v < 1.1)
     m = np.zeros(len(a), np.float32)

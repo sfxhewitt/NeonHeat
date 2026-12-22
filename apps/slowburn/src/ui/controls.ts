@@ -7,7 +7,7 @@ import { clamp01, damp } from '../core/math';
 import type { SlowburnInput } from '../input';
 import content from '../../content/ui.json';
 import weapons from '../../content/weapons.json';
-import { Pen, html, n, q } from './dom';
+import { Pen, Ring, html, n, q } from './dom';
 import { WEAPON_ORDER, gunSvg } from './icons';
 
 const H = content.hud;
@@ -20,11 +20,6 @@ const BAND = ((): string => {
   return `<svg class="sb-fan__band" viewBox="-210 -210 420 420"><path d="M${at(104, -14)}A104 104 0 0 0 ${at(104, 128)}L${at(196, 124)}A196 196 0 0 1 ${at(196, -10)}Z"/><path class="rim" d="M${at(104, -14)}A104 104 0 0 0 ${at(104, 128)}"/></svg>`;
 })();
 
-/** Half a ring, drawn once; the meter turns two of these behind windows, so filling it never repaints. */
-const half = (side: 'l' | 'r'): string => {
-  const d = side === 'r' ? 'M0 -39A39 39 0 0 1 0 39' : 'M0 39A39 39 0 0 1 0 -39';
-  return `<i class="sb-ring__half is-${side}"><i class="sb-ring__turn"><svg viewBox="-56 -56 112 112"><path class="halo" d="${d}"/><path class="core" d="${d}"/></svg></i></i>`;
-};
 /** A flame cut like the type: straight sides, clipped corners. */
 const FLAME = 'M2 -19L11 -7 13.5 3 11 12.5 4.5 18H-4.5L-11 12.5 -13.5 4.5 -11 -3 -6.5 -8 -4 -1.5 1.5 -8.5Z';
 const FLAME_IN = 'M0.8 2.5L6 9.5 4.4 15 1.6 18H-1.6L-4.6 15 -6 10.5 -3.4 6.6 -1.8 9Z';
@@ -37,11 +32,10 @@ export class Controls {
   leftHanded = false;
   fireButton = false;
   private readonly slow: HTMLElement;
-  private readonly turnR: Pen;
-  private readonly turnL: Pen;
-  private readonly head: Pen;
+  private readonly ring = new Ring('is-button', 39, 112);
   private readonly glow: Pen;
   private readonly aim: Pen;
+  private readonly flame: Pen;
   private readonly wave: Pen;
   private readonly press: Pen;
   private readonly stick: Pen;
@@ -61,7 +55,8 @@ export class Controls {
   private readonly ripple: Pen;
   private items: { slot: number; el: HTMLElement }[] = [];
 
-  private burn = 1;
+  /** The meter as shown: a refill sweeps in rather than jumping. */
+  burn = 1;
   private flags = '';
   private owned = '';
   private weapon: WeaponId | '' = '';
@@ -72,6 +67,7 @@ export class Controls {
   private waveT = 9;
   private pressed = 0;
   private denyT = 0;
+  private lean = 0;
   private rippleT = 9;
   private taps = 0;
   private fanWas = false;
@@ -85,7 +81,7 @@ export class Controls {
     parent: HTMLElement,
     private readonly input: SlowburnInput,
   ) {
-    this.el = html(`<div class="sb-ctl">
+    this.el = html(`<div class="sb-ctl" aria-hidden="true">
       <div class="sb-stick"><svg viewBox="-60 -60 120 120"><circle class="base" r="54"/></svg>
         <i class="sb-stick__rim"><svg viewBox="-60 -60 120 120"><path class="halo" d="M-27 -46.8A54 54 0 0 1 27 -46.8"/><path class="core" d="M-27 -46.8A54 54 0 0 1 27 -46.8"/></svg></i>
         <i class="sb-stick__knob"></i></div>
@@ -94,8 +90,6 @@ export class Controls {
       <div class="sb-slow">
         <i class="sb-slow__glass"></i><i class="sb-slow__glow"></i><i class="sb-slow__wave"></i>
         <div class="sb-slow__in">
-          <svg class="sb-slow__track" viewBox="-56 -56 112 112"><circle r="39"/></svg>
-          <div class="sb-ring">${half('r')}${half('l')}<i class="sb-ring__arm"><i class="sb-ring__head"></i></i></div>
           <svg class="sb-slow__flame" viewBox="-24 -24 48 48"><path class="out" d="${FLAME}"/><path class="in" d="${FLAME_IN}"/></svg>
         </div>
         <i class="sb-slow__aim"><svg viewBox="0 0 20 12"><path d="M2 10L10 2 18 10"/></svg></i>
@@ -109,11 +103,10 @@ export class Controls {
     parent.appendChild(this.el);
     const el = this.el;
     this.slow = q(el, '.sb-slow');
-    this.turnR = new Pen(q(el, '.sb-ring__half.is-r .sb-ring__turn'));
-    this.turnL = new Pen(q(el, '.sb-ring__half.is-l .sb-ring__turn'));
-    this.head = new Pen(q(el, '.sb-ring__arm'));
+    q(el, '.sb-slow__in').prepend(this.ring.el);
     this.glow = new Pen(q(el, '.sb-slow__glow'));
     this.aim = new Pen(q(el, '.sb-slow__aim'));
+    this.flame = new Pen(q<SVGElement>(el, '.sb-slow__flame'));
     this.wave = new Pen(q(el, '.sb-slow__wave'));
     this.press = new Pen(q(el, '.sb-slow__in'));
     this.stick = new Pen(q(el, '.sb-stick'));
@@ -243,15 +236,11 @@ export class Controls {
     // Burning is shown as it is; a refill sweeps in.
     this.burn = s.burn < this.burn ? s.burn : damp(this.burn, s.burn, 12, dt);
     if (Math.abs(this.burn - s.burn) < 0.002) this.burn = s.burn;
-    const p = this.burn;
-    this.turnR.move(`rotate(${n(-180 + Math.min(p, 0.5) * 360)}deg)`);
-    this.turnL.move(`rotate(${n(-180 + Math.max(p - 0.5, 0) * 360)}deg)`);
-    this.turnL.fade(p > 0.5 ? 1 : 0);
-    this.head.move(`rotate(${n(p * 360)}deg)`);
-    this.head.fade(p > 0.01 && p < 0.995 ? 1 : 0);
+    this.ring.set(this.burn);
     this.denyT = Math.max(0, this.denyT - dt);
     const flags = `${s.slowOn ? 'is-on ' : ''}${s.burn >= 0.995 ? 'is-full ' : ''}${s.burn < H.burnReady && !s.slowOn ? 'is-out ' : ''}${this.denyT > 0 ? 'is-denied' : ''}`;
     if (flags !== this.flags) {
+      if (flags.includes('is-full') && !this.flags.includes('is-full') && this.flags !== '') this.waveT = 0; // topped up
       this.flags = flags;
       this.slow.className = `sb-slow ${flags}`;
     }
@@ -268,12 +257,14 @@ export class Controls {
     }
     const shake = this.denyT > 0 ? Math.sin(this.denyT * 62) * 5 * (this.denyT / 0.3) : 0;
     this.press.move(`translateX(${n(shake)}px) scale(${t.down.slowburn ? 0.93 : 1})`);
-    // With the stick pushed the press will be a dive: an arrow on the rim says which way.
+    // With the stick pushed the press will be a dive: an arrow on the rim says which way, and the flame leans with it.
     const st = t.stick;
     const len = Math.hypot(st.dx, st.dy) / this.radius;
     const dive = st.active && len > H.diveStick && s.burn >= H.burnReady;
     this.aim.fade(dive ? clamp01((len - H.diveStick) * 4) : 0);
     if (dive) this.aim.move(`rotate(${n(Math.atan2(st.dx, -st.dy) * DEG)}deg)`);
+    this.lean = damp(this.lean, dive ? (st.dx / this.radius) * 24 : 0, 16, dt);
+    this.flame.move(`rotate(${n(Math.round(this.lean * 2) / 2)}deg)`);
   }
 
   private updateGun(s: HudState, dt: number): void {

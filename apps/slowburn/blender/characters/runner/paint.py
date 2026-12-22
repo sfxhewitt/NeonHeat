@@ -4,7 +4,7 @@ from scipy.ndimage import gaussian_filter
 
 from common import mesh as M
 from common.paint import Canvas, lin, smooth01
-from . import body as bd, coat as ct, lines as LN, prints, tails as tl, hood as hd, gear, limbs
+from . import body as bd, coat as ct, lines as LN, pack as pk, prints, tails as tl, hood as hd, gear, limbs
 from .zones import Z
 
 PEARL = lin(221, 222, 227)
@@ -12,6 +12,7 @@ ICE = lin(171, 174, 184)
 SILICONE = (.50, .74, .80)
 INK = lin(58, 60, 70)
 CHAR = lin(40, 41, 47)
+TAPE = np.array(PEARL) * np.array([.80, .83, .87])      # heat tape: a shade cooler and glassier than the cloth
 
 
 def paint(cv: Canvas, geo):
@@ -31,8 +32,10 @@ def paint(cv: Canvas, geo):
         return c.aa(d, half)
 
     # ------------------------------------------------------------ cloth
-    shell = z(Z.SHELL, Z.BRIM, Z.COLLAR, Z.CUFF, Z.FLAP, Z.EDGE) & ~c.on('sole*')
-    c.fill(shell, PEARL, .44)
+    shell = z(Z.SHELL, Z.BRIM, Z.COLLAR, Z.CUFF, Z.FLAP, Z.EDGE, Z.CAPE, Z.WAIST) & ~c.on('sole*', 'pack*')
+    c.fill(shell, PEARL, .42)
+    sail = c.on('tail*', 'peplum') & shell
+    c.fill(sail, None, .30)                                 # the sails are the glossy side of the cloth
     ice = z(Z.SHELL2)
     c.fill(ice, ICE, .58)
     cloth = shell | ice
@@ -52,12 +55,19 @@ def paint(cv: Canvas, geo):
     c.h += np.where(shell, np.minimum(crk, .5) * .00085, 0)
 
     lining = z(Z.LINING)
-    c.fill(lining, lin(50, 49, 62), .50)
-    a, b = (gx + gy) / .0140, (gx - gy) / .0140
-    dia = np.maximum(np.abs(a % 1 - .5), np.abs(b % 1 - .5))
-    k = np.clip((.17 - dia) * .014 * 1000 / 1.0 + .5, 0, 1)
-    c.fill(lining * k, lin(74, 74, 92), .36, k=.8)
+    c.fill(lining, lin(37, 38, 50), .46)
     c.rough += np.where(lining, .05 * mid, 0)
+    im, hot = prints.route_map()
+    i = np.nonzero(lining & c.on('tail*', 'peplum'))[0]
+    for A, col, k in ((np.asarray(im, np.float32) / 255, lin(98, 104, 124), .85), (np.asarray(hot, np.float32) / 255, lin(46, 146, 166), .85)):
+        A = gaussian_filter(A, 1.6, mode='wrap')
+        n = A.shape[0]
+        per = .40
+        from scipy.ndimage import map_coordinates
+        q = map_coordinates(A, [(gy[i] / per % 1) * n, (gx[i] / per % 1) * n], order=1, mode='grid-wrap')
+        w = np.zeros(c.n, np.float32)
+        w[i] = q
+        c.fill(w, col, .34, k=k)
 
     # ------------------------------------------------------------ dark kit
     web = z(Z.WEB)
@@ -97,75 +107,106 @@ def paint(cv: Canvas, geo):
     c.fill(ga, lin(33, 33, 40), .88)
     c.h += np.where(ga, np.cos(gx * 2 * np.pi / .003) * .0002, 0)
 
+    pack(c, geo, mid, fine, big)
+    peak(c, mid)
+    me = z(Z.MESH)
+    c.fill(me, lin(30, 31, 36), .85)
+    wa = z(Z.WAIST)
+    c.fill(wa, np.array(PEARL) * .90, .50)
+    for at in (.18, .50, .80):
+        c.stitch(np.where(wa, np.abs(tag['u'] - at) * .044, 9).astype(np.float32), tag['v'], .0)
+    c.h += np.where(wa, nz(np.stack([tag['v'], tag['u'] * .01, tag['v'] * 0], 1), .011, 2) * .0011, 0)
+
     # ------------------------------------------------------------ coat seams
     L = geo['coat']
     coat = c.on('coat')
-    back = coat & (Q[:, 2] < -.02)
     trunk = coat & (tag['arm'] == 0)
     kx = LN._kx(Q[:, 1])
-    inside = back & trunk & (Q[:, 1] < 1.53)
-    k = np.where(inside, c.aa(np.abs(Q[:, 0]) - kx + .5, .5), 0)       # the kite panel lies on top of the back
+    inside = trunk & (Q[:, 2] < -.02) & (Q[:, 1] < 1.53)
+    k = np.where(inside, c.aa(np.abs(Q[:, 0]) - kx + .5, .5), 0)       # the back panel lies on top of the back
     c.h += (k * .0011).astype(np.float32)
     c.fill(k, np.array(PEARL) * 1.035, .40, k=.8)
+
+    def tape(d, half=.0092, k=1.0):
+        """Heat tape: glassy, crisp edged, with a faint pressed seam down the middle."""
+        c.tape(d, half, .00045, .23, TAPE, k)
+        e = np.exp(-(np.abs(d - half + .0010) / .0006) ** 2) * (d < .03)
+        c.h -= (e * .00016 * k).astype(np.float32)
+        c.groove(d, .0002, .00035 * k, .0009)
     for s in 'lr':
         d, u = c.line(coat, L['kite_' + s], .03)
         c.pucker(d, u, .020, .00045, .019, 1)
         c.piping(d)
-        for at in (.0088,):
-            c.stitch(d, u, at)
+        c.stitch(d, u, .0088)
         d, u = c.line(coat, L['top_' + s], .03)
         c.pucker(d, u, .016, .00040, .017, 2)
         c.piping(d, .0019, .0012)
         d, u = c.line(coat, L['armhole_' + s], .03, closed=True)
         c.pucker(d, u, .020, .0007, .021, 3)
-        c.tape(d, .0072, .00055, .38)
-        c.groove(d, .0003, .0005, .0009)
-        c.stitch(d, u, .0052)
+        tape(d)
         for q in ('gus_f_', 'gus_b_'):
             d, u = c.line(coat, L[q + s], .03)
             c.pucker(d, u, .014, .00045, .016, 4)
-            c.tape(d, .0042, .0005, .42, np.array(PEARL) * .86)
-            c.stitch(d, u, .0024, color=np.array(ICE) * .8)
+            tape(d, .0062)
         for j, dl in enumerate(L['darts_' + s]):
             d, u = c.line(coat, dl, .03)
-            e = smooth01(.075, .035, u) if False else 1
             c.pucker(d, u, .013, .0008, .013, 5 + j)
-            c.groove(d, .0003, .0007, .0011)
-            c.stitch(d, u, .0036)
+            tape(d, .0052)
+        d, u = c.line(coat, L['wrist_' + s], .03, closed=True)
+        c.pucker(d, u, .018, .0006, .02, 6)
+        tape(d, .0070)
     for n in ('chest_zip', 'hand_zip'):
         zipper(c, coat, L[n])
-    # hem casing above the belt, collar seam
-    d = np.abs(Q[:, 1] - 1.047)
-    c.stitch(np.where(trunk, d, 9.0).astype(np.float32), np.arctan2(Q[:, 0], Q[:, 2]) * .14, .0)
 
-    # tails
+    # storm yoke: lit free edge, taped shoulder seam, and a strip of mesh that breathes underneath
+    yo = c.on('yoke') & z(Z.CAPE)
+    ed = geo['yoke_edge']
+    d, u = c.line(yo, ed, .06)
+    c.h += (np.where(yo, c.aa(d, .0165), 0) * .0005).astype(np.float32)
+    c.stitch(d, u, .0150)
+    c.stitch(d, u, .0128)
+    lit = np.where(tag['edge'] < .5, 1, 0)
+    c.piping(np.where(yo & (tag['edge'] < 1.2), np.abs(d - .0052 * lit), 9).astype(np.float32), .0020, .0012)
+    for s in 'lr':
+        d, u = c.line(yo, L['ridge_' + s], .03)
+        c.pucker(d, u, .018, .0006, .020, 15)
+        tape(d, .0105)
+    d, u = c.line(coat, ed, .05)
+    side = np.where(coat, np.maximum(LN.below_edge(Q, ed), 0), 9)
+    vent = np.where(coat & (d < .05) & (side < 9), c.aa(np.abs(side - .007), .0085), 0)
+    c.fill(vent, lin(43, 45, 53), .80)
+    ph = np.abs((u / .0042 + (np.round(side / .0036) % 2) * .5) % 1 - .5) * .0042
+    pore = vent * np.clip((.0011 - np.hypot(ph, np.abs(side / .0036 % 1 - .5) * .0036)) * 1200 + .5, 0, 1)
+    c.h -= (pore * .0010).astype(np.float32)
+    c.cav += (pore * .6).astype(np.float32)
+
+    # sails
     for key, T in geo['tails'].items():
         kind, side = key[:-1], key[-1]
-        name = f'tail_{kind}_{side}'
-        on = c.on(name)
-        out_ = on & z(Z.SHELL)
-        lin_ = on & z(Z.LINING)
+        on = c.on(f'tail_{kind}_{side}')
+        out_, lin_ = on & z(Z.SHELL), on & z(Z.LINING)
         lit = 'back' if kind == 'back' else 'front'
         for e in ('front', 'back', 'hem'):
             d, u = c.line(on, T[e], .05)
-            c.tape(np.where(out_, d, 9), .0245 if e == 'hem' else .0125, .00045)
+            o = np.where(out_, d, 9).astype(np.float32)
+            c.tape(o, .0245 if e == 'hem' else .0125, .00045)
             for at in ((.0225, .0205) if e == 'hem' else (.0105,)):
-                c.stitch(np.where(out_, d, 9), u, at)
-            c.pucker(np.where(out_, d, 9), u, .022, .0006, .024, 9)
-            c.tape(np.where(lin_, d, 9), .018, .0004, .42, lin(38, 38, 48))
+                c.stitch(o, u, at)
+            c.pucker(o, u, .022, .0006, .024, 9)
+            c.tape(np.where(lin_, d, 9).astype(np.float32), .016, .0004, .30, lin(30, 31, 40))
             if e == lit:
-                ed = on & z(Z.EDGE)
                 v = tag['v']
-                run = np.clip((v - .045) / .01, 0, 1) * np.clip((.978 - v) / .012, 0, 1)
-                near = d < .006
-                g = np.where(ed & near, c.aa(np.abs(tag['edge'] - 1.0) * .0036, .0024), 0) * run
+                run = np.clip((v - .06) / .012, 0, 1) * np.clip((.972 - v) / .015, 0, 1)
+                g = np.where(on & z(Z.EDGE) & (d < .006), c.aa(np.abs(tag['edge'] - 1.0) * .0036, .0024), 0) * run
                 c.fill(g, SILICONE, .28)
                 c.glow = np.maximum(c.glow, g.astype(np.float32))
-        if kind == 'side':
-            d, u = c.line(out_, T['seam'], .03)
-            c.pucker(d, u, .018, .0006, .02, 11)
-            c.tape(d, .0060, .0005, .38)
-            c.groove(d, .0003, .0005, .0009)
+        d, u = c.line(out_, T['seam'], .03)
+        c.pucker(d, u, .018, .0006, .02, 11)
+        tape(d, .0092 if kind == 'side' else .0075)
+    pe = c.on('peplum') & z(Z.SHELL)
+    d, u = c.line(pe, geo['hem'], .03)
+    c.tape(d, .012, .00045)
+    c.stitch(d, u, .0100)
 
     # hood
     H = geo['hood']
@@ -185,8 +226,7 @@ def paint(cv: Canvas, geo):
     for n in ('cheek_l', 'cheek_r'):
         d, u = c.line(ho, H[n], .03)
         c.pucker(d, u, .014, .0005, .017, 13)
-        c.tape(d, .0050, .00045, .38)
-        c.stitch(d, u, .0034)
+        tape(d, .0080)
 
     # collar, cuffs, flap
     co = c.on('collar') & z(Z.COLLAR)
@@ -202,8 +242,7 @@ def paint(cv: Canvas, geo):
         c.stitch(vv, uu, .0)
         c.stitch(vv, uu, .0075)
         c.pucker(np.where(cu, np.abs(v - .30) * .09, 9), uu, .020, .0010, .022, 14)
-        # closing tab with a snap
-        uc = np.abs((tag['u'] % 1) - .70)
+        uc = np.abs((tag['u'] % 1) - .70)                               # closing tab with a snap
         tab = np.where(cu & (v > .20) & (v < .62), c.aa(uc * .37, .0115), 0) * c.aa(np.abs(v - .40) * .09, .0165)
         c.fill(tab, lin(46, 47, 54), .62)
         c.h += (tab * .0012).astype(np.float32)
@@ -219,17 +258,21 @@ def paint(cv: Canvas, geo):
         snap(c, fl, np.linalg.norm(Q - p, axis=1), .0072)
 
     # ------------------------------------------------------------ prints
-    A = prints.sleeve_mark()
-    for img, sel, o in ((A, coat & (tag['arm'] > 0), geo['sleeve_mark']), (prints.tail_mark(), c.on('tail_back_r') & z(Z.SHELL), geo['tail_mark'])):
-        k = c.decal(sel, img, o[0], o[1], o[2], o[3], .06)
-        c.fill(k, INK if o[4] else lin(150, 153, 165), .30, k=.92)
-        c.h += k * .00006
-    k = c.decal(c.on('tail_side_l') & z(Z.LINING), prints.care_label(), *geo['care'][:4], .05)
+    o = geo['sleeve_mark']
+    k = c.decal(coat & (tag['arm'] > 0), prints.sleeve_mark(), *o[:4], .06)
+    c.fill(k, INK, .30, k=.92)
+    o = geo['tail_mark']
+    k = c.decal(c.on('tail_back_l') & z(Z.SHELL), prints.tail_mark(), *o[:4], .08)
+    c.fill(k, lin(134, 137, 150), .20, k=.92)                          # reflective ink, tone on tone
+    c.h += k * .00006
+    k = c.decal(c.on('tail_side_l') & z(Z.LINING), prints.care_label(), *geo['care'][:4], .06)
     c.fill(k, lin(150, 152, 165), .5, k=.8)
 
     straps(c, geo)
     tag_card(c, geo, fine)
     diamond(c)
+    c.fill(c.aa(np.where(c.on('strapkit'), np.linalg.norm(P - geo['led'], axis=1), 9), .0040), SILICONE, .3)
+    c.glow = np.maximum(c.glow, c.aa(np.where(c.on('strapkit'), np.linalg.norm(P - geo['led'], axis=1), 9), .0034))
     wear(c, cloth, big, mid, fine, geo)
     rain(c, cloth, up, big, mid)
     return c
@@ -260,6 +303,81 @@ def zipper(c, sel, line):
     k = c.aa(np.where(sel, q, 9), .0030)
     c.fill(k, lin(120, 122, 132), .3, .6)
     c.h += (k * .0014).astype(np.float32)
+
+
+def pack(c, geo, mid, fine, big):
+    q = c.P - ct.PACK['o']
+    x, y, h = q @ ct.PACK['right'], q @ ct.PACK['up'], q @ ct.PACK['n']
+    lid, tray = c.z(Z.PACKW), c.z(Z.PACKG)
+    white, graph = lin(228, 229, 234), lin(43, 44, 51)
+    c.fill(lid, white, .17)
+    c.albedo[lid] *= (1 + .016 * big + .010 * mid)[lid][:, None]
+    c.rough += np.where(lid, .035 * np.clip(mid, -1, 1) + .010 * fine, 0)
+    c.fill(tray, graph, .46)
+    g = c.noise(c.Q, .0024, 1)
+    c.h += np.where(tray, g * .00005, 0)
+    c.rough += np.where(tray, .05 * g, 0)
+    ax, ay = np.abs(x), np.abs(y)
+    # distance in from the outline of the rounded square
+    qx, qy = ax - pk.HX + pk.RC, ay - pk.HY + pk.RC
+    rim = -(np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - pk.RC)
+    # corner guards: rubber caps with two ribs
+    cg = (ax - pk.HX) + (ay - pk.HY) + .064
+    k = np.where(lid, c.aa(-cg + .5, .5), 0)
+    c.fill(k, lin(38, 39, 45), .62)
+    c.h += (k * .0016).astype(np.float32)
+    c.cav += np.where(lid & (np.abs(cg) < .0011), .45, 0).astype(np.float32)
+    for o in (.012, .021):
+        c.groove(np.where(lid, np.abs(cg - o), 9).astype(np.float32), .0010, .0011, .0009)
+    # panel break a finger in from the edge, and a fine second line round the stone cut
+    c.groove(np.where(lid & (cg < -.001), np.abs(rim - .0205), 9).astype(np.float32), .0006, .0009, .0008)
+    # bolts by the guards
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            d = np.where(lid, np.hypot(x - sx * .101, y - sy * .147), 9)
+            k = c.aa(d, .0036)
+            c.fill(k, lin(120, 122, 132), .28, .9)
+            c.h -= (k * .0005 + np.exp(-(d / .0011) ** 2) * .0008).astype(np.float32)
+            c.cav += np.where((d > .0036) & (d < .0050), .5, 0).astype(np.float32)
+    # latches: a shallow scoop on each side of the lid wall
+    for sy in (-1, 1):
+        d = np.hypot(np.maximum(ax - .022, 0), y - sy * (pk.HY - .012))
+        c.h -= np.where(lid, np.exp(-(d / .0055) ** 2) * .0011, 0).astype(np.float32)
+    # print
+    o, r, u = ct.PACK['o'] + ct.PACK['n'] * .09, ct.PACK['right'], ct.PACK['up']
+    A, B = prints.pack_marks()
+    k = c.decal(lid, A, o + r * -.0500 + u * .1300, r, u, .100, .05, 'P')
+    c.fill(k, lin(52, 54, 63), .34, k=.95)
+    k = c.decal(lid, B, o + r * .0430 + u * -.1310, r, u, .108, .05, 'P')
+    c.fill(k, lin(52, 54, 63), .34, k=.92)
+    # side light: a stretch of the seal glows on either flank
+    ed = c.on('pack_tray') & c.z(Z.EDGE)
+    c.fill(ed, lin(30, 31, 36), .6)
+    run = np.clip((.074 - ay) / .004, 0, 1) * (ax > pk.HX - .02)
+    k = np.where(ed, run, 0)
+    c.fill(k, SILICONE, .3)
+    c.glow = np.maximum(c.glow, k.astype(np.float32))
+    # tray: long ribs, and a badge plate edge
+    s = c.on('pack_tray') & tray
+    d = np.abs((h / .0060) % 1 - .5) * .0060
+    c.h -= np.where(s & (h > .010) & (h < .034), np.exp(-(d / .0007) ** 2) * .0006, 0).astype(np.float32)
+    be = c.on('pack_bezel')
+    c.fill(be, lin(60, 62, 71), .28, .7)
+
+
+def peak(c, mid):
+    """Smoked acrylic lit from its rim: a little light bleeds back into the sheet."""
+    p, e = c.z(Z.PEAK), c.z(Z.PEAKE)
+    v = c.tag['v']
+    c.fill(p, lin(118, 142, 152), .09)
+    c.rough += np.where(p, .02 * np.clip(mid, 0, 1), 0)
+    c.fill(e, (.55, .80, .86), .2)
+    c.glow = np.maximum(c.glow, np.where(e, 1.0, 0).astype(np.float32))
+    g = np.where(p, .020 + .150 * np.clip((v - .30) / .66, 0, 1) ** 3.2, 0)
+    c.glow = np.maximum(c.glow, g.astype(np.float32))
+    # frosted band where it is bonded to the hood
+    k = np.where(p, smooth01(.30, .22, v), 0)
+    c.fill(k, lin(66, 70, 80), .5)
 
 
 def legs(c, tr, Q, mid, fine):
@@ -345,6 +463,10 @@ def boots(c, Q, mid, fine, big):
     for yy in (.215, .235, .255):
         d = np.where(bo & (zz < -.045), np.abs(y - yy), 9).astype(np.float32)
         c.groove(d, .0014, .0022, .0060)
+    # creases where the ankle bends
+    for yy, w in ((.150, .024), (.166, .030), (.181, .022)):
+        e = np.where(bo & (zz > -.03), np.abs(y - yy - .10 * np.abs(x) + .10 * (zz - .02)), 9)
+        c.h -= (np.exp(-(e / .0042) ** 2) * np.exp(-(x / w) ** 2) * .0022).astype(np.float32)
     d = np.where(bo, np.abs(y - .355), 9).astype(np.float32)
     c.stitch(d, np.arctan2(x, zz + .03) * .06, .0, color=t2)
     c.stitch(d, np.arctan2(x, zz + .03) * .06, .0045, color=t2)
@@ -430,17 +552,27 @@ def visor(c, Q, N, mid, fine):
 
 
 def straps(c, geo):
-    st = c.on('strap', 'belt')
     u, v = c.tag['u'], c.tag['v']
-    w = np.where(c.on('strap'), .041, .046)
+    thread = lin(140, 145, 158)
+    for names, w, at in ((('web_l', 'web_r', 'hipweb', 'riserl', 'riserr'), .023, .0034), (('pack_strap0', 'pack_strap1'), .0235, .0036), (('sternum',), .017, .0028)):
+        on = c.on(*names)
+        e = np.minimum(u, 1 - u) * w
+        c.stitch(np.where(on, np.abs(e - at), 9).astype(np.float32), v, .0, .0050, .0036, .00045, .0003, thread)
+    # shoulder pads: spacer mesh field, quilted channels, bound edge
+    pad = c.on('pad_l', 'pad_r')
+    w = .049
     e = np.minimum(u, 1 - u) * w
-    # tracer thread along both edges
-    c.stitch(np.where(st, np.abs(e - .0052), 9).astype(np.float32), v, .0, .0056, .0040, .0005, .0003, lin(140, 145, 158))
-    pad = np.where(c.on('strap'), c.tag.get('pad', 0), 0)
-    k = smooth01(.45, .55, pad)
-    c.fill(k * (e > .003), lin(52, 53, 61), .66)
-    q = np.maximum(np.abs(((v + (u - .5) * w) / .016) % 1 - .5), np.abs(((v - (u - .5) * w) / .016) % 1 - .5))
-    c.h += np.where(k > .5, (np.clip(q, 0, .5) * -.0045), 0).astype(np.float32)
+    c.fill(pad, lin(50, 51, 59), .74)
+    ph = np.hypot((((u - .5) * w / .0040) % 1 - .5), ((v / .0040 + (np.floor((u - .5) * w / .0040) % 2) * .5) % 1 - .5)) * .0040
+    f = np.where(pad & (e > .0085), 1, 0)
+    c.h -= (f * np.exp(-(ph / .0010) ** 2) * .0007).astype(np.float32)
+    c.albedo *= (1 - .35 * f * np.exp(-(ph / .0012) ** 2))[:, None]
+    c.groove(np.where(pad, np.abs(e - .0085), 9).astype(np.float32), .0004, .0008, .0012)
+    c.fill(np.where(pad & (e < .0080), 1, 0), lin(37, 38, 44), .55)
+    c.stitch(np.where(pad, np.abs(e - .0060), 9).astype(np.float32), v, .0, color=thread)
+    for q in (.33, .66):
+        d = np.where(pad, np.abs(v - q * .44) , 9).astype(np.float32)
+        c.groove(d, .0016, .0016, .0030)
 
 
 def tag_card(c, geo, fine):
@@ -491,7 +623,7 @@ def wear(c, cloth, big, mid, fine, geo):
     c.rough += np.where(cloth, .10 * val - .03 * rid, 0)
     c.albedo[cloth] *= (1 - .07 * val)[cloth][:, None]
     # kit: edges rubbed pale and smooth
-    kit = c.z(Z.PLASTIC)
+    kit = c.z(Z.PLASTIC, Z.PACKG)
     e = np.clip((H - 45) / 70, 0, 1) * np.clip(.75 + .6 * mid, 0, 1)
     c.fill(np.where(kit, e, 0), lin(104, 106, 118), .30, k=.75)
     sc = smooth01(1.45, 1.75, np.abs(c.noise2(c.Q, .030, 2, .6, (1, .10, 1)))) * smooth01(-.2, .8, big)
@@ -500,6 +632,12 @@ def wear(c, cloth, big, mid, fine, geo):
     low = smooth01(.16, .03, y)
     sc = smooth01(.9, 1.5, np.abs(c.noise(c.Q, .045, 3, .65, (1, .35, .5)))) * low
     c.fill(np.where(bo, sc, 0), lin(98, 97, 104), .68, k=.45)
+    # the lid: hairline scratches, and dirt washed down into the lower edge
+    pl = c.z(Z.PACKW)
+    sc = smooth01(2.0, 2.3, np.abs(c.noise2(c.Q @ np.array([[.8, .6, 0], [-.6, .8, 0], [0, 0, 1.0]]), .050, 2, .7, (1, .05, 1)))) * smooth01(-.3, .9, big)
+    c.fill(np.where(pl, sc, 0), lin(170, 172, 182), .42, k=.6)
+    lowp = smooth01(-.02, -.17, (c.P - ct.PACK['o']) @ ct.PACK['up']) * smooth01(.0, 1.6, c.noise(c.Q, .040, 3, .6, (1, 2.4, 1)))
+    c.fill(np.where(pl, lowp, 0), lin(168, 166, 176), .40, k=.45)
     # street splash climbing the tails
     ta = c.on('tail*') & c.z(Z.SHELL, Z.EDGE) & (c.glow < .1)
     v = c.tag['v']
@@ -517,10 +655,10 @@ def wear(c, cloth, big, mid, fine, geo):
 
 def rain(c, cloth, up, big, mid):
     """Beads on whatever sheds water. They gather on shoulders, hood and forearms, thin out on hanging cloth."""
-    shed = c.z(Z.SHELL, Z.BRIM, Z.COLLAR, Z.CUFF, Z.FLAP) & (c.glow < .1)
+    shed = c.z(Z.SHELL, Z.BRIM, Z.COLLAR, Z.CUFF, Z.FLAP, Z.CAPE, Z.PACKW, Z.WAIST) & (c.glow < .1)
     patch = smooth01(-.9, .8, c.noise(c.Q, .055, 2) + .3 * big)
     d = np.where(shed, (.18 + .82 * smooth01(-.15, .75, up)) * (.25 + .75 * patch), 0)
-    d = np.where(c.z(Z.PLASTIC, Z.BOOT, Z.VISOR), .30 * patch * (.4 + .6 * smooth01(-.1, .6, up)), d)
+    d = np.where(c.z(Z.PLASTIC, Z.BOOT, Z.VISOR, Z.PACKG, Z.PEAK), .30 * patch * (.4 + .6 * smooth01(-.1, .6, up)), d)
     d = np.where(c.on('hand*') | c.on('sole*'), 0, d)
     cov = c.beads(d.astype(np.float32), .0008, .0030, 4, 11000, .34)
     cov += c.beads((d * smooth01(.2, .9, up)).astype(np.float32), .0020, .0046, 5, 900, .30)

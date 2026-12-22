@@ -57,11 +57,11 @@
     "burst":   { "shape": "star", "hue": [1.0, 0.55, 0.18], "bright": 16, "size": [1.2, 3.2], "life": 0.11, "soft": 0.5, "thick": 0, "ragged": 0, "curve": 3 },
     "burstCold": { "like": "burst", "hue": [0.16, 0.60, 1.0] },
     "shell":   { "shape": "shell", "hue": [0.75, 0.85, 1.0], "bright": 1.5, "size": [0.4, 3.4], "life": 0.20, "soft": 0.4, "thick": 0, "ragged": 0, "curve": 2.2 },
-    "groundRing": { "shape": "floor", "hue": [1.0, 0.62, 0.32], "bright": 2.6, "size": [0.4, 4.2], "life": 0.34, "soft": 0.2, "thick": 0.16, "ragged": 0.9, "curve": 2.4 },
-    "groundRingCold": { "like": "groundRing", "hue": [0.14, 0.62, 1.0], "bright": 4.5 },
-    "ring":    { "shape": "ring", "hue": [0.17, 0.90, 1.0], "bright": 2.2, "size": [0.2, 1.6], "life": 0.30, "soft": 0.2, "thick": 0.10, "ragged": 0.3, "curve": 2.4 },
-    "launchRing": { "shape": "floor", "hue": [0.55, 0.88, 1.0], "bright": 2.6, "size": [0.15, 1.25], "life": 0.26, "soft": 0.15, "thick": 0.12, "ragged": 0.5, "curve": 2.6 },
-    "line":    { "shape": "streak", "hue": [0.35, 0.90, 1.0], "bright": 3.0, "size": [0.016, 0.004], "life": 0.30, "soft": 0.1, "thick": 0, "ragged": 0, "curve": 1 },
+    "groundRing": { "shape": "floor", "hue": [1.0, 0.62, 0.32], "bright": 2.0, "size": [0.4, 4.4], "life": 0.30, "soft": 0.2, "thick": 0.0035, "ragged": 1.0, "curve": 2.4 },
+    "groundRingCold": { "like": "groundRing", "hue": [0.14, 0.62, 1.0], "bright": 2.6 },
+    "ring":    { "shape": "ring", "hue": [0.17, 0.90, 1.0], "bright": 1.0, "size": [0.2, 1.6], "life": 0.26, "soft": 0.2, "thick": 0.004, "ragged": 0.8, "curve": 2.4 },
+    "launchRing": { "shape": "floor", "hue": [0.60, 0.88, 1.0], "bright": 1.3, "size": [0.15, 1.15], "life": 0.22, "soft": 0.15, "thick": 0.004, "ragged": 1.0, "curve": 2.6 },
+    "line":    { "shape": "streak", "hue": [0.35, 0.90, 1.0], "bright": 1.5, "size": [0.0055, 0.0020], "life": 0.26, "soft": 0.1, "thick": 0, "ragged": 0, "curve": 1 },
     "rail":    { "shape": "streak", "hue": [0.17, 0.80, 1.0], "bright": 12, "size": [0.030, 0.004], "life": 0.22, "soft": 0.1, "thick": 0, "ragged": 0, "curve": 1 },
     "arc":     { "shape": "bolt", "hue": [0.35, 0.72, 1.0], "bright": 12, "size": [0.10, 0.12], "life": 0.16, "soft": 0.1, "thick": 0.0045, "ragged": 0, "curve": 1 },
     "arcLight":{ "like": "arc", "hue": [1, 1, 1], "life": 0.22 },
@@ -90,9 +90,10 @@
 
   "warps": {
     "front":   { "shape": "front", "size": [0.3, 4.6], "life": 0.30, "strength": 0.34, "thick": 0.10, "curve": 2.2 },
-    "frontSmall": { "shape": "front", "size": [0.08, 1.1], "life": 0.20, "strength": 0.09, "thick": 0.13, "curve": 2.4 },
+    "frontSmall": { "shape": "front", "size": [0.08, 1.1], "life": 0.18, "strength": 0.030, "thick": 0.13, "curve": 2.4 },
     "puffOfHeat": { "shape": "heat", "size": [0.10, 0.34], "life": 0.55, "strength": 0.030, "thick": 0, "curve": 1.6 },
     "heat":    { "shape": "heat", "size": [0.8, 2.2], "life": 1.5, "strength": 0.075, "thick": 0, "curve": 1.4 },
+    "wash":    { "shape": "wash", "size": [0.34, 0.62], "life": 0.34, "strength": 0.026, "thick": 0, "curve": 1.3 },
     "pull":    { "shape": "pull", "size": [2.6, 0.7], "life": 0.075, "strength": 0.30, "thick": 0, "curve": 1.0 }
   },
 
@@ -161,43 +162,43 @@
       "puffs": [ { "use": "muzzleFire", "n": 1, "axis": "dir", "speed": [0.3, 0.6], "scale": [0.8, 1.1] }, { "use": "gunsmoke", "n": 1, "axis": "dir", "speed": [1.6, 2.6], "cone": 0.25, "push": 0.08, "wait": [0.01, 0.03] } ],
       "sparks": [ { "use": "spark", "n": 4, "axis": "dir", "cone": 0.30, "speed": [5, 13], "scale": [0.6, 0.9] } ],
       "warps": [ { "use": "puffOfHeat", "n": 1, "axis": "dir", "speed": [0.5, 0.9], "push": 0.12 } ],
-      "light": { "color": [1.0, 0.66, 0.36], "power": 5, "range": 5.5, "life": 0.07 }
+      "light": { "color": [1.0, 0.66, 0.36], "power": 3.4, "range": 6, "life": 0.06, "push": 0.5, "cap": 2.0 }
     },
     "muzzleHornet": {
       "glows": [ { "use": "star", "n": 1, "fixed": true, "push": 0.03, "scale": [0.7, 0.9] }, { "use": "tongue", "n": 1, "fixed": true, "axis": "dir", "length": [0.30, 0.44], "scale": [0.7, 0.8], "speed": [0, 0] } ],
       "puffs": [ { "use": "muzzleFire", "n": 1, "axis": "dir", "speed": [0.3, 0.6], "scale": [0.6, 0.8] }, { "use": "gunsmoke", "n": 1, "axis": "dir", "speed": [1.8, 2.8], "cone": 0.25, "push": 0.08, "chance": 0.5 } ],
       "sparks": [ { "use": "spark", "n": 3, "axis": "dir", "cone": 0.22, "speed": [6, 15], "scale": [0.5, 0.8] } ],
       "warps": [ { "use": "puffOfHeat", "n": 1, "axis": "dir", "speed": [0.5, 0.9], "push": 0.12, "chance": 0.5 } ],
-      "light": { "color": [1.0, 0.70, 0.42], "power": 4, "range": 5, "life": 0.055 }
+      "light": { "color": [1.0, 0.70, 0.42], "power": 2.7, "range": 5.5, "life": 0.05, "push": 0.5, "cap": 1.8 }
     },
     "muzzleLoud": {
       "glows": [ { "use": "star", "n": 1, "fixed": true, "push": 0.05, "scale": [1.8, 2.2] }, { "use": "tongue", "n": 1, "fixed": true, "axis": "dir", "length": [0.7, 0.9], "scale": [2.4, 2.8], "speed": [0, 0] }, { "use": "tongue", "n": 5, "fixed": true, "axis": "dir", "cone": 0.42, "length": [0.35, 0.6], "scale": [1.0, 1.5], "speed": [0, 0] } ],
       "puffs": [ { "use": "muzzleFire", "n": 3, "axis": "dir", "cone": 0.3, "speed": [0.4, 1.0], "scale": [1.8, 2.6] }, { "use": "gunsmoke", "n": 5, "axis": "dir", "speed": [2.0, 5.0], "cone": 0.35, "push": 0.15, "scale": [1.4, 2.2] } ],
       "sparks": [ { "use": "spark", "n": 22, "axis": "dir", "cone": 0.40, "speed": [5, 18] } ],
       "warps": [ { "use": "puffOfHeat", "n": 1, "axis": "dir", "speed": [0.8, 1.2], "push": 0.3, "scale": [2.2, 2.4] }, { "use": "frontSmall", "n": 1, "axis": "dir", "push": 0.1 } ],
-      "light": { "color": [1.0, 0.60, 0.28], "power": 14, "range": 9, "life": 0.09 }
+      "light": { "color": [1.0, 0.60, 0.28], "power": 9, "range": 9, "life": 0.08, "push": 0.8, "cap": 3.0 }
     },
     "muzzleRail": {
       "glows": [ { "use": "starCold", "n": 1, "fixed": true, "push": 0.05, "scale": [1.8, 2.2] }, { "use": "tongueCold", "n": 1, "fixed": true, "axis": "dir", "length": [1.1, 1.3], "scale": [1.2, 1.4], "speed": [0, 0] }, { "use": "tongueCold", "n": 4, "fixed": true, "axis": "dir", "ring": true, "cone": 0.25, "length": [0.25, 0.38], "scale": [0.8, 1.0], "speed": [0, 0] }, { "use": "arc", "n": 4, "axis": "dir", "cone": 1.3, "length": [0.18, 0.34] } ],
       "puffs": [ { "use": "muzzleCold", "n": 2, "axis": "dir", "cone": 0.15, "speed": [0.4, 0.8], "scale": [1.5, 2.0] }, { "use": "gunsmoke", "n": 4, "axis": "dir", "ring": true, "cone": 0.3, "speed": [1.6, 3.0], "scale": [1.1, 1.5] } ],
       "sparks": [ { "use": "cold", "n": 16, "axis": "dir", "cone": 0.5, "speed": [4, 16] } ],
       "warps": [ { "use": "puffOfHeat", "n": 1, "axis": "dir", "speed": [0.5, 0.8], "push": 0.2, "scale": [1.8, 2.0] }, { "use": "frontSmall", "n": 1, "axis": "dir", "push": 0.1, "scale": [1.3, 1.3] } ],
-      "light": { "color": [0.40, 0.78, 1.0], "power": 16, "range": 10, "life": 0.11 }
+      "light": { "color": [0.40, 0.78, 1.0], "power": 10, "range": 10, "life": 0.10, "push": 0.8, "cap": 3.0 }
     },
     "muzzleShunt": {
       "glows": [ { "use": "starCold", "n": 1, "fixed": true, "push": 0.05, "scale": [2.0, 2.4] }, { "use": "ring", "n": 1, "fixed": true, "push": 0.1, "scale": [0.28, 0.32] }, { "use": "arc", "n": 5, "axis": "dir", "cone": 1.4, "length": [0.15, 0.32] } ],
       "puffs": [ { "use": "muzzleCold", "n": 2, "axis": "dir", "cone": 0.3, "speed": [0.6, 1.2], "scale": [1.8, 2.4] }, { "use": "gunsmoke", "n": 3, "axis": "dir", "cone": 0.5, "speed": [1.2, 2.6], "scale": [1.4, 2.0] } ],
       "sparks": [ { "use": "cold", "n": 14, "axis": "dir", "cone": 0.7, "speed": [2, 9] } ],
       "warps": [ { "use": "frontSmall", "n": 1, "axis": "dir", "push": 0.1, "scale": [1.4, 1.4] } ],
-      "light": { "color": [0.25, 0.60, 1.0], "power": 14, "range": 9, "life": 0.12 }
+      "light": { "color": [0.25, 0.60, 1.0], "power": 8, "range": 9, "life": 0.11, "push": 0.7, "cap": 2.6 }
     },
     "muzzleFoe": {
       "glows": [ { "use": "star", "n": 1, "fixed": true, "push": 0.03, "scale": [1.0, 1.3] }, { "use": "tongue", "n": 1, "fixed": true, "axis": "dir", "length": [0.24, 0.36], "speed": [0, 0] } ],
       "puffs": [ { "use": "muzzleFire", "n": 1, "axis": "dir", "speed": [0.3, 0.6] }, { "use": "gunsmoke", "n": 1, "axis": "dir", "speed": [1.4, 2.2], "cone": 0.3, "chance": 0.6 } ],
       "sparks": [ { "use": "spark", "n": 4, "axis": "dir", "cone": 0.35, "speed": [4, 11], "scale": [0.6, 0.9] } ],
-      "light": { "color": [1.0, 0.42, 0.18], "power": 5, "range": 5.5, "life": 0.07 }
+      "light": { "color": [1.0, 0.42, 0.18], "power": 3.2, "range": 6, "life": 0.06, "push": 0.5, "cap": 2.0 }
     },
-    "muzzleFoeBig": { "like": "muzzleLoud", "light": { "color": [1.0, 0.36, 0.14], "power": 12, "range": 8.5, "life": 0.09 } },
+    "muzzleFoeBig": { "like": "muzzleLoud", "light": { "color": [1.0, 0.36, 0.14], "power": 7, "range": 8.5, "life": 0.08, "push": 0.7, "cap": 2.6 } },
 
     "hitConcrete": {
       "puffs": [ { "use": "dustJet", "n": 2, "speed": [0.2, 0.5], "cone": 0.35, "tint": "surface", "scale": [0.75, 1.1] }, { "use": "dust", "n": 2, "speed": [0.8, 2.2], "cone": 0.7, "tint": "surface", "scale": [0.6, 1.0] }, { "use": "dustSmall", "n": 3, "speed": [0.8, 1.6], "ring": true, "cone": 0.35, "tint": "surface" } ],
@@ -221,7 +222,7 @@
       "puffs": [ { "use": "gunsmoke", "n": 1, "speed": [0.4, 0.9], "cone": 0.4, "scale": [0.7, 0.9] } ],
       "solids": [ { "use": "plate", "n": 2, "speed": [2, 5], "cone": 0.9, "scale": [0.3, 0.6] } ],
       "marks": [ { "use": "holeMetal" } ],
-      "light": { "color": [1.0, 0.56, 0.26], "power": 1.6, "range": 3, "life": 0.09, "push": 0.12 }
+      "light": { "color": [1.0, 0.56, 0.26], "power": 1.0, "range": 3, "life": 0.08, "push": 0.22, "cap": 3.0 }
     },
     "hitWood": {
       "puffs": [ { "use": "splinterDust", "n": 2, "speed": [0.6, 1.6], "cone": 0.6, "scale": [0.5, 0.8] } ],
@@ -254,7 +255,7 @@
       "puffs": [ { "use": "faction", "n": 2, "axis": "back", "speed": [0.3, 1.2], "cone": 0.8, "tint": "light" }, { "use": "faction", "n": 1, "axis": "dir", "speed": [1.0, 2.0], "cone": 0.4, "tint": "light", "scale": [0.7, 0.9] } ],
       "solids": [ { "use": "armour", "n": 4, "axis": "back", "speed": [1.5, 5], "cone": 1.2, "lift": 1.0 }, { "use": "plate", "n": 3, "axis": "back", "speed": [1.5, 6], "cone": 1.2, "scale": [0.4, 0.8] } ],
       "glows": [ { "use": "popLight", "n": 1, "tint": "light" }, { "use": "starCold", "n": 1, "scale": [0.7, 1.0] } ],
-      "light": { "power": 1.6, "range": 3.2, "life": 0.12, "push": 0.2 }
+      "light": { "power": 0.9, "range": 3.2, "life": 0.10, "push": 0.35, "cap": 1.6 }
     },
     "hitArmourHead": { "like": "hitArmour",
       "glows": [ { "use": "popLight", "n": 1, "tint": "light", "scale": [1.4, 1.6] }, { "use": "starCold", "n": 1, "scale": [1.5, 1.9] }, { "use": "ring", "n": 1, "scale": [0.30, 0.34], "tint": "light" } ] },
@@ -262,7 +263,7 @@
       "sparks": [ { "use": "tinted", "n": 22, "axis": "up", "cone": 3.14, "speed": [1.5, 6], "tint": "light" } ],
       "puffs": [ { "use": "faction", "n": 3, "axis": "up", "speed": [0.4, 1.4], "cone": 3.14, "tint": "light", "scale": [1.3, 1.8] } ],
       "glows": [ { "use": "popLight", "n": 1, "tint": "light", "scale": [2.2, 2.6] }, { "use": "arcLight", "n": 4, "axis": "up", "cone": 3.14, "length": [0.25, 0.5], "tint": "light" } ],
-      "light": { "power": 3.5, "range": 4.5, "life": 0.20, "push": 0 }
+      "light": { "power": 1.8, "range": 4.5, "life": 0.18, "push": 0.2, "cap": 1.6 }
     },
 
     "slamStone": {
@@ -277,7 +278,7 @@
       "solids": [ { "use": "plate", "n": 5, "speed": [1.5, 5], "cone": 1.1, "spread": 0.2 } ],
       "marks": [ { "use": "scuff", "scale": 1.6 } ],
       "warps": [ { "use": "frontSmall", "n": 1, "push": 0.1, "scale": [1.4, 1.5] } ],
-      "light": { "color": [1.0, 0.6, 0.3], "power": 2.5, "range": 4, "life": 0.12 }
+      "light": { "color": [1.0, 0.6, 0.3], "power": 1.6, "range": 4, "life": 0.10, "push": 0.3, "cap": 2.4 }
     },
     "slamWood": { "like": "slamStone", "marks": [ { "use": "scuff", "scale": 1.8 } ],
       "solids": [ { "use": "splinter", "n": 24, "speed": [1.5, 6.0], "cone": 1.2, "spread": 0.3 }, { "use": "plank", "n": 2, "speed": [1.5, 3.5], "cone": 0.9, "scale": [0.3, 0.6] } ] },
@@ -296,10 +297,9 @@
       "marks": [ { "use": "scuff" } ]
     },
     "launch": {
-      "glows": [ { "use": "launchRing", "n": 1, "fixed": true, "axis": "dir" }, { "use": "launchRing", "n": 1, "fixed": true, "axis": "dir", "push": 0.28, "scale": [0.6, 0.65], "wait": [0.03, 0.03] }, { "use": "line", "n": 14, "axis": "dir", "cone": 0.10, "length": [0.6, 1.9], "spread": 0.42, "push": 0.1, "wait": [0.0, 0.10] }, { "use": "popLight", "n": 1, "fixed": true, "tint": "light", "scale": [1.6, 1.9] } ],
+      "glows": [ { "use": "launchRing", "n": 1, "fixed": true, "axis": "dir" }, { "use": "line", "n": 14, "axis": "dir", "cone": 0.10, "length": [0.6, 1.9], "spread": 0.42, "push": 0.1, "wait": [0.0, 0.10] }, { "use": "popLight", "n": 1, "fixed": true, "tint": "light", "scale": [1.6, 1.9] } ],
       "sparks": [ { "use": "tinted", "n": 18, "axis": "dir", "cone": 0.7, "speed": [3, 12], "tint": "light", "spread": 0.2 }, { "use": "tinted", "n": 10, "axis": "back", "cone": 0.9, "speed": [1.5, 5], "tint": "light", "spread": 0.2 } ],
-      "warps": [ { "use": "frontSmall", "n": 1, "fixed": true, "scale": [1.7, 1.8] } ],
-      "light": { "power": 3.0, "range": 4.5, "life": 0.16, "push": 0 }
+      "light": { "power": 1.8, "range": 4.5, "life": 0.14, "push": 0, "cap": 1.2 }
     },
     "kickUp": {
       "puffs": [ { "use": "dustRoll", "n": 10, "axis": "up", "ring": true, "cone": 0.22, "speed": [1.6, 3.6], "tint": "surface", "spread": 0.15 }, { "use": "dust", "n": 3, "axis": "up", "speed": [0.5, 1.4], "cone": 0.6, "tint": "surface" } ],
@@ -329,7 +329,7 @@
       "sparks": [ { "use": "tinted", "n": 40, "axis": "normal", "cone": 1.35, "speed": [1.5, 8.0], "tint": "light", "spread": 0.12 }, { "use": "tinted", "n": 26, "axis": "up", "cone": 1.6, "speed": [0.3, 2.5], "tint": "light", "spread": 0.2, "wait": [0.08, 0.7] }, { "use": "glitter", "n": 34, "axis": "normal", "cone": 1.3, "speed": [0.8, 4.0], "spread": 0.2 } ],
       "glows": [ { "use": "arcLight", "n": 7, "axis": "normal", "cone": 1.5, "length": [0.25, 0.7], "tint": "light", "wait": [0.0, 0.45] }, { "use": "popLight", "n": 1, "tint": "light", "scale": [2.6, 3.0] }, { "use": "popLight", "n": 2, "tint": "light", "scale": [1.2, 1.8], "wait": [0.12, 0.4] } ],
       "puffs": [ { "use": "faction", "n": 3, "axis": "normal", "speed": [0.4, 1.4], "cone": 0.9, "tint": "light", "scale": [1.0, 1.5] }, { "use": "gunsmoke", "n": 3, "axis": "up", "speed": [0.3, 0.8], "cone": 0.6, "scale": [1.2, 1.8], "wait": [0.1, 0.4] } ],
-      "light": { "power": 7, "range": 7, "life": 0.35, "push": 0.3 }
+      "light": { "power": 3.6, "range": 7, "life": 0.30, "push": 0.5, "cap": 2.6 }
     },
 
     "blastBarrel": {
@@ -337,30 +337,28 @@
       "puffs": [ { "use": "soot", "n": 4, "axis": "up", "speed": [0.6, 1.8], "cone": 0.9, "wait": [0.08, 0.3], "spread": 0.5 }, { "use": "fireball", "n": 5, "axis": "up", "speed": [1.8, 5.0], "cone": 1.45, "spread": 0.25 }, { "use": "fireball", "n": 1, "fixed": true, "axis": "up", "speed": [0.8, 1.2], "scale": [1.25, 1.35] }, { "use": "fireLick", "n": 7, "axis": "up", "speed": [4.0, 9.0], "cone": 1.5, "spread": 0.2 }, { "use": "dustRoll", "n": 12, "axis": "up", "ring": true, "cone": 0.12, "speed": [4.5, 8.0], "scale": [1.3, 1.9], "push": -0.35 } ],
       "sparks": [ { "use": "sparkBig", "n": 70, "axis": "up", "cone": 1.7, "speed": [4, 19] }, { "use": "ember", "n": 40, "axis": "up", "cone": 1.5, "speed": [1.0, 6.0], "spread": 0.6, "wait": [0.0, 0.3] } ],
       "solids": [ { "use": "shardHot", "n": 14, "axis": "up", "speed": [4, 12], "cone": 1.4 }, { "use": "chunk", "n": 10, "axis": "up", "speed": [3, 9], "cone": 1.3, "tint": "surface" } ],
-      "warps": [ { "use": "front", "n": 1, "fixed": true }, { "use": "heat", "n": 2, "axis": "up", "speed": [0.6, 1.4], "cone": 0.6, "push": 0.5, "wait": [0.1, 0.3] } ],
-      "light": { "color": [1.0, 0.52, 0.20], "power": 60, "range": 15, "life": 0.55, "push": 0.6 }
+      "warps": [ { "use": "heat", "n": 2, "axis": "up", "speed": [0.6, 1.4], "cone": 0.6, "push": 0.5, "wait": [0.1, 0.3] } ],
+      "light": { "color": [1.0, 0.52, 0.20], "power": 46, "range": 16, "life": 0.42, "push": 1.7, "cap": 13 }
     },
     "blastShuntIn": {
       "sparks": [ { "use": "suck", "n": 46, "axis": "up", "cone": 3.14, "speed": [-17, -12], "from": 0.95 } ],
       "glows": [ { "use": "arc", "n": 6, "axis": "up", "cone": 3.14, "length": [0.6, 1.3] } ],
       "warps": [ { "use": "pull", "n": 1, "fixed": true } ],
-      "light": { "color": [0.12, 0.36, 1.0], "power": 8, "range": 7, "life": 0.14, "push": 0.1 }
+      "light": { "color": [0.12, 0.36, 1.0], "power": 4, "range": 7, "life": 0.10, "push": 0.5, "cap": 3.0 }
     },
     "blastShunt": {
-      "glows": [ { "use": "coreCold", "n": 1, "fixed": true }, { "use": "burstCold", "n": 1, "fixed": true }, { "use": "shell", "n": 1, "fixed": true, "scale": [1.0, 1.1] }, { "use": "groundRingCold", "n": 1, "fixed": true, "axis": "up" }, { "use": "ring", "n": 1, "fixed": true, "scale": [1.8, 2.0] }, { "use": "arcBig", "n": 9, "axis": "up", "cone": 1.7, "length": [0.8, 2.0], "wait": [0.0, 0.18] } ],
+      "glows": [ { "use": "coreCold", "n": 1, "fixed": true }, { "use": "burstCold", "n": 1, "fixed": true }, { "use": "shell", "n": 1, "fixed": true, "scale": [1.0, 1.1] }, { "use": "groundRingCold", "n": 1, "fixed": true, "axis": "up" }, { "use": "arcBig", "n": 9, "axis": "up", "cone": 1.7, "length": [0.8, 2.0], "wait": [0.0, 0.18] } ],
       "puffs": [ { "use": "frost", "n": 6, "axis": "up", "speed": [2.0, 4.5], "cone": 1.5 }, { "use": "plasma", "n": 5, "axis": "up", "speed": [1.5, 4.5], "cone": 1.6, "spread": 0.2 }, { "use": "plasma", "n": 1, "fixed": true, "axis": "up", "speed": [0.3, 0.6], "scale": [1.3, 1.4] }, { "use": "dustRoll", "n": 11, "axis": "up", "ring": true, "cone": 0.12, "speed": [4.0, 7.5], "scale": [1.2, 1.7] } ],
       "sparks": [ { "use": "cold", "n": 70, "axis": "up", "cone": 1.8, "speed": [4, 17] }, { "use": "motes", "n": 40, "axis": "up", "cone": 3.14, "speed": [2, 9] } ],
       "solids": [ { "use": "chunk", "n": 12, "axis": "up", "speed": [3, 9], "cone": 1.35, "tint": "surface" } ],
-      "warps": [ { "use": "front", "n": 1, "fixed": true, "scale": [1.0, 1.0] } ],
-      "light": { "color": [0.22, 0.56, 1.0], "power": 55, "range": 14, "life": 0.40, "push": 0.4 }
+      "light": { "color": [0.22, 0.56, 1.0], "power": 38, "range": 15, "life": 0.30, "push": 1.4, "cap": 12 }
     },
     "blastDrone": {
       "glows": [ { "use": "core", "n": 1, "fixed": true, "scale": [0.5, 0.55] }, { "use": "burst", "n": 1, "fixed": true, "scale": [0.55, 0.6] }, { "use": "arc", "n": 7, "axis": "up", "cone": 3.14, "length": [0.3, 0.8], "wait": [0.0, 0.2] } ],
       "puffs": [ { "use": "soot", "n": 2, "axis": "up", "speed": [0.4, 1.0], "cone": 1.2, "wait": [0.06, 0.2], "scale": [0.5, 0.7] }, { "use": "fireball", "n": 3, "axis": "up", "speed": [0.8, 2.6], "cone": 3.14, "scale": [0.45, 0.6] }, { "use": "fireLick", "n": 4, "axis": "up", "speed": [2.5, 6.0], "cone": 3.14, "scale": [0.5, 0.8] } ],
       "sparks": [ { "use": "sparkBig", "n": 34, "axis": "up", "cone": 3.14, "speed": [3, 12] }, { "use": "cold", "n": 18, "axis": "up", "cone": 3.14, "speed": [2, 8] }, { "use": "ember", "n": 12, "axis": "up", "cone": 3.14, "speed": [0.5, 3.0] } ],
       "solids": [ { "use": "shardHot", "n": 14, "axis": "up", "speed": [2.5, 8], "cone": 3.14, "scale": [0.6, 1.0] }, { "use": "plate", "n": 8, "axis": "up", "speed": [2, 7], "cone": 3.14 } ],
-      "warps": [ { "use": "frontSmall", "n": 1, "fixed": true, "scale": [2.0, 2.2] } ],
-      "light": { "color": [1.0, 0.56, 0.26], "power": 26, "range": 10, "life": 0.35, "push": 0 }
+      "light": { "color": [1.0, 0.56, 0.26], "power": 18, "range": 10, "life": 0.28, "push": 0.3, "cap": 8 }
     },
     "scorched": { "marks": [ { "use": "scorch" } ] },
 
@@ -392,30 +390,27 @@
     },
 
     "slowOn": {
-      "glows": [ { "use": "ring", "n": 1, "fixed": true, "scale": [1.0, 1.1] }, { "use": "ring", "n": 1, "fixed": true, "scale": [0.55, 0.6], "wait": [0.02, 0.02] } ],
-      "sparks": [ { "use": "motes", "n": 70, "axis": "up", "cone": 3.14, "speed": [2.5, 9.0], "spread": 0.2 } ],
-      "puffs": [ { "use": "dustRoll", "n": 8, "axis": "up", "ring": true, "cone": 0.16, "speed": [1.8, 3.4], "push": -1.15, "scale": [0.7, 1.0], "tint": "surface" } ],
-      "warps": [ { "use": "frontSmall", "n": 1, "fixed": true, "scale": [2.2, 2.2] } ],
-      "light": { "color": [0.17, 0.80, 1.0], "power": 3.0, "range": 5, "life": 0.20, "push": 0 }
+      "sparks": [ { "use": "motes", "n": 60, "axis": "up", "cone": 3.14, "speed": [2.5, 9.0], "spread": 0.2 } ],
+      "puffs": [ { "use": "dustRoll", "n": 7, "axis": "up", "ring": true, "cone": 0.16, "speed": [1.8, 3.4], "push": -1.15, "scale": [0.7, 1.0], "tint": "surface" } ],
+      "light": { "color": [0.17, 0.80, 1.0], "power": 0.7, "range": 4, "life": 0.16, "push": 0.3, "cap": 0.35 }
     },
     "slowOff": {
-      "glows": [ { "use": "ring", "n": 1, "fixed": true, "scale": [1.4, 1.5] } ],
-      "sparks": [ { "use": "motes", "n": 30, "axis": "up", "cone": 3.14, "speed": [3.0, 9.0], "spread": 0.2 } ],
-      "warps": [ { "use": "frontSmall", "n": 1, "fixed": true, "scale": [2.6, 2.6] } ],
-      "light": { "color": [0.6, 0.85, 1.0], "power": 3.0, "range": 6, "life": 0.12, "push": 0 }
+      "sparks": [ { "use": "motes", "n": 26, "axis": "up", "cone": 3.14, "speed": [3.0, 9.0], "spread": 0.2 } ]
     },
     "diveStart": {
-      "glows": [ { "use": "launchRing", "n": 1, "fixed": true, "axis": "dir", "push": 0.2, "scale": [0.85, 0.9] }, { "use": "line", "n": 12, "axis": "dir", "cone": 0.06, "length": [0.8, 2.2], "spread": 0.45, "wait": [0.0, 0.22] } ],
-      "puffs": [ { "use": "dustRoll", "n": 7, "axis": "back", "cone": 0.9, "speed": [1.2, 3.2], "push": 0.1, "scale": [0.7, 1.0], "tint": "surface" } ]
+      "puffs": [ { "use": "dustRoll", "n": 6, "axis": "back", "cone": 0.8, "speed": [1.0, 2.8], "scale": [0.6, 0.9], "tint": "surface" } ],
+      "solids": [ { "use": "chip", "n": 5, "axis": "back", "cone": 0.8, "speed": [1.0, 3.0], "lift": 1.2, "scale": [0.4, 0.8], "tint": "surface" } ],
+      "sparks": [ { "use": "drop", "n": 10, "axis": "back", "cone": 0.9, "speed": [0.6, 2.2], "lift": 1.0, "spread": 0.15, "scale": [0.6, 0.9] } ]
     },
     "diveTrail": {
-      "sparks": [ { "use": "motes", "n": 3, "axis": "back", "cone": 1.4, "speed": [0.2, 1.2], "spread": 0.35 } ],
-      "glows": [ { "use": "line", "n": 1, "axis": "dir", "cone": 0.05, "length": [0.5, 1.1], "spread": 0.40, "chance": 0.7 } ]
+      "warps": [ { "use": "wash", "n": 1, "fixed": true, "spread": 0.12, "scale": [0.85, 1.2] } ],
+      "glows": [ { "use": "line", "n": 2, "axis": "back", "cone": 0.07, "length": [0.25, 0.8], "spread": 0.34, "chance": 0.75 } ],
+      "sparks": [ { "use": "drop", "n": 3, "axis": "back", "cone": 1.5, "speed": [0.1, 0.9], "spread": 0.26, "scale": [0.5, 0.9] }, { "use": "motes", "n": 1, "axis": "back", "cone": 1.4, "speed": [0.2, 1.0], "spread": 0.30 } ]
     },
     "pick": {
       "sparks": [ { "use": "motes", "n": 46, "axis": "up", "cone": 1.3, "speed": [2.0, 8.0], "spread": 0.2, "tint": "light" } ],
       "glows": [ { "use": "ring", "n": 1, "fixed": true, "scale": [0.6, 0.65], "tint": "light" }, { "use": "popLight", "n": 1, "tint": "light", "scale": [2.4, 2.8] } ],
-      "light": { "power": 4, "range": 5, "life": 0.3, "push": 0.2 }
+      "light": { "power": 1.6, "range": 5, "life": 0.25, "push": 0.4, "cap": 1.4 }
     },
     "near": { "glows": [ { "use": "line", "n": 2, "axis": "dir", "cone": 0.03, "length": [0.6, 1.0], "spread": 0.03 } ] },
     "hurt": {

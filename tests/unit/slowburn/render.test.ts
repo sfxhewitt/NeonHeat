@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, Vector3, Vector4, type Mesh } from '../../../apps/slowburn/node_modules/three';
+import { BufferAttribute, BufferGeometry, DataUtils, Matrix4, Quaternion, SphereGeometry, Vector3, Vector4, type Mesh } from '../../../apps/slowburn/node_modules/three';
 import { describe, expect, it } from 'vitest';
 import { greybox } from '../../../apps/slowburn/src/assets/greybox';
 import type { LevelData, LightGroup, LoadedLevel, Tier } from '../../../apps/slowburn/src/core/contracts';
@@ -183,6 +183,28 @@ describe('outfits', () => {
     expect(parts.reduce((n, p) => n + p[1]!.count, 0)).toBe(12);
     g.deleteAttribute('_kit');
     expect(splitKits(g)).toEqual([[0, g.getIndex()]]);
+  });
+});
+
+describe('simplified bodies', () => {
+  it('keep their size and bones at a fraction of the triangles, with no broken ones', async () => {
+    const { simplify } = await import('../../../apps/slowburn/src/render/lod');
+    const g = new SphereGeometry(0.5, 64, 48);
+    const n = g.getAttribute('position').count;
+    g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(n * 4).fill(3), 4));
+    g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+    for (const full of [true, false]) {
+      const s = simplify(g, g.getIndex(), 0.08, full);
+      s.computeBoundingSphere();
+      expect(s.boundingSphere!.radius).toBeGreaterThan(0.45);
+      expect(s.boundingSphere!.radius).toBeLessThan(0.53);
+      const idx = s.getIndex()!;
+      expect(idx.count).toBeLessThan(g.getIndex()!.count * 0.5);
+      expect(idx.count).toBeGreaterThan(300);
+      for (let i = 0; i < idx.count; i++) expect(idx.getX(i)).toBeLessThan(s.getAttribute('position').count);
+      expect(s.getAttribute('skinIndex').getX(0)).toBe(3);
+      expect(!!s.getAttribute('uv')).toBe(full);
+    }
   });
 });
 

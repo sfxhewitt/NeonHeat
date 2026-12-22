@@ -26,7 +26,7 @@ def fist(paint, tris=300, fat=1.0, cuff=True, name='glove', extra=None, kit=0, d
 
 def boot(paint, tris=300, top=.30, shaft=(.056, .066), sole=.030, toe=1.0, flare=0.0, name='boot', extra=None, heel=.0, kit=0, dens=1.0, width=1.0, sx=.088):
     """Boot on foot_l/toe_l/calf_l: sole at y = 0, shaft up to `top`."""
-    w = .050 * width; so = S.prism([(-.034 * width, -.098), (.030 * width, -.098), (.040 * width, -.05), (.036 * width, .02), (.056 * width, .10), (.052 * width, .165), (.026 * width, .207 * toe), (-.012 * width, .213 * toe), (-.038 * width, .185), (-.044 * width, .11), (-.034 * width, .02), (-.040 * width, -.05)], sole / 2, .006, 'y').at(0, sole / 2 + .001, 0)
+    w = .050 * width; so = S.prism([(-.034 * width, -.098), (.030 * width, -.098), (.040 * width, -.05), (.036 * width, .02), (.056 * width, .10), (.052 * width, .165), (.026 * width, .198 * toe), (-.012 * width, .203 * toe), (-.038 * width, .185), (-.044 * width, .11), (-.034 * width, .02), (-.040 * width, -.05)], sole / 2, .006, 'y').at(0, sole / 2 + .001, 0)
     R = [(.0, w * .82, .135, 0, .045, 2.6), (.03, w * .86, .137, 0, .046, 2.5), (.055, w * .80, .128, 0, .036, 2.3), (.085, w * .74, .098, 0, .008, 2.2), (.12, w * .82, .070, 0, -.030, 2.1), (.17, w * .94, .062, .002, -.042, 2)]
     if top > .2: R += [(max(.21, top * .75), shaft[0] * .98, shaft[1] * 1.0, .003, -.046, 2)]
     up = S.rings([r for r in R if r[0] < top - .012] + [(top, shaft[0] + flare, shaft[1] + flare, .004, -.044 if top > .2 else -.028, 2)], 'y')

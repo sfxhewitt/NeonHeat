@@ -52,7 +52,7 @@ def hang_sign(L, name, x, z, k=1.0, out=None, intensity=3.4, light=None, group=N
 def front(L, x, w, h, sill, panes=2, frame=P.DARK, y=.15, bar=.05):
     """Shop window that breaks: frame plus panes in a facade hole."""
     P.boxes(L, [(x, y, sill, w, .1, bar), (x, y, sill + h - bar, w, .1, bar)] + [(x - w / 2 + w * i / panes, y, sill, bar if 0 < i < panes else bar * 1.6, .1, h) for i in range(panes + 1)], bevel=.006, mat='metal_painted', tint=frame, lm=.5, wet=.3)
-    L.box((x, y - .11, sill - .05), (w + .1, .4, .05), mat='concrete', tint='#7d8089', wet=.6, collide=None, lm=.6)
+    L.box((x, y - .11, sill - .044), (w + .1, .4, .05), mat='concrete', tint='#7d8089', wet=.6, collide=None, lm=.6)
     for i in range(panes):
         L.glass((x - w / 2 + w * (i + .5) / panes, y, sill + bar), w / panes - bar * 1.2, h - 2 * bar)
 
@@ -126,8 +126,8 @@ def tea_house(L):
     """The Patient Leaf: a round window like a slow moon, a tiled eave, two lanterns."""
     facade(L, 4.0, 7.3, 'plaster', '#b9a992', [(-1.2, 1.3, 2.4, 0)], band=0, cornice=False, body=False, grime=.6)
     L.box((0, 1.9, 3.75), (3.97, 3.2, 3.5), mat='plaster', tint='#8d8171', bevel=0, collide=None, lm=.1)
-    room(L, -1.85, -.55, 1.25, 2.5, tint='#a5835c', floor='wood_dark', floor_tint=None)
-    with L.at((-1.2, 1.22, PAVE)):
+    room(L, -1.85, -.55, 1.41, 2.5, tint='#a5835c', floor='wood_dark', floor_tint=None, y=.46)
+    with L.at((-1.2, 1.38, PAVE)):
         L.door((0, 0, 0), .98, 2.1, style='slats', mat='wood_dark', tint=None, frame_tint='#3a2a22')
     L.point_light((-1.2, .75, 2.3), P.BULB, 1.5, glow=False)
     P.curtain(L, (-1.2, .1, 2.36), 1.26, .52, 3, '#23484c')
@@ -199,12 +199,12 @@ def laundry(L):
         L.box((x, 1.66, z), (.8, .56, .94), mat='metal_painted', tint='#dfe4ea', bevel=.02, collide=None, lm=.5)
         P.ring(L, (x, 1.38, z + .44), .3, .055, .05, 20, mat='metal_brushed')
         P.glow_disc(L, (x, 1.365, z + .44), .245, 'cyan' if i != 5 else 'magenta', 2.2 if i != 2 else .5, .42 if i != 2 else .1, 1 if i != 5 else 0, 16)
-        L.add(G.sphere(.15, 8, .6), (x + .04, 1.35, z + .36), mat='velvet', tint=('#c9ccd6', '#8a2a36', '#d8b34a', '#2d5a66')[i % 4], lm=.15, shadow=False)
+        L.add(G.sphere(.15, 8, .6), (x + .04, 1.35, z + .36), mat='plaster', tint=('#c9ccd6', '#8a2a36', '#d8b34a', '#2d5a66')[i % 4], lm=.15, shadow=False)
         L.box((x, 1.375, z + .8), (.5, .012, .07), mat='rubber', collide=None, bevel=0, lm=.2)
     L.collider((-1.6, 1.68, 0), (3.4, .6, 2.1), surface='metal')
     L.lamp('tube', (-1.6, .9, 2.7), P.TUBE, light=1.5, size=2.4, glow=False)
     L.bench((-1.9, .72, PAVE), 1.7)
-    with L.at((.35, .3, PAVE)):
+    with L.at((.35, .29, PAVE)):
         L.door((0, 0, 0), .9, 2.15, tint='#7b8894', window=True)
     L.box((-.9, -.06, 2.66), (5.2, .12, .56), mat='metal_painted', tint='#0f6f86', bevel=.015, wet=.4)
     P.letters(L, 'SPIN CYCLE', (-1.7, -.12, 2.79), .32, tint='#e9fbff')
@@ -276,9 +276,7 @@ def repair(L):
     L.tube([(.74, .5, PAVE + 1.08), (.86, .5, PAVE + 1.2)], .014, 5, mat='metal_brushed', **o)
     arm(L, (1.55, .5, PAVE + 1.07), (90, 0, 65), '#e6e2da', 10, .9)
     L.box((2.3, .55, PAVE + 1.0), (.2, .26, .14), mat='metal_painted', tint='#2f5d8a', collide=None, **o)
-    n = P.pick('screen_repair', 'sign_repair')
-    if n:
-        L.screen(n, (2.62, .62, PAVE + 1.25), .42, .28, rot=(0, 0, -20), intensity=2.2, col='cyan', light=.4)
+    P.screen(L, 'screen_pulse', (2.62, .66, PAVE + 1.24), .36, rot=(0, 0, -20), intensity=2.4, light=.4)
     P.sign(L, 'sign_repair', (1.3, -.27, 3.42), 1.35, light=2.6, tint_light='#ffd84a')
     hang_sign(L, 'sign_repair', 3.62, 4.7, .8, tint_light='#ffd84a')
     # shut half
@@ -299,9 +297,9 @@ def lantern_stall(L):
         spots = ((-.95, -.35, 2.45, 1.5, 'lantern_wave'), (-.42, -.3, 2.5, 1.15, None), (.05, -.38, 2.42, 1.6, 'lantern_night'), (.52, -.3, 2.5, 1.1, 'lantern_lamp'), (.95, -.36, 2.45, 1.45, None),
                  (-.7, -1.12, 2.3, .8, None), (.3, -1.12, 2.3, .85, 'lantern_wave'), (.78, -1.1, 2.3, .75, None))
         for x, y, z, k, w in spots:
-            P.lantern(s, (x, y, z), k, 1.5 * k, .05, w, intensity=3.6)
+            P.lantern(s, (x, y, z), k, 1.5 * k, .05, w, intensity=2.8)
         for x, k in ((-.75, .9), (-.38, .7), (.2, 1.0), (.62, .75), (.92, .62)):  # and some standing about on the table
-            P.lantern(s, (x, -.8, .9 + .46 * k), k, .7 * k, .0, None, intensity=2.8, tassel=False)
+            P.lantern(s, (x, -.8, .9 + .46 * k), k, .7 * k, .0, None, intensity=2.3, tassel=False)
 
 
 def chemist(L):
@@ -446,7 +444,7 @@ def umbrella(L, loc, r, col, rot, glow=0.0, ribs=8):
         if glow:
             L._emit(g, col, glow)
         else:
-            L.add(g, mat='velvet', tint=col, wet=.6, lm=.3)
+            L.add(g, mat='plaster', tint=col, wet=.6, lm=.3)
         for i in range(ribs):
             a = i * 2 * math.pi / ribs
             L.tube([(math.cos(a) * r * v, math.sin(a) * r * v, r * .52 * (1 - v ** 1.9) - .006) for v in (.05, .5, .99)], .004, 3, caps=False, mat='metal_brushed', shadow=False, lm=.1)

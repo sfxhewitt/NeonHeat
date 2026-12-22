@@ -13,11 +13,11 @@ def blade(L):
         L.box((0, .02, 2.42), (.68, .16, .05), mat='metal_painted', tint=P.WINE, bevel=.01, collide=None)
         L.box((0, .02, 4.93), (.68, .16, .05), mat='metal_painted', tint=P.WINE, bevel=.01, collide=None)
         for i, ch in enumerate('NOODLES'):
-            L.neon_text(ch, (0, -.06, 4.6 - i * .315), .235, 'magenta', group=0, light=1.5 if i % 3 else 1.9, intensity=11 if i != 4 else 5, standoff=.03, r=.011)
+            L.neon_text(ch, (0, -.06, 4.6 - i * .315), .235, 'magenta', group=0, light=2.6 if i % 3 else 3.0, intensity=11 if i != 4 else 5, standoff=.03, r=.011)
         L.neon_tube([(-.27, -.075, 2.52), (-.27, -.075, 4.88), (.27, -.075, 4.88), (.27, -.075, 2.52)], 'cyan', group=1, light=.35, r=.007, intensity=7, back=False, closed=True, glow=False)
         for z in (2.9, 4.5):
             L.tube([(.31, .02, z), (.48, .02, z)], .022, 6, mat='metal_brushed', lm=.2)
-        P.halo(L, (0, -.12, 2.7), (0, -.12, 4.6), 'magenta', 5.0, 0, 'blade')
+        P.halo(L, (0, -.12, 2.7), (0, -.12, 4.6), 'magenta', 9.0, 0, 'blade')
 
 
 def skip(L, loc, rot):
@@ -48,7 +48,7 @@ def build(L):
             L.box((at(-7.5), -.02, 0), (14.98, .04, .34), mat='concrete', tint='#6a6d76', wet=.7, collide=None, lm=.8)
             L.trim([(mid, 0, 3.92), (-mid, 0, 3.92)], 'dado', 2.2, mat='concrete', tint='#6a6d76', wet=.5)
             L.door((at(-13.3), 0, 0), style='steel', tint='#5b2a2e')
-            L.lamp('bulkhead', (at(-13.3), 0, 2.62), 'warm', light=2.6, glow=True)
+            L.lamp('bulkhead', (at(-13.3), 0, 2.62), 'warm', light=4.2, glow=True)
             P.letters(L, '9', (at(-12.35), -.004, 1.62), .34, depth=.005, mat='plaster', tint='#b9b09a')
             L.fuse_box((at(-11.1), 0, 1.55), .5, .72, cables=3)
             L.vent((at(-9.9), 0, .72), .62, .42)
@@ -76,7 +76,7 @@ def build(L):
             at = lambda y: mid - y
             L.box((0, -.025, 0), (14.98, .05, .22), mat='concrete', tint='#5b5e67', wet=.7, collide=None, lm=.8)
             L.shutter((at(-10.2), 0, 0), 2.5, 2.55, tint='#5a6670', wet=.5)
-            L.lamp('bulkhead', (at(-10.2), 0, 3.15), 'cyan', light=1.8, group=1, glow=False)
+            L.lamp('strip', (at(-10.2), 0, 3.2), 'cyan', light=1.9, size=1.5, group=1, glow=False)
             P.win(L, (at(-13.0), 0, 1.75), .9, .8, None, cols=4, rows=1)
             for x in (at(-7.9), at(-2.0)):  # shuttering ribs break the length
                 L.box((x, -.07, 0), (.4, .14, H), mat='concrete', tint='#777a84', bevel=.025, grime=.5, wet=.55)
@@ -89,6 +89,8 @@ def build(L):
             P.win(L, (at(-12.0), 0, 5.2), 1.2, 1.2, None)
             L.vent((at(-3.0), 0, .8), .5, .4)
             L.conduit([(at(-11.8), 0, 1.5), (at(-11.8), 0, 3.9), (at(-8.3), 0, 3.9)])
+        # a work light somebody left on, so the wall has something to say
+        L.lamp('strip', (W0 + .0, -10.35, 3.0), P.BULB, light=1.5, size=1.2, rot='+x', glow=False)
         skip(L, (3.95, -7.15, 0), '-x')
         blade(L)
         # ------------------------------------------------ behind you: the way in, bricked up last Tuesday
@@ -108,19 +110,3 @@ def build(L):
         L.beam((W0 - .05, -.35, 3.75), (W1 + .05, -.35, 3.75), .16, .2, tint=P.WINE)
         P.lantern(L, (1.45, -.35, 3.55), 1.25, 2.4, .1, 'lantern_lamp')
         P.lantern(L, (3.95, -.35, 3.55), 1.05, 1.6, .1)
-
-
-def dress(L):
-    with L.chunk('alley'):
-        with L.at((W0, Y0 / 2, 0), '+x'):
-            at = lambda y: y - Y0 / 2
-            for y, z, n in ((-6.5, 1.65, 'poster_rent'), (-5.75, 1.6, 'poster_drone'), (-5.0, 1.7, 'poster_seraphine_2'), (-2.1, 1.65, 'poster_lantern')):
-                P.paste(L, n, (at(y), -.006, z), 1.05)
-        with L.at((W1, Y0 / 2, 0), '-x'):
-            at = lambda y: Y0 / 2 - y
-            for y, z, n in ((-5.2, 1.5, 'poster_wall'), (-3.55, 1.6, 'poster_batteries')):
-                P.paste(L, n, (at(y), -.006, z), 1.05)
-    for x, y, a in ((1.35, -3.0, 10), (1.42, -2.2, -14)):
-        L.prop('cardbox', (x, y, 0), a)
-    L.prop('trash_bag', (4.1, -5.75, 0), 40)
-    L.prop('trash_bag', (3.75, -5.55, 0), 190)

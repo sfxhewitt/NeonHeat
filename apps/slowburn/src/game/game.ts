@@ -255,7 +255,9 @@ export class Game {
       physics.clear();
       if (this.level) render.unloadLevel();
       this.level = null;
-      const [lvl] = await Promise.all([this.d.loadLevel(id, (f) => ui.setLoading(f * 0.6, label)), audio.load(id).catch(() => undefined)]);
+      // Phones only decode sound after the first tap, so it loads alongside and joins in when it is ready.
+      void audio.load(id).catch(() => undefined);
+      const lvl = await this.d.loadLevel(id, (f) => ui.setLoading(f * 0.6, label));
       await render.loadLevel(lvl, (f) => ui.setLoading(0.6 + f * 0.35, label));
       this.level = lvl.data;
       this.levelId = id;

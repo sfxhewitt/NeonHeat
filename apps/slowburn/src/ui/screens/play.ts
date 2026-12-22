@@ -120,8 +120,7 @@ export class Down implements Screen {
     q(this.el, 'b').textContent = d === 'touch' ? 'Tap to go again' : d === 'pad' ? 'Press A to go again' : 'Press Space to go again';
   }
   private again(): void {
-    // Whoever just went down was still tapping: give them a moment to see it.
-    if (performance.now() - this.since < 420) return;
+    if (performance.now() - this.since < 420) return; // keys too: whoever just went down is still pressing them
     this.ctx.sound('start');
     this.ctx.emit({ type: 'retry' });
   }

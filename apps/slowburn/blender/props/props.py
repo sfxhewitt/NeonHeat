@@ -36,19 +36,22 @@ def main():
     if a.only:
         o = a.only.split(','); fs = [f for f in fs if f.__name__ in o]
     models = [recentre(f()) for f in fs]
-    out = a.out or os.path.abspath(f'{HERE}/../../public/assets/props'); builds, st = pipeline.build('props', models, PRESETS, a, out, QUALITY, BAKE)
-    defs = {}
-    for m, b in zip(models, builds):
-        if not m.defn:
-            continue
-        P = b['P'].reshape(-1, 3); h = (P.max(0) - P.min(0)) / 2; d = dict(m.defn)
-        if d['shape'] == 'cylinder':
-            r = max(h[0], h[2]); h = np.array([r, h[1], r])
-        d['half'] = h; defs[m.type] = d
-    if not a.geo:
-        pipeline.dump(f'{out}/props.json', defs)
-    else:
-        for k, d in defs.items():
+    out = a.out or os.path.abspath(f'{HERE}/../../public/assets/props')
+    def table(builds):
+        defs = {}
+        for m, b in zip(models, builds):
+            if not m.defn:
+                continue
+            P = b['P'].reshape(-1, 3); h = (P.max(0) - P.min(0)) / 2; d = dict(m.defn)
+            if d['shape'] == 'cylinder':
+                r = max(h[0], h[2]); h = np.array([r, h[1], r])
+            d['half'] = h; defs[m.type] = d
+        return defs
+    def extra(tmp, builds):
+        pipeline.dump(f'{tmp}/props.json', table(builds)); return [f'{tmp}/props.json']
+    builds, _ = pipeline.build('props', models, PRESETS, a, out, QUALITY, BAKE, extra=extra)
+    if a.geo:
+        for k, d in table(builds).items():
             print(f'{k:16s} {d["shape"]:9s} {np.round(d["half"], 3)} {d["mass"]} kg')
 
 

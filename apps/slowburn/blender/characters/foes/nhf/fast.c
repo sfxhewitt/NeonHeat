@@ -246,16 +246,39 @@ static float perlin(float x, float y, float z, uint32_t s) {
   }
   return r[0] + w * (r[1] - r[0]);
 }
+#define BL 64
+static void perlin_block(const float *restrict x, const float *restrict y, const float *restrict z, uint32_t s, float *restrict out) {
+  uint32_t ss = s * 2654435761U;
+#pragma omp simd
+  for (int i = 0; i < BL; i++) {
+    float fx = floorf(x[i]), fy = floorf(y[i]), fz = floorf(z[i]), a = x[i] - fx, b = y[i] - fy, c = z[i] - fz;
+    uint32_t X = (uint32_t)(int)fx * 73856093U, Y = (uint32_t)(int)fy * 19349663U, Z = (uint32_t)(int)fz * 83492791U;
+    float u = a * a * a * (a * (a * 6 - 15) + 10), v = b * b * b * (b * (b * 6 - 15) + 10), w = c * c * c * (c * (c * 6 - 15) + 10);
+#define HH(q) (q ^= q >> 16, q *= 0x7feb352dU, q ^= q >> 15, q *= 0x846ca68bU, q ^= q >> 16)
+#define GR(R, dx, dy, dz) { uint32_t h = (X + dx * 73856093U) ^ (Y + dy * 19349663U) ^ (Z + dz * 83492791U) ^ ss; HH(h); float px = a - dx, py = b - dy, pz = c - dz; \
+      /* gradient from the hash bits: components in -1..1, no table */ float g1 = (float)(int)(h & 1023) * (2.f / 1023) - 1, g2 = (float)(int)((h >> 10) & 1023) * (2.f / 1023) - 1, g3 = (float)(int)((h >> 20) & 1023) * (2.f / 1023) - 1; R = g1 * px + g2 * py + g3 * pz; }
+    float n000, n100, n010, n110, n001, n101, n011, n111;
+    GR(n000, 0, 0, 0) GR(n100, 1, 0, 0) GR(n010, 0, 1, 0) GR(n110, 1, 1, 0) GR(n001, 0, 0, 1) GR(n101, 1, 0, 1) GR(n011, 0, 1, 1) GR(n111, 1, 1, 1)
+    float p0 = n000 + u * (n100 - n000), p1 = n010 + u * (n110 - n010), p2 = n001 + u * (n101 - n001), p3 = n011 + u * (n111 - n011), q0 = p0 + v * (p1 - p0), q1 = p2 + v * (p3 - p2);
+    out[i] = (q0 + w * (q1 - q0)) * 1.45f;
+  }
+}
 /* mode 0 fbm, 1 ridged (0..1), 2 billow (0..1) */
 void noise3(const float *p, int n, const float *fr, int oct, float lac, float gain, int seed, int mode, float *out) {
-#pragma omp parallel for num_threads(NT) schedule(static)
-  for (int i = 0; i < n; i++) {
-    float x = p[3 * i] * fr[0], y = p[3 * i + 1] * fr[1], z = p[3 * i + 2] * fr[2], a = 1, s = 0, t = 0;
+  int nb = (n + BL - 1) / BL;
+#pragma omp parallel for num_threads(NT) schedule(static) if (n > 60000)
+  for (int b = 0; b < nb; b++) {
+    float x[BL], y[BL], z[BL], v[BL], s[BL]; int m = MIN(BL, n - b * BL); const float *q = p + 3 * b * BL;
+    for (int i = 0; i < BL; i++) { int j = i < m ? i : 0; x[i] = q[3 * j] * fr[0]; y[i] = q[3 * j + 1] * fr[1]; z[i] = q[3 * j + 2] * fr[2]; s[i] = 0; }
+    float a = 1, t = 0;
     for (int o = 0; o < oct; o++) {
-      float v = perlin(x, y, z, seed + 31 * o); if (mode == 1) { v = 1 - fabsf(v) * 1.6f; v = v < 0 ? 0 : v * v; } else if (mode == 2) v = fabsf(v) * 1.6f;
-      s += a * v; t += a; a *= gain; x = x * lac + 17.3f; y = y * lac + 5.1f; z = z * lac + 9.7f;
+      perlin_block(x, y, z, seed + 31 * o, v);
+      if (mode == 1) { for (int i = 0; i < BL; i++) { float r = 1 - fabsf(v[i]) * 1.6f; r = r < 0 ? 0 : r * r; s[i] += a * r; } }
+      else if (mode == 2) { for (int i = 0; i < BL; i++) s[i] += a * fabsf(v[i]) * 1.6f; }
+      else for (int i = 0; i < BL; i++) s[i] += a * v[i];
+      t += a; a *= gain; for (int i = 0; i < BL; i++) { x[i] = x[i] * lac + 17.3f; y[i] = y[i] * lac + 5.1f; z[i] = z[i] * lac + 9.7f; }
     }
-    out[i] = s / t * (mode ? 1.f : 1.55f);
+    float k = 1 / t * (mode ? 1.f : 1.55f); for (int i = 0; i < m; i++) out[b * BL + i] = s[i] * k;
   }
 }
 void worley3(const float *p, int n, const float *fr, int seed, float *f1, float *f2, float *cell) {

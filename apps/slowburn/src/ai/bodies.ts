@@ -1,6 +1,6 @@
 /** Falling down, staying down, getting up again and being cleared away; and what happens to the gun. */
 import { Vector3, type Quaternion } from 'three';
-import { Mask, type HitOptions, type WeaponId } from '../core/contracts';
+import { Mask, type HitOptions, type PropBody, type WeaponId } from '../core/contracts';
 import { clamp, damp } from '../core/math';
 import { CFG, DIR } from './config';
 import { T, UP, type Ctx, type Foe } from './foe';
@@ -70,6 +70,7 @@ export class Bodies {
     f.impact = 0;
     f.role = f.role === 'hunt' ? 'hunt' : 'none';
     opts.push = push; opts.lift = lift; opts.spin = spin; opts.stack = 0;
+    if (!f.ragdoll) { f.downY = f.pos.y; f.knocked = 0; }
     this.rag(c, f, dir, opts, bone, point, 0.55);
     f.downT = 0;
     f.set('down');
@@ -107,7 +108,8 @@ export class Bodies {
     const r = f.ragdoll!, D = CFG.down;
     f.downT += c.dt;
     this.show(c, f);
-    if (this.lost(c, r.pelvis)) { this.kill(c, f, 0, r.pelvis, UP, NONE, 'physics'); return; }
+    // Over the rail and all the way down: the floor has the last word.
+    if (this.lost(c, r.pelvis) || (f.downY - r.pelvis.y > D.drop && r.airTime === 0)) { this.kill(c, f, 0, r.pelvis, UP, NONE, 'physics'); return; }
     const still = r.restTime > D.rest || (f.downT > D.forceAfter && r.velocity.lengthSq() < 1.4);
     if (f.downT > D.minTime && still && !r.airborne) {
       // Nowhere to stand (on a shop counter, behind the bar): that will do for tonight.
@@ -184,6 +186,9 @@ export class Bodies {
     f.ragdoll?.remove();
     f.ragdoll = null;
     if (f.mover) { c.physics.removeMover(f.id); f.mover = null; }
+    // The gun goes with its owner. Not in the contract, but the physics can take a prop out when asked nicely.
+    const g = f.gunProp as (PropBody & { destroy?(): void }) | null;
+    if (g?.alive) g.destroy?.();
     f.gunProp = null;
     f.present = f.alive = false;
     f.pose = f.ownPose;

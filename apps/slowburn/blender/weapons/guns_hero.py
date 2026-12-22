@@ -22,59 +22,32 @@ def grip(m, tag='grip', mat='graphite', rake=14, y0=-54, y1=44, w=29, d=49, swel
 
 
 def twins():
-    m = Model('wpn_twins')
-    # --- shell: one long pearl slab with a beak that overhangs the barrel
-    m.add(plate([(-58, 58), (-66, 72), (-60, 94, 5, 2), (72, 94), (104, 88), (152, 80), (156, 73), (150, 68), (88, 68), (78, 58)], 31, 5, share=False, cs=2, mat='pearl', tag='shell'))
-    # rear block with charging ears, and a deck plate that carries the sight line
-    m.add(plate([(-74, 64), (-78, 70), (-76, 88), (-68, 92), (-56, 92), (-56, 62)], 25, 2.5, mat='gunmetal', tag='rear'))
-    m.add(box(41, 9, 13, 2, at=(0, 80, -69), mat='gunmetal', tag='ears'))
-    m.add(plate([(-64, 93), (-60, 97.5), (70, 97.5), (75, 93)], 13, 1.6, mat='graphite', tag='deck'))
-    m.add(plate([(-61, 97), (-59, 98.6), (68, 98.6), (70, 97)], 4.2, .5, mat='cyan', tag='line'))
-    m.add(sweep([(0, 94.6, 78), (0, 89.4, 104.5), (0, 81.6, 149)], [(-2.1, -1), (2.1, -1), (2.1, .9), (-2.1, .9)], mat='cyan', tag='line2'))
-    # rear sight dashes
-    m.add(box(3, 7, 2, .4, at=(8.4, 97, -66), mat='cyan', tag='dash'), mirror=True)
-    m.add(box(8, 11, 9, 1.6, at=(9.5, 95.5, -62), mat='gunmetal', tag='sight'), mirror=True)
-    # --- frame
-    m.add(plate([(-50, 60), (-46, 45), (-36, 38), (26, 38), (36, 45), (84, 45), (94, 50), (140, 55), (147, 63), (147, 69), (-50, 69)], 26, 3, mat='graphite', tag='frame'))
-    m.add(plate([(92, 50.5), (138, 55.5), (134, 44), (124, 31), (112, 31), (106, 42)], 15, 3, mat='graphite', tag='fin'))
-    # --- barrel and vented compensator
-    m.add(plate([(140, 60), (176, 60), (182, 67), (182, 78), (174, 84), (140, 84)], 23, 2.6, mat='gunmetal', tag='comp',
-                holes=[[(150, 65), (155, 65), (161, 79), (156, 79)], [(163, 65), (168, 65), (174, 79), (169, 79)]]))
-    m.add(lathe([(0, 5.6), (0, 8.2), (3.5, 8.2), (5, 7)], 14, at=(0, 72, 180), rep=2, mat='steel', tag='crown'))
-    m.add(lathe([(0, 5.6), (-16, 5.2), (-16, 0)], 10, at=(0, 72, 180), rep=2, mat='void', tag='bore').flip())
-    # --- grip, panels, magazine
-    grip(m)
-    t = math.tan(math.radians(14))
-    m.add(plate([(-15 - 40 * t, -40), (15 - 40 * t, -40), (19 + 26 * t, 26, 6), (-17 + 26 * t, 26)], 33, 2.2, mat='graphite2', tag='panel'))
-    m.add(plate([(-33, -52), (10, -52), (2, -82), (-41, -82)], 21, 2.0, mat='gunmetal', tag='mag'))
-    m.add(plate([(-45, -78), (6, -78), (3, -90, 4), (-42, -93, 4)], 27, 3, mat='pearl', tag='base'))
-    m.add(plate([(-38, -46), (14, -46), (12, -55), (-40, -55)], 33, 3, mat='graphite', tag='well'))
-    # --- trigger group
-    m.add(sweep([(0, 40, 30), (0, 21, 27), (0, 13, 36), (0, 13, 62), (0, 22, 74), (0, 46, 78)], rrect(11, 5.4, 1.6, 1), mat='graphite', tag='guard', share=True, smooth=35, up=(0, 0, 1)))
-    m.add(plate([(42, 42), (49, 42), (47, 30), (51, 20), (46.5, 18), (41, 29)], 6, 1.2, mat='steel', tag='trigger'))
-    # small hardware
-    m.add(lathe([(0, 0), (0, 6), (2.5, 6), (3.4, 5), (3.4, 0)], 12, axis='x', at=(12.4, 52, -28), rep=2, mat='steel', tag='pin'), mirror=True)
-    m.add(plate([(-6, 47), (18, 47), (22, 51), (18, 54), (-6, 54)], 30, 1.2, mat='gunmetal', tag='lever'))
+    """The pair. One mould, two jokes: the left side says 1 of 2, the right side says 2 of 2."""
+    m = Model('wpn_twins', dens=1.22); by = 72
+    # --- armour in two pearl pieces over a graphite core, so a dark seam runs all the way round
+    m.add(plate([(-58, 57), (-67, 72), (-61, 95, 6, 2), (54, 95), (60, 89), (60, 62), (54, 57)], 32, 5.5, share=False, cs=3, mat='pearl', tag='shell'))
+    m.add(plate([(65, 63), (65, 88), (72, 95), (84, 94), (112, 87), (155, 80), (160, 73), (153, 67), (90, 66), (82, 60), (70, 58)], 29, 5, share=False, cs=2, mat='pearl', tag='cowl', holes=[[(92, 73), (98, 73), (103, 81), (96, 84)], [(105, 72.5), (111, 72.5), (115.5, 79.5), (109.5, 80.8)], [(118, 72), (124, 72), (127.5, 77.4), (122, 78.6)]], hc=1.5))
+    m.add(plate([(-54, 60), (-54, 90), (150, 77), (150, 62)], 24, 1, mat='gunmetal', tag='core'))
+    # --- tail: charging block, ears, two lit dashes for the eye behind them
+    m.add(plate([(-77, 63), (-81, 70), (-79, 88), (-70, 93), (-56, 93), (-56, 61)], 25, 3, mat='gunmetal', tag='rear')); m.add(box(43, 9.5, 14, 2.4, at=(0, 80, -71), mat='gunmetal', tag='ears'))
+    m.add(plate([(-66, 94), (-61, 99), (56, 99), (63, 94), (63, 91), (-66, 91)], 14, 1.8, mat='graphite', tag='deck')); m.add(plate([(-60, 98.4), (-58, 100.4), (52, 100.4), (55, 98.4)], 4.6, .6, mat='cyan', tag='line'))
+    m.add(sweep([(0, 95.2, 68), (0, 94.8, 82), (0, 88.2, 112), (0, 81.4, 151)], [(-2.3, -1.2), (2.3, -1.2), (2.3, 1.0), (-2.3, 1.0)], mat='cyan', tag='line2')); m.add(plate([(-72, 92), (-70, 104), (-60, 104), (-55, 94)], (5, 14), 1.6, mat='gunmetal', tag='sight'), mirror=True); m.add(box(3.2, 7.4, 2, .4, at=(9.4, 98.6, -71.2), mat='cyan', tag='dash'), mirror=True)
+    # --- frame, chin fin, barrel, vented compensator
+    m.add(plate([(-50, 59), (-46, 45), (-36, 38), (26, 38), (36, 45), (84, 45), (94, 50), (142, 55), (150, 62), (150, 67), (-50, 67)], 26, 3.4, mat='graphite', tag='frame')); m.add(plate([(92, 50.5), (140, 55.5), (136, 44), (124, 30), (111, 30), (105, 42)], 15, 3, mat='graphite', tag='fin'))
+    m.add(plate([(142, 59), (178, 59), (185, 66), (185, 79), (176, 86), (150, 86)], 24, 3, mat='gunmetal', tag='comp', holes=[[(155, 64), (160, 64), (166, 80), (161, 80)], [(167, 64), (172, 64), (178, 80), (173, 80)]], hc=1.2))
+    m.add(lathe([(0, 5.6), (0, 8.6), (3.5, 8.6), (5, 7.2)][::-1], 14, at=(0, by, 183), rep=2, mat='steel', tag='crown')); m.add(lathe([(0, 5.7), (-16, 5.2), (-16, 0)], 10, at=(0, by, 183), rep=2, mat='void', tag='bore').flip()); m.add(tube((0, by, 60), (0, by, 150), 7.4, 10, mat='steel', tag='barrel', rep=2))
+    # --- grip, pearl backstrap, panels, magazine with four pips
+    grip(m); t = math.tan(math.radians(14)); m.add(plate([(-25 - 44 * t, -44), (-19 - 44 * t, -46), (-20 + 34 * t, 34), (-27 + 36 * t, 36)], 17, 2.2, mat='pearl', tag='strap')); m.add(plate([(-14 - 40 * t, -40), (15 - 40 * t, -40), (19 + 26 * t, 26, 6), (-15 + 26 * t, 26)], 34, 2.4, mat='graphite2', tag='panel'))
+    m.add(plate([(-33, -52), (10, -52), (2, -84), (-41, -84)], 21, 2.4, mat='gunmetal', tag='mag')); m.add(plate([(-46, -80), (7, -80), (4, -93, 4), (-43, -96, 4)], 28, 3.4, cs=2, mat='pearl', tag='base')); m.add(plate([(-39, -45), (15, -45), (13, -56), (-41, -56)], 34, 3.4, mat='graphite', tag='well'))
+    guard(m, 30, 78, 40, 46, 13); trigger(m, 42, 42); m.add(lathe([(0, 0), (0, 6.4), (2.6, 6.4), (3.6, 5.2), (3.6, 0)], 12, axis='x', at=(12.4, 52, -28), rep=2, mat='steel', tag='pin'), mirror=True); m.add(plate([(-6, 47), (18, 47), (22, 51), (18, 54.5), (-6, 54.5)], 31, 1.6, mat='gunmetal', tag='lever'))
     # --- paint
-    m.stamp('rect', on='shell', dir='R', at=(24, 78), w=46, h=15, r=2.5, d=2.2, col='#1a1c21', rough=.5, metal=.6, chips=0)          # ejection port
-    m.stamp('rect', on='shell', dir='R', at=(24, 77), w=42, h=9, r=1.5, d=-1.6, col='#8d929b', rough=.3, metal=1)
-    m.stamp('line', on='shell', dir='R', pts=[(2, 77), (46, 77)], w=1.2, d=.5)
-    m.stamp('rect', on='shell', dir='L', at=(20, 78), w=48, h=13, r=6.5, d=1.2, col='#24262c', rough=.55)
-    m.stamp('text', on='shell', dir='L', s='1 OF 2', at=(20, 78), h=7, font='archivo', col='#e8eaec')
-    m.stamp('text', on='shell', dir='R', s='2 OF 2', at=(-12, 88), h=5, font='archivo', col='#24262c')
-    m.stamp('line', on='shell', pts=[(60, 56), (60, 70), (72, 84), (150, 74)], w=1.5, d=.8)
-    m.stamp('rect', on='shell', at=(-42, 76), w=2.6, h=22, r=1.2, n=5, pitch=(5.4, 0), rot=14, d=1.5, mul=.35)
-    m.stamp('screw', on='shell', at=[(52, 64), (-20, 64)], r=3.1)
-    m.stamp('poly', on='shell', pts=[(98, 80), (104.5, 75), (98, 70), (91.5, 75)], glow=CY, d=.4)
-    m.stamp('knurl', on='panel', dir='S', pts=[(-20, -36), (2, -36), (18, 20), (-8, 20)], pitch=4.2, d=.9, rough=.72)
-    m.stamp('rect', on='mag', at=(-17, -66), w=4, h=4, r=2, n=3, pitch=(8, 0), d=1, mul=.2)
-    m.stamp('line', on='frame', pts=[(-44, 56), (30, 56), (38, 51), (138, 60)], w=1.3, d=.6)
-    m.stamp('rect', on='frame', at=(112, 58.5), w=22, h=4, r=1.5, rot=6, d=1.2, mul=.3)
-    m.stamp('screw', on='frame', at=[(-38, 51), (82, 51)], r=2.8, dark=True)
-    m.stamp('rect', on='fin', at=(119, 42), w=3, h=14, r=1.2, n=3, pitch=(6, 0), rot=-14, d=1.0, mul=.3)
-    m.stamp('screw', on='comp', at=[(145, 77)], r=2.6)
-    info(m, (0, 72, 186), (-17, 78, 24), (6, -10, 26), (0, -66, -17))
-    return m
+    m.stamp('rect', on='shell', dir='R', at=(24, 77), w=48, h=17, r=3, d=2.4, col='#17191d', rough=.5, metal=.6, chips=0); m.stamp('rect', on='shell', dir='R', at=(24, 76), w=43, h=10, r=2, d=-1.8, col='#9aa0a9', rough=.28, metal=1); m.stamp('line', on='shell', dir='R', pts=[(4, 76), (44, 76)], w=1.2, d=.6, col='#3a3e47')
+    m.stamp('rect', on='shell', dir='L', at=(22, 77), w=50, h=15, r=7.5, d=1.4, col='#1d1f24', rough=.5); m.stamp('text', on='shell', dir='L', s='1 OF 2', at=(22, 77), h=8, font='archivo', col='#f2f4f5'); m.stamp('text', on='shell', dir='R', s='2 OF 2', at=(-20, 88.4), h=5, font='archivo', col='#1d1f24')
+    m.stamp('rect', on='shell', at=(-42, 76), w=2.8, h=24, r=1.3, n=5, pitch=(5.6, 0), rot=14, d=1.8, mul=.3); m.stamp('screw', on='shell', at=[(51, 64), (-14, 63.6)], r=3.2); m.stamp('line', on='shell', pts=[(-60, 66), (-26, 66), (-19, 60), (60, 60)], w=1.4, d=.8)
+    m.stamp('poly', on='cowl', pts=diamond(77, 76, 6), glow=CY, d=.4); m.stamp('line', on='cowl', pts=[(86, 64), (86, 86), (92, 90)], w=1.4, d=.8); m.stamp('screw', on='cowl', at=[(146, 73)], r=2.8)
+    m.stamp('knurl', on='panel', dir='S', pts=[(-20, -36), (2, -36), (18, 20), (-8, 20)], pitch=4.4, d=1.0, rough=.72); m.stamp('rect', on='mag', at=(-17, -68), w=4.4, h=4.4, r=1, n=4, pitch=(7.6, 0), glow=CY, power=.7, d=.4)
+    m.stamp('line', on='frame', pts=[(-44, 56), (30, 56), (38, 51), (138, 60)], w=1.4, d=.8); m.stamp('rect', on='frame', at=(114, 59), w=24, h=4, r=1.5, rot=6, d=1.4, mul=.3); m.stamp('screw', on='frame', at=[(-38, 51), (82, 51)], r=2.9, dark=True); m.stamp('rect', on='fin', at=(120, 41), w=3, h=14, r=1.2, n=3, pitch=(6, 0), rot=-14, d=1.2, mul=.3); m.stamp('screw', on='comp', at=[(149, 78)], r=2.6); m.stamp('grad', on='comp', dir='S', f=(150, 190), col='#5b4a72', a=.5, noise=.3, nf=90); m.stamp('rect', on='ears', dir='S', at=(-71, 80), w=1.6, h=8, n=4, pitch=(3, 0), d=1, mul=.4)
+    info(m, (0, by, 190), (-17, 78, 24), (6, -10, 26), (0, -66, -17)); return m
 
 
 def guard(m, z0=30, z1=78, y0=40, y1=46, low=13, mat='graphite', w=11):
@@ -130,12 +103,12 @@ def loudhailer():
     m.add(zloft([(z, np.array([(-o, by - 6), (-o * .98, by + 8), (-o * .62, by + o * .82), (o * -.24, by + o), (o * .24, by + o), (o * .62, by + o * .82), (o * .98, by + 8), (o, by - 6), (o - 5, by - 6), (0, by + 21), (-o + 5, by - 6)])[::-1]) for z in (116, 262)], smooth=32, share=True, mat='gunmetal', tag='shield'))
     # --- pump with real ribs
     rb = [(128, 0), (128, 22), (131, 25)]
-    for k in range(5):
-        z = 136 + k * 17; rb += [(z, 25), (z + 2.5, 28.5), (z + 9.5, 28.5), (z + 12, 25)]
-    rb += [(224, 25), (228, 21), (228, 0)]; m.add(lathe(rb, 12, at=(0, 26, 0), rep=2, smooth=42, mat='rubber', tag='pump', sx=1.0, sy=.92, phase=15)); m.add(sweep([(16, 27, 112), (16, 27, 226)], rrect(4, 9, 1, 1), mat='steel', tag='bar'), mirror=True)
+    for k in range(4):
+        z = 137 + k * 21; rb += [(z, 25), (z + 3, 29), (z + 13, 29), (z + 16, 25)]
+    rb += [(224, 25), (228, 21), (228, 0)]; m.add(lathe(rb, 10, at=(0, 26, 0), rep=2, smooth=42, mat='rubber', tag='pump', sx=1.0, sy=.92, phase=15)); m.add(sweep([(16, 27, 112), (16, 27, 226)], rrect(4, 9, 1, 1), mat='steel', tag='bar'), mirror=True)
     # --- the horn
-    hp = [(276, 23), (278, 31), (290, 32.5), (296, 29), (304, 27), (334, 31), (366, 41), (394, 55), (412, 67), (420, 71.5), (428, 72.5), (431, 69.5), (428, 65), (412, 55), (384, 40), (352, 27), (322, 18), (316, 17), (300, 15), (300, 0)]
-    m.add(lathe(hp, 20, at=(0, by, 0), rep=2, smooth=40, mats=['gunmetal'] * 4 + ['steel_h'] * 4 + ['red'] * 4 + ['horn_in'] * 4 + ['ember', 'horn_in', 'void'], tag='horn'))
+    hp = [(276, 23), (278, 31), (290, 32.5), (296, 29), (304, 27), (334, 31), (366, 41), (394, 55), (412, 67), (420, 71.5), (428, 72.5), (431, 69.5), (427, 65), (398, 46), (356, 28), (320, 17), (300, 15), (300, 0)]
+    m.add(lathe(hp, 24, at=(0, by, 0), rep=2, smooth=40, mats=['gunmetal'] * 4 + ['steel_h'] * 4 + ['red'] * 4 + ['horn_in'] * 2 + ['horn_g', 'horn_in', 'void'], tag='horn'))
     # --- stock: bent plate with a hole, pad, tape
     m.add(plate([(-108, 90), (-112, 40), (-148, 26), (-226, -22), (-240, -16), (-246, 56), (-238, 66), (-150, 78)], 26, 4, cs=2, mat='gunmetal', tag='stock', holes=[[(-142, 62), (-142, 44), (-218, 0), (-224, 50)]], hc=2)); m.add(plate([(-258, -26), (-262, -20), (-262, 62), (-254, 72), (-238, 70), (-232, -26)], 34, 5, cs=2, mat='rubber', tag='pad')); m.add(plate([(-112, 34), (-128, 38), (-128, 92), (-112, 96)], 40, 3, mat='gunmetal', tag='hinge'))
     grip(m, mat='wrap', rake=13, y0=-56, y1=34, w=31, d=50); m.add(plate([(-40, -52), (20, -52), (18, -63), (-42, -63)], 36, 4, mat='steel', tag='cap')); guard(m, 30, 90, 30, 32, 0, mat='gunmetal', w=13); trigger(m, 46, 32)
@@ -176,9 +149,9 @@ def longshot():
     # --- coils
     def coil(z, k=1.0):
         q = rrect(50, 70, 15, 2, 0, by); inn = lambda p, d: np.array(inset(p, d))
-        return zloft([(z - 13, inn(q, 3.5)), (z - 9, q), (z + 9, q), (z + 13, inn(q, 3.5)), (z + 13, inn(q, 13)), (z - 13, inn(q, 13))], loop=True, smooth=48, share=True, mats=lambda i, j: 'winding' if i < 3 else 'gunmetal', tag='coil')
+        return zloft([(z - 13, inn(q, 3.5)), (z - 9, q), (z + 9, q), (z + 13, inn(q, 3.5)), (z + 13, inn(q, 13)), (z - 13, inn(q, 13))], loop=True, smooth=48, share=True, mats=lambda i, j: 'winding' if i < 3 else 'ice_d', tag='coil')
     c0 = coil(0); zc = [196 + i * 66 for i in range(6)]; m.add(c0, T(0, 0, zc[0])); m.inst(c0, *[T(0, 0, z) for z in zc[1:]])
-    hl = zloft([(z, inset(rrect(50, 70, 15, 2, 0, by), i)) for z, i in ((-3.2, 1.6), (-3.2, -1.6), (3.2, -1.6), (3.2, 1.6))], loop=True, smooth=30, share=True, mat='ice', tag='halo'); m.add(hl, T(0, 0, zc[0])); m.inst(hl, *[T(0, 0, z) for z in zc[1:]])
+    hl = zloft([(z, inset(rrect(50, 70, 15, 2, 0, by), i)) for z, i in ((-1.7, 1.6), (-1.7, -1.4), (1.7, -1.4), (1.7, 1.6))], loop=True, smooth=30, share=True, mat='ice', tag='halo'); m.add(hl, T(0, 0, zc[0])); m.inst(hl, *[T(0, 0, z) for z in zc[1:]])
     # --- skeleton stock, cheek rest, butt
     m.add(plate([(-92, 92), (-292, 84), (-300, 78), (-300, -18), (-286, -24), (-262, -8), (-190, 26), (-92, 34)], 24, 4, cs=2, mat='graphite', tag='stock', holes=[[(-122, 74), (-122, 52), (-186, 42), (-258, 12), (-276, 14), (-276, 68)]], hc=2)); m.add(plate([(-252, 80), (-246, 100, 5), (-128, 105, 5), (-116, 84)], 34, 5, cs=2, mat='pearl', tag='cheek')); m.add(plate([(-298, -30), (-316, -30), (-322, -20), (-314, 30), (-318, 80), (-310, 90), (-296, 88)], 34, 5, cs=2, mat='rubber', tag='butt'))
     grip(m, rake=16, y0=-58, y1=38); guard(m, 30, 84, 34, 34, 6); trigger(m, 44, 36)
@@ -219,39 +192,41 @@ def reticle(y):
 
 def shunt():
     """Concussion launcher: a pressure drum, two dampers and three rings that shove the air."""
-    m = Model('wpn_shunt'); by = 82
-    # --- drum and collars
-    m.add(lathe([(-118, 0), (-118, 30), (-112, 38), (-92, 44), (-84, 53), (-20, 53), (-14, 49), (-4, 49), (2, 53), (70, 53), (78, 46), (104, 46), (110, 52), (126, 52), (132, 46), (150, 40), (156, 30), (156, 0)], 20, at=(0, by, 0), rep=2, smooth=42, mats=['void', 'gunmetal', 'gunmetal', 'gunmetal', 'pearl', 'gunmetal', 'gunmetal', 'gunmetal', 'pearl', 'gunmetal', 'graphite', 'gunmetal', 'gunmetal', 'gunmetal', 'gunmetal', 'violet', 'gunmetal'], tag='drum'))
+    m = Model('wpn_shunt'); by = 84; z = lambda p, n, **k: lathe(p, n, at=(0, by, 0), **k)
+    # --- drum: dark core, two pearl jackets, clamps, a padded tail with a lit throat
+    m.add(z([(-152, 46.5), (128, 46.5)], 20, rep=2, mat='gunmetal', tag='core_t'))
+    for a, b_, t in ((-142, -26, 'jacket_r'), (-2, 92, 'jacket_f')):
+        m.add(z([(a, 46), (a + 5, 53.5), (b_ - 5, 53.5), (b_, 46)], 20, smooth=50, mat='pearl', tag=t, phase=-90))
+    m.add(z([(-23, 46), (-22, 50.5), (-6, 50.5), (-5, 46)], 20, rep=2, smooth=50, mat='graphite', tag='clamp')); m.add(z([(98, 46), (102, 55), (122, 55), (128, 48), (146, 42), (156, 31), (158, 13)], 20, rep=2, smooth=46, mats=['gunmetal', 'graphite', 'gunmetal', 'gunmetal', 'violet', 'gunmetal'], tag='collar'))
+    m.add(z([(-148, 46), (-154, 53), (-172, 53), (-182, 46), (-182, 34), (-170, 30), (-170, 0)][::-1], 20, rep=2, smooth=46, mats=['throat', 'violet', 'rubber', 'rubber', 'rubber', 'rubber'], tag='tail'))
     # --- emitter rings on three struts
-    def ring(z, r, w, d, tag, n, front='violet'):
-        return lathe([(z - d, r - w * .5), (z - d, r + w * .2), (z - d * .5, r + w * .5), (z + d * .3, r + w * .5), (z + d, r + w * .22), (z + d, r - w * .22), (z + d * .3, r - w * .5), (z - d, r - w * .5)], n, at=(0, by, 0), rep=2, smooth=40, mats=['gunmetal', 'pearl', 'pearl', 'pearl', front, 'gunmetal', 'gunmetal'], tag=tag)
-    m.add(ring(196, 73, 18, 11, 'ring3', 20)); m.add(ring(216, 49, 13, 9, 'ring2', 16)); m.add(ring(234, 28, 11, 8, 'ring1', 12)); st = plate([(128, by + 38), (128, by + 52), (186, by + 80), (204, by + 80), (206, by + 66), (222, by + 54), (226, by + 42), (240, by + 32), (242, by + 22), (228, by + 22), (212, by + 40), (190, by + 60)], 11, 2.2, mat='graphite', tag='strut'); m.add(st); m.inst(st, R('z', 120, (0, by, 0)), R('z', -120, (0, by, 0)))
-    m.add(lathe([(150, 12), (196, 9), (206, 14), (216, 15), (226, 10), (229, 0)], 12, at=(0, by, 0), rep=2, smooth=62, mats=['steel', 'steel', 'violet', 'violet', 'violet'], tag='core'))
-    # --- dampers: rods, bellows, clevises
-    dp = [(-70, 0), (-70, 11), (-40, 11), (-40, 7)] ; bel = [(-40, 8)]
-    for k in range(4):
-        bel += [(-34 + k * 14, 14), (-27 + k * 14, 9.5)]
-    m.add(lathe([(-84, 0), (-84, 11), (-80, 12.5), (-44, 12.5), (-41, 10)] + bel + [(22, 6), (98, 6)], 8, at=(64, by, 0), rep=2, smooth=40, mats=['gunmetal'] * 5 + ['rubber'] * (len(bel) - 1) + ['rubber', 'chrome'], tag='damper'), mirror=True); m.add(box(26, 20, 16, 3, at=(56, by, 104), mat='gunmetal', tag='clevis'), mirror=True); m.add(box(26, 22, 18, 3, at=(56, by, -78), mat='gunmetal', tag='clevis2'), mirror=True)
-    # --- spine, carry handle, sight
-    m.add(plate([(-96, 124), (-90, 142), (100, 142), (112, 126), (112, 118), (-96, 118)], 24, 4, cs=2, mat='graphite', tag='spine')); m.add(plate([(-64, 140), (-46, 176, 7), (48, 176, 7), (70, 140), (54, 140), (40, 162), (-34, 162), (-46, 140)], 18, 4, cs=2, mat='graphite2', tag='handle')); m.add(box(23, 15, 62, 5, at=(0, 169, 0), axis='z', mat='rubber', tag='wrap')); m.add(box(5, 2, 70, .5, at=(0, 142.6, -58) if False else (0, 143, 84), axis='y', mat='violet', tag='line')) if False else None; m.add(plate([(72, 141.6), (74, 143.6), (104, 143.6), (108, 136), (106, 134)], 5, .5, mat='violet', tag='line')); m.add(plate([(-90, 141.6), (-88, 143.6), (-68, 143.6), (-66, 141.6)], 5, .5, mat='violet', tag='line2'))
-    # --- lower: chassis, grip, foregrip, cells
-    m.add(plate([(-104, 34), (-108, 52), (118, 52), (118, 30), (104, 18), (60, 14), (40, 26), (-40, 26)], 40, 5, cs=2, share=False, mat='graphite2', tag='chassis')); grip(m, rake=12, y0=-58, y1=30, w=31, d=50); guard(m, 30, 84, 26, 24, -4, w=13); trigger(m, 46, 28); m.add(plate([(84, 22), (118, 22), (112, -50, 6), (88, -52, 6), (80, -20)], 30, 6, cs=2, mat='rubber', tag='fore')); ce = lathe([(0, 0), (0, 9.4), (3, 10.6), (34, 10.6), (37, 9.4), (37, 0)], 10, rep=2, smooth=45, mats=['gunmetal', 'gunmetal', 'violet_d', 'gunmetal', 'gunmetal'], tag='cell'); m.add(ce, T(0, 24, -98)); m.inst(ce, T(0, 24, -58) if False else T(0, 2, -98) if False else T(21, 40, -99) if False else T(0, 24, -60)); m.add(plate([(-120, 40), (-126, 48), (-126, 118), (-118, 126), (-104, 122), (-104, 38)], 52, 6, cs=2, mat='rubber', tag='pad', holes=[[(-119, 74), (-111, 74), (-111, 90), (-119, 90)]] if False else []))
+    def ring(q, r, w, d, tag, n):
+        return z([(q - d, r - w * .5), (q - d, r + w * .2), (q - d * .4, r + w * .5), (q + d * .3, r + w * .5), (q + d, r + w * .2), (q + d, r - w * .24), (q - d, r - w * .5)], n, rep=2, smooth=40, mats=['graphite', 'pearl', 'pearl', 'pearl', 'violet', 'gunmetal'], tag=tag)
+    m.add(ring(214, 75, 19, 12, 'ring3', 24)); m.add(ring(242, 50, 14, 10, 'ring2', 16)); m.add(ring(266, 28, 12, 9, 'ring1', 12)); st = plate([(118, by + 40), (118, by + 54), (200, by + 83), (222, by + 82), (226, by + 68), (250, by + 55), (256, by + 42), (272, by + 32), (272, by + 22), (252, by + 24), (236, by + 40), (208, by + 62)], 11, 2.2, mat='graphite', tag='strut'); m.add(st); m.inst(st, R('z', 120, (0, by, 0)), R('z', -120, (0, by, 0)))
+    m.add(z([(156, 13), (214, 9), (228, 15), (240, 16), (252, 10), (256, 0)], 12, rep=2, smooth=62, mats=['steel', 'steel', 'violet', 'violet', 'violet'], tag='core'))
+    # --- dampers
+    m.add(lathe([(-112, 0), (-112, 10), (-108, 13), (-62, 13), (-58, 10), (-54, 13), (6, 13), (10, 6.4), (92, 6.4)], 8, at=(66, by, 0), rep=2, smooth=48, mats=['gunmetal'] * 5 + ['rubber', 'rubber', 'chrome'], tag='damper'), mirror=True); m.add(box(28, 22, 18, 3, at=(58, by, 98), mat='gunmetal', tag='clevis'), mirror=True); m.add(box(24, 24, 20, 0, at=(57, by, -100), mat='gunmetal', tag='clevis2'), mirror=True)
+    # --- spine with light, carry handle
+    m.add(plate([(-128, 126), (-120, 145), (96, 145), (110, 128), (110, 120), (-128, 120)], 25, 4, cs=2, mat='graphite', tag='spine')); m.add(plate([(-66, 142), (-46, 182, 7), (46, 182, 7), (70, 142), (52, 142), (38, 167), (-34, 167), (-46, 142)], 18, 4, mat='graphite2', tag='handle')); m.add(box(23, 15, 60, 5, at=(0, 174.6, 0), axis='z', mat='rubber', tag='wrap')); m.add(plate([(-122, 143), (-119, 146.8), (-72, 146.8), (-69, 143)], 8, .8, mat='violet', tag='line')); m.add(plate([(74, 143), (77, 146.8), (94, 146.8), (102, 137), (99, 135)], 8, .8, mat='violet', tag='line2'))
+    # --- chassis, grip, foregrip, pressure cells
+    m.add(plate([(-150, 36), (-154, 56), (112, 56), (112, 30), (100, 18), (60, 14), (40, 26), (-40, 26), (-52, 34)], 40, 5, share=False, mat='graphite2', tag='chassis')); grip(m, rake=12, y0=-58, y1=30, w=31, d=50); guard(m, 30, 84, 26, 24, -4, w=13); trigger(m, 46, 28); m.add(plate([(84, 22), (116, 22), (112, -50, 6), (88, -52, 6), (80, -20)], 30, 6, mat='rubber', tag='fore'))
+    ce = lathe([(0, 0), (0, 9), (3, 11), (35, 11), (38, 9), (38, 0)], 8, rep=2, smooth=50, mats=['gunmetal', 'gunmetal', 'violet_d', 'gunmetal', 'gunmetal'], tag='cell'); m.add(ce, T(0, 27, -142)); m.inst(ce, T(0, 27, -98))
     # --- paint
-    m.stamp('fn', on='drum', dir='Z', c=(0, by), tol=.4, fn=drum_marks(by)); m.stamp('text', on='chassis', dir='L', s='SHUNT', at=(4, 39.6), h=14, font='anton', col='#e8eaec', sp=.1); m.stamp('text', on='chassis', dir='L', s='MOVES FURNITURE', at=(74, 38), h=6, font='anton', col='#c9ccd2', sp=.04); m.stamp('text', on='chassis', dir='R', s='MOVES PEOPLE', at=(20, 39), h=9, font='anton', col='#c9ccd2', sp=.06); m.stamp('poly', on='chassis', pts=diamond(-84, 43, 6), glow=CY, d=.4); m.stamp('screw', on='chassis', at=[(-58, 40), (106, 40), (-36, 32)], r=3.6)
-    m.stamp('screw', on='clevis*', at=[(104, by), (-78, by)], r=5, slot='slot'); m.stamp('stripes', on='ring3', dir='Z', c=(0, by), z=(180, 200), c1='#24262c', period=30, rot=90, tol=.6, chips=1) if False else None; m.stamp('knurl', on='wrap', dir='S', pitch=5, d=1.0, style='dots', pts=[(-29, 163), (29, 163), (29, 175), (-29, 175)]); m.stamp('rect', on='fore', at=(98, -14), w=26, h=3.4, r=1.6, n=6, pitch=(0, 9), rot=-6, d=1.6, mul=.45); m.stamp('knurl', on='grip', pts=[(-17, -48), (1, -48), (14, 14), (-3, 14)], pitch=4.4, d=.9, rough=.72, tol=.55); m.stamp('rect', on='pad', dir='K', at=(0, 82), w=34, h=3.4, r=1.4, n=7, pitch=(0, 10), d=1.8, mul=.5); m.stamp('line', on='spine', pts=[(-90, 130), (106, 130)], w=1.5, d=.8); m.stamp('screw', on='strut', at=[(136, by + 48)], r=3, quiet=True)
-    info(m, (0, by, 246), (-40, 60, -60), (0, -14, 98), (0, 24, -78)); return m
+    m.stamp('fn', on='jacket_*', dir='Z', c=(0, by), tol=.4, fn=drum_marks())
+    for a0, vf, fl in ((38, False, True), (142, True, False)):
+        k = dict(dir='Z', c=(0, by), a0=a0, arc=53.5, vflip=vf, flip=fl, tol=.4); m.stamp('text', on='jacket_r', s='SHUNT', at=(-84, 0), h=22, font='anton', col='#24262c', sp=.08, **k); m.stamp('text', on='jacket_f', s='MOVES FURNITURE.' if fl else 'MOVES PEOPLE.', at=(45, 0), h=8.6, font='anton', col='#24262c', sp=.02, **k)
+    m.stamp('knurl', on='damper', dir='Z', c=(66, by), z=(-53, 5), pitch=9.6, d=2.6, style='ribs', tol=-2, shade=.8); m.stamp('poly', on='chassis', pts=diamond(-84, 45, 6), glow=CY, d=.4); m.stamp('screw', on='chassis', at=[(-134, 47), (100, 40), (-44, 36)], r=3.6); m.stamp('rect', on='chassis', at=(10, 38), w=62, h=8, r=2, d=1.4, mul=.4)
+    m.stamp('screw', on='clevis', at=[(98, by)], r=6, slot='slot'); m.stamp('screw', on='clevis2', at=[(-100, by)], r=6, slot='slot'); m.stamp('knurl', on='wrap', dir='S', pitch=5, d=1.0, style='dots', pts=[(-28, 169), (28, 169), (28, 180), (-28, 180)]); m.stamp('rect', on='fore', at=(98, -14), w=26, h=3.4, r=1.6, n=6, pitch=(0, 9), rot=-6, d=1.6, mul=.45); m.stamp('knurl', on='grip', pts=[(-17, -48), (1, -48), (14, 14), (-3, 14)], pitch=4.4, d=.9, rough=.72, tol=.55); m.stamp('line', on='spine', pts=[(-120, 133), (104, 133)], w=1.5, d=.8); m.stamp('screw', on='strut', at=[(130, by + 50)], r=3.4, quiet=True)
+    m.stamp('hex', on='tail', dir='K', o=(0, by), cell=11, wall=3, d=3, tol=.8, pts=[tuple(q) for q in ngon(12, 29, 0, cy=by)], glow='#8f6bff', inner=1.4, power=.8, whole=.4)
+    info(m, (0, by, 276), (-44, 60, -80), (0, -14, 98), (0, 27, -100)); return m
 
 
-def drum_marks(by):
-    """Pearl shells: seams, hazard ticks, a pressure window that glows."""
+def drum_marks():
+    """Pearl jackets: a split line underneath, hazard ticks and a lit pressure slot on top of each side."""
     def f(t, a, b):
-        from armkit.paint import edge_aa, ss
-        shell = (t.metal < .5) & (t.emis < .1) & (np.hypot(t.Q[:, 0], t.Q[:, 1] - by) > 50)
-        for a0 in (-60, 60):
-            k = np.abs(((b - a0 + 180) % 360) - 180) * np.pi / 180 * 53; m = edge_aa(k - .9, t.w) * shell; t.col *= (1 - .6 * m)[:, None]; t.h -= .9 * m
-        for z0, z1 in ((-78, -26), (8, 64)):
-            m = edge_aa(np.maximum(np.maximum(z0 - a, a - z1), np.abs(np.abs(b) - 0) * np.pi / 180 * 53 - 5.4), t.w) * shell; t.mix(m, col='#0c0a16', rough=.15); g = edge_aa(np.maximum(np.maximum(z0 + 3 - a, a - z1 + 3), np.abs(b) * np.pi / 180 * 53 - 3), t.w) * shell; t.mix(g, col='#8f6bff', emis=.8)
-        tick = edge_aa(np.maximum(np.abs((b % 12) - 6) * np.pi / 180 * 53 - 1.6, np.abs(a - 58) - 4), t.w) * shell; t.mix(tick * (1 - t.chip), col='#3a3e47')
+        from armkit.paint import edge_aa
+        shell = (t.metal < .6) & (t.emis < .1); arc = np.pi / 180 * 53.5; k = np.abs(((b + 90 + 180) % 360) - 180) * arc; m = edge_aa(k - .9, t.w) * shell; t.col *= (1 - .6 * m)[:, None]; t.h -= .9 * m
+        d = np.maximum(np.abs(((b + 6) % 12) - 6) * arc - 1.8, np.minimum(np.abs(a + 131), np.abs(a - 81)) - 3.4); m = edge_aa(d, t.w) * shell; t.mix(m * (1 - t.chip), col='#3a3e47')
     return f
 
 

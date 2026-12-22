@@ -51,8 +51,11 @@ class Model:
     # -------------------------------------------------------------- geometry
     def finish(s, pack=True, verbose=True):
         t = time.time(); idx = {id(p): i for i, p in enumerate(s.parts)}; P, N, UV, LU, W, K, F, FP, SK, Q = ([] for _ in range(10)); base = 0
+        NC = {}
+        for p in s.parts:  # a part and its mirror image are shaded as one surface, so centre seams vanish
+            if p.src is not None and (abs(p.V[:, 0]) < 2e-4).any(): q = p.src; n = corner_normals(np.r_[q.V, p.V], np.r_[q.F, p.F + len(q.V)], p.angle); NC[id(q)], NC[id(p)] = n[:len(q.F)], n[len(q.F):]
         for i, p in enumerate(s.parts):
-            cn = corner_normals(p.V, p.F, p.angle).reshape(-1, 3); key = np.c_[p.F.ravel(), np.round(cn * 200).astype(int)]; u, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = u[:, 0]; W_ = p.W[v]
+            cn = NC.get(id(p)); cn = (corner_normals(p.V, p.F, p.angle) if cn is None else cn).reshape(-1, 3); key = np.c_[p.F.ravel(), np.round(cn * 200).astype(int)]; u, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = u[:, 0]; W_ = p.W[v]
             if W_.shape[1] < 22 + len(s.extra): W_ = np.c_[W_, np.zeros((len(v), 22 + len(s.extra) - W_.shape[1]))]
             P.append(p.V[v]); N.append(cn[ix]); LU.append(p.UV[v]); W.append(W_); K.append(np.full(len(v), p.kit, float)); F.append(inv.reshape(-1, 3) + base); FP.append(np.full(len(p.F), i)); SK.append(p.skip | (p.src is not None)); q = p.q[v] if p.q is not None else np.zeros((len(v), 1)); Q.append(np.c_[q, np.zeros((len(v), 4 - q.shape[1]))]); base += len(v)
         s.P, s.N, s.LU, s.W, s.K, s.F, s.FP, s.SK, s.Q = (np.concatenate(x) for x in (P, N, LU, W, K, F, FP, SK, Q)); s.vp = np.concatenate([np.full(len(x), i) for i, x in enumerate(P)])
@@ -170,6 +173,7 @@ class Model:
         def put(a, comp, typ, target=None, mm=False, norm=False):
             nonlocal off
             a = np.ascontiguousarray(a); b = a.tobytes(); b += b'\0' * (-len(b) % 4); v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
+            if comp == 5120: v['byteStride'] = 4
             if target: v['target'] = target
             views.append(v); d = {'bufferView': len(views) - 1, 'componentType': comp, 'count': len(a), 'type': typ}
             if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
@@ -178,10 +182,11 @@ class Model:
         kf = np.array([p.kit for p in s.parts])[s.FP]; meshes = []; w = np.floor(s.W4 * 255 + .5).astype(int); w[:, 0] += 255 - w.sum(1)
         for k in sorted(set(kf.tolist())):
             F = s.F[kf == k]; v, inv = np.unique(F, return_inverse=True); F = order_faces(inv.reshape(-1, 3)); o = np.full(len(v), -1); first = np.unique(F.ravel(), return_index=True); o[first[0][np.argsort(first[1])]] = np.arange(len(v)); F = o[F]; v = v[np.argsort(o)]
-            A = {'POSITION': put(s.P[v].astype('<f4'), 5126, 'VEC3', 34962, True), 'NORMAL': put(s.N[v].astype('<f4'), 5126, 'VEC3', 34962), 'TEXCOORD_0': put(s.UV[v].astype('<f4'), 5126, 'VEC2', 34962)}
-            if skinned: A['JOINTS_0'] = put(s.J4[v].astype('u1'), 5121, 'VEC4', 34962); A['WEIGHTS_0'] = put(w[v].astype('u1'), 5121, 'VEC4', 34962, norm=True); A['_KIT'] = put(s.K[v].astype('<f4').reshape(-1, 1), 5126, 'SCALAR', 34962)
+            A = {'POSITION': put(s.P[v].astype('<f4'), 5126, 'VEC3', 34962, True), 'NORMAL': put(np.c_[np.round(s.N[v] * 127), np.zeros(len(v))].astype('i1'), 5120, 'VEC3', 34962, norm=True), 'TEXCOORD_0': put(np.round(s.UV[v].clip(0, 1) * 65535).astype('<u2'), 5123, 'VEC2', 34962, norm=True)}
+            if skinned: A['JOINTS_0'] = put(s.J4[v].astype('u1'), 5121, 'VEC4', 34962); A['WEIGHTS_0'] = put(w[v].astype('u1'), 5121, 'VEC4', 34962, norm=True); 
+            if skinned and kf.any(): A['_KIT'] = put(s.K[v].astype('<f4').reshape(-1, 1), 5126, 'SCALAR', 34962)
             ix = put(F.astype('<u2').reshape(-1, 1), 5123, 'SCALAR', 34963); meshes.append({'name': f'kit{k}' if k else node, 'primitives': [{'attributes': A, 'indices': ix, 'material': 0}]})
-        mat = [{'name': s.name, 'pbrMetallicRoughness': {'baseColorFactor': [.3, .3, .33, 1], 'metallicFactor': 0, 'roughnessFactor': .6}}]; j = {'asset': {'version': '2.0', 'generator': 'slowburn foes'}, 'scene': 0, 'materials': mat, 'meshes': meshes}
+        mat = [{'name': s.name, 'pbrMetallicRoughness': {'baseColorFactor': [.3, .3, .33, 1], 'metallicFactor': 0, 'roughnessFactor': .6}}]; j = {'asset': {'version': '2.0', 'generator': 'slowburn foes'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0, 'materials': mat, 'meshes': meshes}
         if skinned:
             names = rig.NAMES + [e['name'] for e in s.extra]; par = list(rig.PARENT) + [names.index(e['parent']) for e in s.extra]; H = np.array([*rig.HEAD, *[e['head'] for e in s.extra]]); n = len(names); ib = np.tile(np.eye(4), (n, 1, 1)); ib[:, :3, 3] = -H; ibi = put(ib.transpose(0, 2, 1).reshape(n, 16).astype('<f4'), 5126, 'MAT4')
             nodes = [{'name': names[i], 'translation': (H[i] - (H[par[i]] if par[i] >= 0 else 0)).round(5).tolist(), 'children': [c for c in range(n) if par[c] == i]} for i in range(n)]

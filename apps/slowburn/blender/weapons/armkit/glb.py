@@ -1,7 +1,10 @@
 """Minimal GLB writer and reader. One node + mesh per model, one shared material, identity node transforms.
 POSITION float32, NORMAL normalised int16 or int8 (KHR_mesh_quantization), TEXCOORD_0 normalised uint16, 16-bit indices."""
+import hashlib
 import json
+import os
 import struct
+import subprocess
 import numpy as np
 from . import native
 
@@ -61,10 +64,20 @@ def write(path, builds, material, normal_bits=8):
     return stat
 
 
+def pack(plain, out):
+    """Meshopt-compress a plain GLB (Node, the repo's own meshoptimizer)."""
+    subprocess.check_call(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pack.mjs'), 'pack', plain, out])
+
+
 def read(path):
     """-> {node name: dict(P, N, U (v down), I)} straight from the file, dequantised."""
-    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); bin_ = b[20 + n + 8:]
-    dt = {5126: '<f4', 5123: '<u2', 5121: 'u1', 5125: '<u4', 5122: '<i2', 5120: 'i1'}; k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n])
+    if 'EXT_meshopt_compression' in j.get('extensionsUsed', []):
+        q = f'{native.SCRATCH}/cache/unpack_{hashlib.sha1(b).hexdigest()[:16]}.glb'
+        if not os.path.exists(q):
+            subprocess.check_call(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pack.mjs'), 'unpack', path, q])
+        b = open(q, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n])
+    bin_ = b[20 + n + 8:]; dt = {5126: '<f4', 5123: '<u2', 5121: 'u1', 5125: '<u4', 5122: '<i2', 5120: 'i1'}; k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
     def acc(i):
         a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; d = np.dtype(dt[a['componentType']]); c = k[a['type']]
         o = v.get('byteOffset', 0) + a.get('byteOffset', 0); st = v.get('byteStride', d.itemsize * c)

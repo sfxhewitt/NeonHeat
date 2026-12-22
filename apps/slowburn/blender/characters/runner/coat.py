@@ -29,12 +29,7 @@ def arm_s(p, s):
     return d, st, T[i]
 
 
-# ---------------------------------------------------------------- the courier strap's line on the coat
-STRAP_N = np.array([0.820, 0.572, 0.070])    # plane through the right shoulder and the left hip
-STRAP_N = STRAP_N / np.linalg.norm(STRAP_N)
-STRAP_O = np.array([0.0, 1.322, -0.02])
-
-
+# ---------------------------------------------------------------- the trunk without arms, for straps to lie on
 def _torso(p):
     yk = []
     for s, x in (('l', 1), ('r', -1)):
@@ -46,23 +41,51 @@ def _torso(p):
 torso_only = sdf.baked(_torso, (-.36, .86, -.32), (.36, 1.66, .28), .012, blur=.013, grow=.0015)
 
 
-def plane_loop(o, n, field=torso_only, m=160):
-    """Closed curve where a plane cuts a surface."""
-    n = np.asarray(n, float) / np.linalg.norm(n)
-    a = np.cross(n, [0, 0, 1.0])
-    a /= np.linalg.norm(a)
-    b = np.cross(n, a)
-    th = np.linspace(0, 2 * np.pi, m, endpoint=False)
-    u = np.cos(th)[:, None] * a + np.sin(th)[:, None] * b
-    lo, hi = np.full(m, 0.02), np.full(m, 0.45)
-    for _ in range(40):
+def ray(p, d, field=None, reach=.6):
+    """First hit of the surface from outside point(s) p along d."""
+    field = field or torso_only
+    p, d = np.atleast_2d(np.asarray(p, float)), np.atleast_2d(np.asarray(d, float))
+    d = np.broadcast_to(d / np.linalg.norm(d, axis=1, keepdims=True), p.shape)
+    t = np.linspace(0, reach, 240)
+    f = np.stack([field(p + d * q) for q in t], 1)
+    i = np.where((f < 0).any(1), (f < 0).argmax(1), len(t) - 1)
+    lo, hi = t[np.maximum(i - 1, 0)], t[i]
+    for _ in range(22):
         c = (lo + hi) / 2
-        ins = field(o + u * c[:, None]) < 0
-        lo, hi = np.where(ins, c, lo), np.where(ins, hi, c)
-    return o + u * ((lo + hi) / 2)[:, None]
+        ins = field(p + d * c[:, None]) < 0
+        lo, hi = np.where(ins, lo, c), np.where(ins, c, hi)
+    return p + d * hi[:, None]
 
 
-STRAP = plane_loop(STRAP_O, STRAP_N)
+# ---------------------------------------------------------------- the pack and its harness on the coat
+PACK = dict(o=np.array([0, 1.304, -.1590]), tilt=3.0, half=np.array([.140, .170]))
+_t = np.radians(PACK['tilt'])
+PACK['n'] = np.array([0, np.sin(_t), -np.cos(_t)])      # outwards
+PACK['up'] = np.array([0, np.cos(_t), np.sin(_t)])
+PACK['right'] = np.array([-1.0, 0, 0])                  # as read from behind
+
+
+def _harness():
+    """Left strap: from the top of the pack over the shoulder, down the chest, under the arm to the pack's lower corner."""
+    a = lambda deg: np.array([np.sin(np.radians(deg)), 0, np.cos(np.radians(deg))])
+    pts = [ray((.092, 1.462, -.40), (0, 0, 1)), ray((.098, 1.70, -.300), (0, -1, 1.0)), ray((.102, 1.80, -.060), (0, -1, 0)), ray((.106, 1.70, .200), (0, -1, -1.0)),
+           ray((.110, 1.420, .40), (0, 0, -1)), ray((.115, 1.350, .40), (0, 0, -1)), ray((.121, 1.285, .40), (0, 0, -1))]
+    for y, deg in ((1.225, 58), (1.186, 80), (1.165, 104), (1.156, 128)):
+        pts.append(ray(np.array([0, y, -.02]) + a(deg) * .5, -a(deg)))
+    P = M.catmull(np.concatenate(pts), 140)
+    c = np.array([0, 0, -.02])
+    # settle on the surface along the local normal
+    for _ in range(4):
+        g = sdf.gradient(torso_only, P)
+        P = P - (torso_only(P) / np.maximum(np.sum(g * g, 1), .3))[:, None] * g
+    return P
+
+
+HARNESS = {'l': _harness()}
+HARNESS['r'] = HARNESS['l'] * np.array([-1, 1, 1])
+_hs = np.r_[0, np.cumsum(np.linalg.norm(np.diff(HARNESS['l'], axis=0), axis=1))]
+_front = HARNESS['l'][:, 2] > .02
+PAD_S = float(_hs[_front][np.argmin(np.abs(HARNESS['l'][_front][:, 1] - 1.292))])   # arc length where padding turns into webbing
 
 
 # ---------------------------------------------------------------- simulation
@@ -113,16 +136,26 @@ def simulate(fresh=False):
     rng = np.random.default_rng(11)
 
     def press(V):
-        """Belt and strap squeeze the cloth: pull what lies under them on to an inset line."""
-        d, _ = M.polyline_distance(V, np.vstack([STRAP, STRAP[:1]]))
-        r = np.minimum(arm_s(V, 'l')[1], 9)
-        k = .35 * M.smoothstep(.026, .017, d)
+        """Shoulder straps, waist casing and pack squeeze the cloth: what lies under them is drawn on to an inset line."""
+        k = .5 * M.smoothstep(1.036, 1.022, V[:, 1])
         for s in 'lr':
-            k *= np.where(arm_s(V, s)[1] > .075, 0, 1)
-        belt = .5 * M.smoothstep(1.052, 1.036, V[:, 1])
+            d, u = M.polyline_distance(V, HARNESS[s])
+            w = np.where(u < PAD_S, .024, .011)
+            q = .35 * M.smoothstep(w + .009, w, d)
+            for a in 'lr':
+                q *= np.where(arm_s(V, a)[1] > .085, 0, 1)
+            k = np.maximum(k, q)
         n = sdf.gradient(FIELD, V)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
-        return np.maximum(k, belt), V - n * .0055
+        return k, V - n * .0055
+
+    def pack(p, s):
+        """The pack is a wall: cloth inside its outline stays in front of it."""
+        q = p - PACK['o']
+        x, y, z = q @ PACK['right'], q @ PACK['up'], q @ PACK['n']
+        m = np.maximum(np.abs(x) - PACK['half'][0] + .004, np.abs(y) - PACK['half'][1] + .004) < 0
+        o = np.where(m & (z > 0), z, 0)
+        return p - o[:, None] * PACK['n']
 
     def stage(V, F, rest, steps, bend, rad, damping, start=None):
         cl = C.Cloth(V if start is None else start, F, rest=rest, ease=_ease, bend=bend, shear=.55)
@@ -131,7 +164,7 @@ def simulate(fresh=False):
         k, tgt = press(rest)
         cl.goal(k, tgt)
         cl.x += rng.normal(0, .0009, V.shape) * (~p)[:, None] * (start is None)
-        X = cl.run(steps, body, thickness=0, damping=damping, gravity=1.6, friction=.35, self_radius=rad, report=steps, ramp=.2)
+        X = cl.run(steps, body, thickness=0, damping=damping, gravity=1.6, friction=.35, self_radius=rad, report=steps, ramp=.2, extra=pack)
         return X, p
     S1, F1, _ = M.catmull_clark(F0, len(V0), 1)
     V1 = sdf.project(FIELD, S1 @ V0, 1)

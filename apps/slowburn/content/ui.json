@@ -16,7 +16,7 @@
     "burnReady": 0.12,
     "diveStick": 0.3,
     "lowBody": 0.35,
-    "ring": { "x": 0.31, "y": 0.375 },
+    "ring": { "x": 0.225, "y": 0.335 },
     "reticle": { "gap": 8, "spread": 15, "onTarget": -2.5 },
     "pop": { "max": 5, "hold": 0.85, "fly": 0.34, "lift": 40, "big": ["throughglass", "bowled", "lastdown", "longthrow"] },
     "goalSeconds": 5,

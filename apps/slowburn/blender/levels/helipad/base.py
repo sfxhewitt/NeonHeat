@@ -8,15 +8,11 @@ Setting-out (metres, +y = north = the way the Runner goes):
     sign         y 46, letters z 6.4 .. 13.6, on the roof of the next block
 """
 import math
-import os
-import sys
 
 import numpy as np
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'lib'))
-from nhkit import Level  # noqa: E402
-from nhkit import geo as G, mats  # noqa: E402
-from nhkit.mats import color  # noqa: E402
+from nhkit import Level
+from nhkit import geo as G, glyphs, mats
+from nhkit.mats import color
 
 PAD = 1.6
 CX, CY, R = 0.0, 20.0, 14.0  # middle of the pad and its apothem
@@ -153,22 +149,80 @@ def louvre(loc, w, h, rot=None, pitch=0.13, depth=0.07, frame=0.05, mat='metal_p
             L.box((x, -depth / 2 - 0.01, frame), (frame, depth + 0.03, h - 2 * frame), mat=mat, tint=tint, collide=None, bevel=0.006, lm=0.5, **kw)
 
 
-def hazard(loc, w, h, rot=None, pitch=0.34, cols=None, t=0.005, lm=0.4, **kw):
+def paint_on(loops, loc=(0, 0, 0), rot=None, off=0.004, **kw):
+    """Flat paint facing -y: outlines in (x, z), each with its holes, no thickness, `off` proud of the wall."""
+    gs = []
+    for outer, holes in loops:
+        ls = [np.asarray(q, float) for q in (outer, *holes)]
+        p, t = G._tess(ls)
+        n = np.tile((0, -1.0, 0), (len(p), 1))
+        gs.append(G.Geo(np.c_[p[:, 0], np.full(len(p), -off), p[:, 1]], n, None, t, n))
+    kw = {'mat': 'plaster', 'lm': 0.3, 'shadow': False, 'collide': None, **kw}
+    return L.add(G.Geo.join(gs), loc, rot, **kw)
+
+
+def hazard(loc, w, h, rot=None, pitch=0.34, cols=None, t=0.004, lm=0.4, **kw):
     """Diagonal stripes on a wall; loc = middle of the foot. On the floor: rot=(-90, 0, turn)."""
     a, b = cols or (YELLOW, paint('#1d2129', 'plaster'))
+    n = int(math.ceil((w + h) / pitch)) + 1
+    sets = ([], [])
+    for i in range(n):
+        x = -w / 2 - h + i * pitch
+        q = clip([(x, 0), (x + pitch, 0), (x + pitch + h, h), (x + h, h)], [(1, 0, w / 2), (-1, 0, w / 2)])
+        if len(q) > 2:
+            sets[i % 2].append((q, []))
+    for q, c in zip(sets, (b, a)):
+        if q:
+            paint_on(q, loc, rot, t, tint=c, lm=lm, **kw)
+
+
+def notice(region, loc, w=None, rot=None, plate=True, spin=0.0, **kw):
+    """Printed notice from the signage atlas, at its true size unless w says otherwise, on a thin metal backing."""
+    r = mats.atlas()[0].get(region)
+    if r is None:
+        return None
+    k = (w or r.get('w', 1.0)) / r.get('w', 1.0)
+    w, h = r.get('w', 1.0) * k, r.get('h', 0.5) * k
     with L.at(loc, rot):
-        n = int(math.ceil((w + h) / pitch)) + 1
-        for i in range(n):
-            x = -w / 2 - h + i * pitch
-            q = clip([(x, 0), (x + pitch, 0), (x + pitch + h, h), (x + h, h)], [(1, 0, w / 2), (-1, 0, w / 2)])
-            if len(q) > 2:
-                face_plate(q, t, 0, tint=a if i % 2 else b, mat='plaster', lm=lm, shadow=False, **kw)
+        if plate:
+            L.box((0, -0.006, -h / 2 + 0.004), (w - 0.008, 0.012, h - 0.008), mat='metal_brushed', collide=None, bevel=0.003, shadow=False, lm=0.2)
+        L.decal(region, (0, -0.013 if plate else 0, 0), w, h, spin=spin, **kw)
+    return w, h
 
 
-def lettering(text, loc, height, rot=None, col=None, font='sans', depth=0.006, **kw):
-    """Stencil paint: letters so thin that they read as paint. Floor: rot=(-90, 0, turn)."""
-    kw.setdefault('lm', 0.3)
-    return L.text(text, loc, height, rot, font, depth, mat='plaster', tint=col or WHITE, shadow=False, **kw)
+def lettering(text, loc, height, rot=None, col=None, font='sans', depth=0.004, spacing=0.02, **kw):
+    """Stencil paint, centred on loc, baseline at its height. Floor: rot=(-90, 0, turn)."""
+    loops, w = glyphs.outlines(text, font, height, spacing, 3)
+    p = paint_on(loops, loc, rot, depth, tint=col or WHITE, **kw)
+    p.upright = L._m @ G.matrix(loc, rot)  # stays readable when a kit is mirrored
+    return p
+
+
+# the company's mark: a red square looking at you through a slot. Rectangles (x0, z0, x1, z1) in a unit square.
+MARK_RED = [(0, 0, 1, 0.40), (0, 0.60, 1, 1), (0, 0.40, 0.14, 0.60), (0.86, 0.40, 1, 0.60), (0.55, 0.40, 0.605, 0.60), (0.685, 0.40, 0.755, 0.60), (0.605, 0.40, 0.685, 0.46), (0.605, 0.54, 0.685, 0.60)]
+MARK_EYE = (0.605, 0.46, 0.685, 0.54)
+MARK_SLOT = [(0.14, 0.40, 0.55, 0.60), (0.755, 0.40, 0.86, 0.60)]
+
+
+def mark_rects(s, rects):
+    return [[(a * s - s / 2, b * s), (c * s - s / 2, b * s), (c * s - s / 2, d * s), (a * s - s / 2, d * s)] for a, b, c, d in rects]
+
+
+def painted_mark(loc, s, rot=None, **kw):
+    """The mark as paint, standing on loc."""
+    paint_on([(q, []) for q in mark_rects(s, MARK_RED)], loc, rot, tint=paint('#b01c28', 'plaster'), **kw)
+    paint_on([(q, []) for q in mark_rects(s, [MARK_EYE])], loc, rot, tint=WHITE, **kw)
+
+
+def lit_mark(y, z, s, x=0.0, red=3.6, eye=6.0, group=None, neon=-1):
+    """The mark in light, facing -y in the current frame."""
+    f = lambda rs: np.array([[(x + a, y, z + b) for a, b in q] for q in mark_rects(s, rs)])
+    up = L._m
+    for v, c, k in ((f(MARK_RED), color('red'), red), (f([MARK_EYE]), np.ones(3), eye)):
+        w = v @ up[:3, :3].T + up[:3, 3]
+        with L.at(np.linalg.inv(up)):
+            p = quads(w, c, [k] * len(w), 0, group)
+            p.neon = neon
 
 
 def bar(a, b, r=0.03, mat='metal_painted', tint=None, seg=6, **kw):

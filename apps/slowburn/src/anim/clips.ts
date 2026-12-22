@@ -2,7 +2,7 @@
  * The clip bank: public/assets/anim/clips.{json,bin} (see tools/convert_anims.py) unpacked to floats, sampling, and the
  * gait analysis that lets forward-only cycles be driven at any speed and direction without skating.
  */
-import { B, N, OFF, fk } from './rig';
+import { B, N, OFF, SIDES, fk } from './rig';
 import { qCopy, qMulInvA, qNlerp, qNorm, qRot, qYaw, type F32 } from './quat';
 
 export interface Clip {
@@ -127,7 +127,7 @@ function analyse(c: Clip): Gait {
     for (let k = 0; k < N * 4; k++) l[k] = c.q[f * N * 4 + k]!;
     qCopy(q, 0, l, 0);
     fk(l, p, q);
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const [a, t] = FEET[s];
       toe[(f * 2 + s) * 3] = p[t * 3]! - hips[0]; toe[(f * 2 + s) * 3 + 1] = p[t * 3 + 1]!; toe[(f * 2 + s) * 3 + 2] = p[t * 3 + 2]! - hips[2];
       qCopy(foot, (f * 2 + s) * 4, q, a * 4);
@@ -135,7 +135,7 @@ function analyse(c: Clip): Gait {
   }
   // A foot is planted while its toe is low and moving back at a steady rate: the median of that rate is the true speed.
   const mid: [number, number] = [0, 0], before: [number, number] = [0, 0], after: [number, number] = [0, 0], speeds: number[] = [];
-  for (const s of [0, 1] as const) {
+  for (const s of SIDES) {
     const y = (f: number): number => toe[(((f + cycles) % cycles) * 2 + s) * 3 + 1]!, z = (f: number): number => toe[(((f + cycles) % cycles) * 2 + s) * 3 + 2]!;
     let low = Infinity;
     for (let f = 0; f < cycles; f++) low = Math.min(low, y(f));

@@ -22,7 +22,7 @@ const THUMB = `<svg class="sb-thumb" viewBox="0 0 150 190" aria-hidden="true"><d
 const ghost = (cls: string): string => `<div class="sb-ghost ${cls}"><i class="sb-ghost__touch"></i><div class="sb-ghost__hand">${THUMB}</div></div>`;
 
 export class Hints {
-  readonly el = html(`<div class="sb-hints">${ghost('is-left')}${ghost('is-right')}<p class="sb-hints__text"></p></div>`);
+  readonly el = html(`<div class="sb-hints" aria-hidden="true">${ghost('is-left')}${ghost('is-right')}<p class="sb-hints__text"></p></div>`);
   private readonly text = q(this.el, '.sb-hints__text');
   private done = new Set<HintId>(recall<HintId[]>('hints', []));
   private readonly ignored = new Map<HintId, number>();

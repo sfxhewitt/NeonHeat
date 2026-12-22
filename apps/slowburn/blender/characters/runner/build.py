@@ -44,39 +44,43 @@ def geometry(rig, parts):
         k0, q = int(k) % 16, k % 1
         col = V[R[:, k0]] * (1 - q) + V[R[:, (k0 + 1) % 16]] * q
         return np.array([np.interp(s, st, col[:, i]) for i in range(3)])
-    o = arm(.200, 7.4)
-    up = arm(.170, 7.4) - arm(.230, 7.4)
-    ax = np.array([np.interp(.200, ct.ARMS['l'][1], ct.ARMS['l'][0][:, i]) for i in range(3)])
+    o = arm(.235, 7.4)
+    up = arm(.205, 7.4) - arm(.265, 7.4)
+    ax = np.array([np.interp(.235, ct.ARMS['l'][1], ct.ARMS['l'][0][:, i]) for i in range(3)])
     n = o - ax
-    g['sleeve_mark'] = (o, np.cross(up, n), up, .082, True)
+    g['sleeve_mark'] = (o, np.cross(up, n), up, .080, True)
     L = tl.simulate()['low']
 
     def blade(key, u, w):
-        P = L[key]['V'].reshape(tl.BLADES[key[:-1]]['nu'] + 1, -1, 3)
+        P = L[key]['V'].reshape(tl.BLADES[key]['nu'] + 1, -1, 3)
         i, j = u * (P.shape[0] - 1), w * (P.shape[1] - 1)
         a, b = int(i), int(j)
         x, y = i - a, j - b
         q = lambda s, r: P[min(a + s, P.shape[0] - 1), min(b + r, P.shape[1] - 1)]
         return (q(0, 0) * (1 - x) + q(1, 0) * x) * (1 - y) + (q(0, 1) * (1 - x) + q(1, 1) * x) * y
-    o = blade('backr', .47, .665)
-    up = blade('backr', .47, .55) - blade('backr', .47, .75)
-    r = blade('backr', .30, .665) - blade('backr', .62, .665)
-    r = -r if np.cross(r, up)[2] > 0 else r
-    g['tail_mark'] = (o, r, up, .078, False)
-    o = blade('sidel', .40, .16)
-    up = blade('sidel', .40, .08) - blade('sidel', .40, .25)
-    r = blade('sidel', .30, .16) - blade('sidel', .55, .16)
-    n = np.cross(r, up)
-    r = -r if np.dot(n, o * np.array([1, 0, 1])) > 0 else r
-    g['care'] = (o, r, up, .050)
-    t = by['tag'].V
-    r, u = t[1] - t[0], t[5] - t[0]
-    u = u / np.linalg.norm(u)
-    g['tag'] = ((t[0] + t[1]) / 2 + u * .044, r / np.linalg.norm(r), u, .053)
+
+    def panel(key, u, w, inside):
+        """anchor, reading direction and up of a print on a sail, seen from outside or from the lining side"""
+        o = blade(key, u, w)
+        up = blade(key, u, max(w - .1, 0)) - blade(key, u, min(w + .1, 1))
+        r = blade(key, u - .12, w) - blade(key, u + .12, w)
+        n = np.cross(r, up)
+        if (np.dot(n, o * np.array([1, 0, 1])) > 0) == inside:
+            r = -r
+        return o, r, up
+    g['tail_mark'] = (*panel('backl', .40, .60, False), .092, False)
+    g['care'] = (*panel('sidel', .45, .20, True), .050)
+    g['tag'] = by['tag'].frame
+    g['yoke_edge'] = by['yoke'].edge
+    g['led'] = by['strapkit'].led
+    g['hem'] = by['peplum'].hem
 
     def strap_shadow(c_):
-        d, _ = c_.line(c_.on('coat') & (c_.tag['arm'] == 0), ct.STRAP, .05, closed=True)
-        return [M.smoothstep(.036, .022, d).astype(np.float32)]
+        o = []
+        for q in 'lr':
+            d, _ = c_.line(c_.on('coat') & (c_.tag['arm'] == 0), ct.HARNESS[q], .05)
+            o.append(M.smoothstep(.040, .022, d).astype(np.float32))
+        return o
     g['strap_shadow'] = strap_shadow
     return g
 

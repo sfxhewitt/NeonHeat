@@ -18,7 +18,7 @@
   "mirror": { "strength": 1.0, "distortion": 1.25, "levels": 6, "clip": 0.012 },
   "ground": { "size": 26, "ahead": 9, "strength": 1.0 },
   "shadow": { "softness": 0.16, "directionalSoftness": 0.012, "margin": 1.12, "bias": [2.0, 3.0] },
-  "body": { "environment": 1.0, "lift": 0.10, "glint": 1.0, "coat": 1.0, "rim": 1.1, "rimWidth": 3.2, "rimFloor": 0.16, "wrap": 0.35, "propGlow": 7, "propLight": 0.55 },
+  "body": { "environment": 1.0, "lift": 0.10, "glint": 1.0, "coat": 1.0, "rim": 1.1, "rimWidth": 3.2, "rimFloor": 0.16, "wrap": 0.35, "propGlow": 7, "propLight": 0.55, "lod": [0.028, 0.05], "flash": 2.0 },
   "env": { "size": 128, "blend": 1.2 },
   "neonLoss": 0.55,
   "looseLayers": ["asphalt", "concrete", "metal_painted", "marble_black", "marble_white", "velvet", "plaster", "carpet", "rubber", "brass", "gravel", "leather"],

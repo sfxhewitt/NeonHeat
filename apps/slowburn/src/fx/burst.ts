@@ -74,8 +74,8 @@ export class Burst {
     if (r.marks) for (const m of r.marks) l.decals.mark(cfg.marks[m.use]!, this.pos, this.normal, this.surface, scale * (m.scale ?? 1), null, this.wait + (m.wait ?? 0));
     if (r.light) {
       const q = r.light;
-      _l.copy(this.pos).addScaledVector(this.normal, q.push ?? 0.15);
-      this.env.flash(_l, (q.color ?? this.light) as [number, number, number], q.power * power, q.range * Math.sqrt(scale), q.life);
+      _l.copy(this.pos).addScaledVector(this.normal, (q.push ?? 0.15) * Math.sqrt(scale));
+      this.env.flash(_l, (q.color ?? this.light) as [number, number, number], q.power * power, q.range * Math.sqrt(scale), q.life, q.cap ?? 3);
     }
   }
 

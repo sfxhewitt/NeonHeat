@@ -1,8 +1,9 @@
 """Cycles contact sheets of the material layers under magenta and cyan area lights.
 
-  tools/heavy.sh blender python3 blender/textures/review_materials.py RAWDIR OUTDIR [--mode patch|spheres|far] [--only a,b] [--spp 48] [--dry]
+  tools/heavy.sh blender python3 blender/textures/review_materials.py RAWDIR OUTDIR [--mode patch|street|spheres|far] [--only a,b] [--spp 48] [--dry]
 
 patch: 4 x 4 m wall and 4 x 4 m floor, wetted the way the runtime does it. far: 14 m floor and wall, to catch repeats.
+street: what the player sees, a floor running 14 m away to lit signs, eye at 1.6 m.
 RAWDIR holds <name>_a.png and <name>_n.png (materials.py --raw, or the AVIFs decoded with --decode).
 """
 import json
@@ -191,7 +192,33 @@ sc.collection.objects.link(cam)
 sc.camera = cam
 MAG, CYA, WARM = (1.0, 0.06, 0.55), (0.04, 0.75, 1.0), (1.0, 0.55, 0.2)
 
-if mode in ("patch", "far"):
+if mode == "street":
+    rx, ry = (int(v) for v in (res or "640x300").split("x"))
+    sc.render.resolution_x, sc.render.resolution_y = rx, ry
+    cam.location = (0.3, -14.0, 1.6)
+    look(cam, (0, -4.0, 0.55))
+    cam_d.lens = 26
+    w.node_tree.nodes["Background"].inputs[1].default_value = 0.15
+    for x, z, sx, sz, c, e in ((-3.6, 2.3, 1.9, 0.7, MAG, 15), (3.4, 2.5, 0.5, 1.9, CYA, 14), (0.3, 1.5, 0.9, 0.35, WARM, 16), (-1.1, 3.3, 0.35, 1.0, (1, 0.1, 0.12), 12)):
+        a = plane("sign", [(x - sx / 2, -0.1, z - sz / 2), (x + sx / 2, -0.1, z - sz / 2), (x + sx / 2, -0.1, z + sz / 2), (x - sx / 2, -0.1, z + sz / 2)], [(0, 0), (1, 0), (1, 1), (0, 1)], bpy.data.materials.new("s"))
+        m = a.data.materials[0]
+        m.use_nodes = True
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Emission Color"].default_value = (*c, 1)
+        b.inputs["Emission Strength"].default_value = e
+        b.inputs["Base Color"].default_value = (0, 0, 0, 1)
+    tube((-5.2, -9.0, 0.6), (-5.2, -6.0, 0.6), 0.03, CYA, 30)
+    tube((5.0, -11.0, 2.2), (5.0, -8.6, 2.2), 0.03, MAG, 40)
+    for nme in names:
+        m = L[nme]["metres"]
+        o1 = plane("floor", [(-7, -16, 0), (7, -16, 0), (7, 0, 0), (-7, 0, 0)], [(0, 0), (14 / m, 0), (14 / m, 16 / m), (0, 16 / m)], material(nme, 0 if dry else 0.8, True))
+        o2 = plane("wall", [(-7, 0, 0), (7, 0, 0), (7, 0, 5), (-7, 0, 5)], [(0, 0), (14 / m, 0), (14 / m, 5 / m), (0, 5 / m)], material(nme, 0 if dry else 0.4, False))
+        sc.render.filepath = f"{out}/street_{nme}.png"
+        bpy.ops.render.render(write_still=True)
+        bpy.data.objects.remove(o1)
+        bpy.data.objects.remove(o2)
+        print("done", nme, flush=True)
+elif mode in ("patch", "far"):
     H = 4.0 if mode == "patch" else 14.0
     k = H / 4
     rx, ry = (int(v) for v in (res or "480x360").split("x"))

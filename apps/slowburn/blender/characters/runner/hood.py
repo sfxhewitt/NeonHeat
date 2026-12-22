@@ -23,11 +23,14 @@ def _key(pts):
 
 
 # (v, y, z) in the mid plane: brim peak, crown, back of the head, nape
-APEX = _key([(0, 1.838, .184), (.10, 1.859, .130), (.22, 1.870, .062), (.35, 1.863, -.018), (.47, 1.832, -.088), (.58, 1.782, -.139),
-             (.69, 1.714, -.164), (.79, 1.646, -.164), (.87, 1.592, -.151), (.94, 1.548, -.131), (1, 1.516, -.117)])
+APEX = _key([(0, 1.829, .152), (.08, 1.840, .118), (.20, 1.8465, .055), (.32, 1.8465, -.010), (.43, 1.839, -.075), (.52, 1.812, -.122),
+             (.61, 1.760, -.150), (.70, 1.704, -.161), (.79, 1.646, -.162), (.87, 1.592, -.151), (.94, 1.548, -.131), (1, 1.516, -.117)])
 # (v, x, y, z) widest line
-SIDE = _key([(0, .0945, 1.716, .1590), (.12, .1030, 1.724, .1100), (.28, .1155, 1.732, .0480), (.45, .1205, 1.732, -.0140), (.62, .1145, 1.698, -.0640),
-             (.78, .0995, 1.622, -.0880), (.91, .0890, 1.556, -.0870), (1, .0850, 1.518, -.0830)])
+SIDE = _key([(0, .0980, 1.700, .1360), (.12, .1060, 1.706, .0980), (.28, .1160, 1.712, .0420), (.43, .1195, 1.712, -.0140), (.60, .1150, 1.690, -.0620),
+             (.78, .1000, 1.622, -.0880), (.91, .0890, 1.556, -.0870), (1, .0850, 1.518, -.0830)])
+SQUARE = M.curve([(0, 2.5), (.10, 3.0), (.45, 3.1), (.62, 2.5), (.80, 2.0), (1, 2.0)])      # how boxy the crown is
+
+
 # (v, x, y, z) lower edge, tucked into the collar
 FOOT = _key([(0, .0420, 1.5300, .1040), (.25, .0760, 1.5240, .0680), (.5, .0930, 1.5200, .0180), (.75, .0970, 1.5160, -.0260), (1, .0940, 1.5150, -.0540)])
 CINCH = (.30, .69)               # u, v of the two ends of the volume adjuster at the back of the hood
@@ -38,13 +41,14 @@ def surface(u, v, sink=0.0):
     u, v = np.atleast_1d(u).astype(float), np.atleast_1d(v).astype(float)
     ap, sd, ft = APEX(v), SIDE(v), FOOT(v)
     out = np.empty(u.shape + (3,))
-    k = np.array([0, .16, .34, .46, .58, .72, .86, 1.0])  # position of the control points from foot to crown
+    k = np.array([0, .15, .31, .43, .54, .67, .80, 1.0])  # position of the control points from foot to crown
     for i in range(len(u)):
         S, F = sd[i], ft[i]
         A = np.array([0, *ap[i]])
-        q = lambda t: np.array([S[0] * np.cos(t), S[1] + (A[1] - S[1]) * np.sin(t), S[2] + (A[2] - S[2]) * np.sin(t)])
+        e = 2 / SQUARE(v[i])
+        q = lambda t: np.array([S[0] * np.cos(t) ** e, S[1] + (A[1] - S[1]) * np.sin(t) ** e, S[2] + (A[2] - S[2]) * np.sin(t) ** e])
         low = lambda t: np.array([F[0] + (S[0] - F[0]) * np.sin(t * np.pi / 2) ** 1.35, F[1] + (S[1] - F[1]) * t, F[2] + (S[2] - F[2]) * t ** 1.1])
-        P = np.array([F, low(.36), low(.76), S, q(.42), q(.80), q(1.19), A])
+        P = np.array([F, low(.36), low(.76), S, q(.36), q(.78), q(1.12), A])
         P2 = np.vstack([P, (P[:-1] * np.array([-1, 1, 1]))[::-1]])
         t = np.r_[k, 2 - k[:-1][::-1]] - 1
         out[i] = CubicSpline(t, P2)(np.clip(u[i], -1, 1))
@@ -78,7 +82,7 @@ def simulate(fresh=False):
     F = M.orient(V, F, (0, 1.70, -.01))
     U, W = np.meshgrid(np.linspace(-1, 1, NU + 1), np.linspace(0, 1, NV + 1), indexing='ij')
     U, W = U.ravel(), W.ravel()
-    head = C.GridSDF(sdf.union(sdf.ellipsoid((0, 1.712, -.012), (.098, .134, .118)), sdf.cone((0, 1.52, -.03), (0, 1.66, -.03), .078, .088), k=.03),
+    head = C.GridSDF(sdf.union(sdf.ellipsoid((0, 1.700, -.012), (.094, .126, .112)), sdf.cone((0, 1.52, -.03), (0, 1.66, -.03), .078, .088), k=.03),
                      (-.2, 1.45, -.25), (.2, 1.95, .25), .010)
     rng = np.random.default_rng(3)
     X = None
@@ -197,10 +201,46 @@ def hood_part(rig, sim):
     return Part('hood', Vv, F, zone, Wt, isl, HV=HV, levels=lv, Q=base, tag={'u': U, 'v': W, 'inner': np.r_[np.zeros(n), np.ones(len(add))]})
 
 
+def peak_part(rig, hood):
+    """A short stiff rain peak of smoked acrylic, bonded into the brim: the front edge carries the light."""
+    G = hood.V[:(NU + 1) * (NV + 1)].reshape(NU + 1, NV + 1, 3)
+    N = M.normals(hood.V, hood.F)[:(NU + 1) * (NV + 1)].reshape(NU + 1, NV + 1, 3)
+    k = 7
+    ix = np.arange(NU // 2 - k, NU // 2 + k + 1)
+    B, Nn = G[ix, 0] - N[ix, 0] * .0050, N[ix, 0]
+    u = np.linspace(-1, 1, len(ix))
+    L = .0560 * (1 - np.abs(u) ** 2.4) ** .55 + .0015
+    d = np.stack([.10 * u * -np.sign(B[0, 0] - B[-1, 0]) * -1, np.full(len(u), -.20), np.ones(len(u))], 1)
+    d[:, 0] = np.sign(B[:, 0]) * np.abs(u) * .10
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    T = np.gradient(B, axis=0)
+    n = np.cross(d, T)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    n *= np.sign(np.sum(n * Nn, 1, keepdims=True))
+    th = .0030
+    # a slight roll-down of the front third keeps it from looking like a flat card
+    ro = lambda t: -n * (.0060 * np.clip(t - .55, 0, 1) ** 1.5)[:, None] if np.ndim(t) else -n * (.0060 * max(t - .55, 0) ** 1.5)
+    row = lambda t, o: B + d * (-.012 + t * (L + .012))[:, None] + ro(t) + n * o
+    rows = [row(0, th / 2), row(.55, th / 2), row(.96, th / 2), row(1.0, th * .28), row(1.0, -th * .28), row(.96, -th / 2), row(0, -th / 2)]
+    P = np.stack(rows, 1)
+    m = len(rows)
+    V = P.reshape(-1, 3)
+    F = M.grid(len(ix), m)
+    fn = M.face_normals(V, F)
+    j = np.tile(np.arange(m - 1), len(ix) - 1)
+    if np.sum(fn[j < 2] * np.repeat((n[1:] + n[:-1]), 2, 0)) < 0:
+        F = M.flip(F)
+    zone = np.where((j >= 2) & (j <= 4), Z.PEAKE, Z.PEAK)
+    W = np.zeros((len(V), len(rig)))
+    W[:, rig.index['head']] = 1
+    nn = M.normals(V, F)
+    return Part('peak', V, F, zone, W, np.where(j <= 3, 0, 1), N=nn, density=1.1, tag={'u': np.repeat(u, m), 'v': np.tile([0, .55, .96, 1, 1, .96, 0], len(ix))})
+
+
 # ---------------------------------------------------------------- the face that is not there
 def visor_part(rig):
     """One smooth shield, forehead to chin, with a gasket that disappears into the hood."""
-    nu, nv = 14, 12
+    nu, nv = 12, 10
     a = np.radians(np.linspace(-82, 82, nu + 1))
     t = np.linspace(0, 1, nv + 1)
     A, T = np.meshgrid(a, t, indexing='ij')
@@ -234,7 +274,7 @@ def gaiter_part(rig):
 def collar_part(rig, field):
     """A small turned-down collar: up inside, over the roll and down to a free edge that floats just off the shoulders.
     `field` is the coat's design surface; the end laps across the throat to the left of centre."""
-    n = 36
+    n = 30
     t0, t1 = 24, 24 + 378
     th = np.linspace(t0, t1, n + 1)
     s = np.linspace(0, 1, n + 1)

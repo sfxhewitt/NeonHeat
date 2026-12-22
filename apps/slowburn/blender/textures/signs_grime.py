@@ -1,7 +1,7 @@
 """What the rain, the years and the neighbours leave behind: drips, rust, stains, cracks, moss, scuffs, spray paint."""
 from signlib import *  # noqa: F401,F403
 from signreg import piece
-from signs_paper import mark_hounds, mark_rust, mark_saints
+from signs_paper import HOUND, HOUND_CUTS, mark_rust
 import math
 
 import numpy as np
@@ -161,22 +161,24 @@ def grime_moss(w, h):
     crumbs = T.smooth(1.5, 2.3, n2 + 0.9 * n3) * T.smooth(0.55, 0.15, up - lim)
     a = np.maximum(a, crumbs * 0.9) * (0.82 + 0.18 * T.norm01(n3))
     tone = np.clip(0.95 + 0.34 * n2 + 0.28 * n3 - 0.6 * T.smooth(0.10, 0.0, up), 0.25, 2.0)
-    img = out(a * fade(xx, yy, w, h, 4, 34, 0, 34), "#3c5320", tone)
+    return out(a * fade(xx, yy, w, h, 4, 34, 0, 34), "#3c5320", tone)
     return img
 
 
 def crack_path(g, x, y, a, L, w, c, depth=0):
-    n = max(3, int(L / 7))
+    """Concrete breaks in short straight runs that keep to one heading, and forks where it kinks."""
+    n = max(3, int(L / 9))
     pts = [(x, y)]
     for i in range(n):
-        a += g.normal(0, 0.34)
-        x, y = x + math.cos(a) * L / n, y + math.sin(a) * L / n
+        b = a + g.normal(0, 0.36) + (g.choice([-1, 1]) * 0.7 if g.random() < 0.14 else 0)
+        s = L / n * g.uniform(0.5, 1.6)
+        x, y = x + math.cos(b) * s, y + math.sin(b) * s
         pts.append((x, y))
-        if depth < 3 and g.random() < 0.26:
-            crack_path(g, x, y, a + g.choice([-1, 1]) * g.uniform(0.5, 1.2), L * g.uniform(0.25, 0.5) * (1 - i / n * 0.5), w * 0.6, c, depth + 1)
+        if depth < 3 and g.random() < 0.24:
+            crack_path(g, x, y, a + g.choice([-1, 1]) * g.uniform(0.45, 1.15), L * g.uniform(0.2, 0.5) * (1 - i / n * 0.6), w * 0.6, c, depth + 1)
     for i in range(len(pts) - 1):
-        ww = w * (1 - i / len(pts)) ** 0.7 * g.uniform(0.6, 1.3) + 0.25
-        c.path(f"M {pts[i][0]} {pts[i][1]} L {pts[i + 1][0]} {pts[i + 1][1]}").stroke("#ffffff", ww)
+        ww = w * (1 - i / len(pts)) ** 0.7 * g.uniform(0.5, 1.4) + 0.25
+        c.path(f"M {pts[i][0]} {pts[i][1]} L {pts[i + 1][0]} {pts[i + 1][1]}").stroke("#ffffff", ww, join="miter")
 
 
 def crack_img(w, h, starts, seed):
@@ -283,11 +285,11 @@ def graf_hounds(w, h):
     img = paint(spray(back, 811, 3.0, 0.8, 0) * 0.72, "#0a2f66", 811)
     lines = layer(w, h, lambda c: [c.poly([(160, 14), (290, 116), (160, 218), (30, 116)]).stroke("#fff", 9, join="miter")])
     img = over(img, paint(spray(lines, 812, 1.4, 0.8, 6), CYA, 812))
-    dog = layer(w, h, lambda c: [c.poly([(92, 66), (128, 92), (192, 92), (228, 66), (220, 128), (178, 186), (142, 186), (100, 128)]).fill("#fff")])
+    at = [(160 + x * 122, 112 + y * 122) for x, y in HOUND]
+    dog = layer(w, h, lambda c: [c.poly(at).fill("#fff")])
     img = over(img, paint(spray(dog, 813, 1.3, 0.7, 5), CYA, 813))
-    face_ = layer(w, h, lambda c: [c.poly([(110, 108), (147, 120), (140, 132), (112, 120)]).fill("#fff"), c.poly([(210, 108), (173, 120), (180, 132), (208, 120)]).fill("#fff"), c.poly([(148, 160), (172, 160), (160, 174)]).fill("#fff"),
-                                   c.path("M 160 174 L 160 182 M 128 92 L 142 110 M 192 92 L 178 110").stroke("#fff", 3.4)])
-    img = over(img, paint(spray(face_, 814, 0.9, 0.5, 0), "#061a33", 814))
+    cuts = layer(w, h, lambda c: [c.poly([(160 + x * 122, 112 + y * 122) for x, y in cut]).fill("#fff") for cut in HOUND_CUTS] + [c.path("M 160 179 L 160 188 M 133 84 L 146 112 M 187 84 L 174 112 M 128 124 L 142 158 M 192 124 L 178 158").stroke("#fff", 3.0)])
+    img = over(img, paint(spray(cuts, 814, 0.8, 0.5, 0), "#061a33", 814))
     glint = layer(w, h, lambda c: [c.path("M 60 84 L 92 58 M 70 98 L 86 86 M 232 170 L 252 154").stroke("#fff", 5)])
     img = over(img, paint(spray(glint, 815, 0.9, 0.6, 0), "#ffffff", 815))
     tag = layer(w, h, lambda c: [c.push(160, 244, -3), c.glyphs("GLASSHOUNDS", 0, 0, 40, "sedgwick", "c", 0.0).fill("#fff", keep=True).stroke("#fff", 1.8), c.pop()])

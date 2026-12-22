@@ -7,7 +7,7 @@ import { Kind } from './registry';
 import type { Rec, Registry } from './registry';
 import { boxShape } from './shapes';
 import { tuning } from './skeleton';
-import { qrot } from './vec';
+import { len2, qrot } from './vec';
 
 const G = tuning.glass;
 
@@ -60,7 +60,7 @@ export class Pane {
     const u = dx * this.x[0]! + dy * this.x[1]! + dz * this.x[2]!, v = dx * this.y[0]! + dy * this.y[1]! + dz * this.y[2]!;
     const cu = Math.max(-size[0] / 2, Math.min(size[0] / 2, u)), cv = Math.max(-size[1] / 2, Math.min(size[1] / 2, v));
     out.set(p[0] + this.x[0]! * cu + this.y[0]! * cv, p[1] + this.x[1]! * cu + this.y[1]! * cv, p[2] + this.x[2]! * cu + this.y[2]! * cv);
-    return Math.hypot(u - cu, v - cv);
+    return len2(u - cu, v - cv);
   }
   destroy(reg: Registry): void {
     this.handle.destroy();

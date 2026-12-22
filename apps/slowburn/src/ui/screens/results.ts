@@ -8,6 +8,7 @@ import { gradeSvg } from '../logo';
 import { menu, type Ctx, type Screen } from './base';
 
 type Line = { at: string; speaker: string; text: string };
+const ORDER: LevelId[] = ['lantern', 'choir', 'tower', 'helipad'];
 const lastLine = (id: LevelId): Line | undefined => ((story as Record<string, unknown>)[id] as Line[] | undefined)?.find?.((l) => l.at === 'end');
 
 export class Results implements Screen {
@@ -29,8 +30,9 @@ export class Results implements Screen {
     q(this.el, '.sb-total small').textContent = r.score >= r.best ? 'New best' : `Best ${count(r.best)}`;
     this.el.classList.toggle('is-best', r.score >= r.best);
     q(this.el, 'dl').innerHTML = r.stats.map((s, i) => `<div style="--i:${i}"><dt>${esc(s.label)}</dt><dd>${esc(s.value.replace(/^x(?=\d)/, '\u00d7'))}</dd></div>`).join('');
+    const after = ORDER[ORDER.indexOf(r.level) + 1];
     q(this.el, '.sb-results__menu').replaceChildren(menu(this.ctx, [
-      { id: 'next', label: r.last ? 'Finish' : 'Next', primary: true, pick: () => (r.last ? this.ctx.go('ending') : this.ctx.emit({ type: 'next' })) },
+      { id: 'next', label: r.last ? 'Finish' : 'Next', note: !r.last && after ? content.levels[after].name : '', primary: true, pick: () => (r.last ? this.ctx.go('ending') : this.ctx.emit({ type: 'next' })) },
       { id: 'restart', label: 'Play again', pick: () => this.ctx.emit({ type: 'restart' }) },
       { id: 'quit', label: 'Leave', pick: () => this.ctx.emit({ type: 'quit' }) },
     ]));

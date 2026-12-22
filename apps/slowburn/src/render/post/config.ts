@@ -51,16 +51,25 @@ export interface PostConfig {
   streak: { strength: number; start: number; full: number; tint: Vec3Tuple; falloff: number; compact: number; burn: number };
   dof: { radius: number; slope: number; near: number; rim: number; squeeze: number };
   motion: { shutter: number; burn: number; maxPixels: number; near: [number, number]; cut: number };
-  shock: { width: number; bend: number; split: number; crest: number };
+  /** At strength 1, in screen heights: most it bends, most it splits colours, half width of the line. glint: extra light on it. */
+  shock: { bend: number; split: number; width: number; glint: number };
   distort: number;
   burn: {
+    /** Easing rates of time.burn in the game (up, down): only used to catch up after skipped frames. */
+    rise: number; fall: number;
+    /** The front on entry: seconds and metres it travels, curve, thickness, softness of the change behind it. */
     travel: number; reach: number; power: number; width: number; edge: number;
-    bend: number; split: number; crest: number; crestColour: Vec3Tuple; wakeColour: Vec3Tuple;
+    bend: number; line: number; glow: number; wake: number; crestColour: Vec3Tuple; wakeColour: Vec3Tuple;
     pinch: number; kick: number; kickTime: number;
+    /** Lens rings, [bend, colour split, half width] in screen heights, and how many seconds each takes to leave the picture. */
+    ringIn: number; ringInLook: Vec3Tuple; ringOut: number; ringOutLook: Vec3Tuple;
+    /** Exit: seconds until the slow look is gone, until the rim is calm; [blur, colour split] at the rim; the middle that stays
+     *  sharp (share of the frame); contrast punch. */
+    snapTime: number; snapRim: number; rimKick: [number, number]; middle: number; punch: number;
+    /** Held. */
     rimBlur: number; rimSplit: number; rimStart: number; breath: number; breathDepth: number;
     depthDim: number; depthRange: [number, number]; air: Vec3Tuple; hero: number; clear: number; ink: number; foeLight: number;
     vignette: number; grain: number;
-    snapTime: number; snapZoom: number; snapFlash: number; snapFade: number; snapRing: number;
   };
   vignette: { amount: number; start: number; end: number };
   grain: { amount: number; size: number; rate: number; shadow: number };

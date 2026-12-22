@@ -39,9 +39,9 @@ function checker(): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#8a90a8';
+  g.fillStyle = '#4a5068';
   g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#747a92';
+  g.fillStyle = '#3a4056';
   g.fillRect(0, 0, 64, 64);
   g.fillRect(64, 64, 64, 64);
   const t = new CanvasTexture(c);
@@ -51,22 +51,22 @@ function checker(): CanvasTexture {
 }
 const level = greybox().data;
 {
-  const floorTex = checker(), wall = new MeshStandardMaterial({ color: 0x474d68, roughness: 0.9 });
+  const floorTex = checker(), wall = new MeshStandardMaterial({ color: 0x2c3148, roughness: 0.9 });
   for (const [i, b] of level.colliders.entries()) {
     let m: Material = wall;
     if (i === 0) {
       floorTex.repeat.set(b.h[0], b.h[2]);
       m = new MeshStandardMaterial({ map: floorTex, roughness: 0.55, metalness: 0.1 });
-    } else if (b.mat === 'metal') m = new MeshStandardMaterial({ color: 0x566080, roughness: 0.6, metalness: 0.3 });
-    else if (b.mat === 'marble') m = new MeshStandardMaterial({ color: 0x6e7390, roughness: 0.5 });
+    } else if (b.mat === 'metal') m = new MeshStandardMaterial({ color: 0x3c4560, roughness: 0.6, metalness: 0.3 });
+    else if (b.mat === 'marble') m = new MeshStandardMaterial({ color: 0x434964, roughness: 0.5 });
     const mesh = new Mesh(new BoxGeometry(b.h[0] * 2, b.h[1] * 2, b.h[2] * 2), m);
     mesh.position.set(...b.c);
     mesh.receiveShadow = true;
     mesh.castShadow = b.c[1] < 5 && b.h[1] < 3.4;
     world.add(mesh);
   }
-  world.add(new HemisphereLight(0x9fb4ff, 0x2a1430, 1.1));
-  const key = new SpotLight(0xe8f0ff, 420, 40, 0.95, 0.6, 1.6);
+  world.add(new HemisphereLight(0x8ea4ff, 0x2a1430, 0.7));
+  const key = new SpotLight(0xe8f0ff, 330, 40, 0.95, 0.6, 1.6);
   key.position.set(-3, 9.5, -9);
   key.target.position.set(0, 0, -1);
   key.castShadow = true;
@@ -123,8 +123,8 @@ class Doll {
   constructor(i: number, heavy: boolean) {
     const inverses = rig.bones.map((b) => new Matrix4().makeTranslation(-b.head[0]!, -b.head[1]!, -b.head[2]!));
     for (let b = 0; b < rig.bones.length; b++) this.bones.push(new Bone());
-    const tone = [0x9aa3c4, 0xb4a08e, 0x8fb0a8, 0xa890b8][i % 4]!;
-    this.mesh = new SkinnedMesh(bodyGeometry, new MeshStandardMaterial({ color: heavy ? 0xc06a5a : tone, roughness: 0.55, metalness: 0.15 }));
+    const tone = [0xe4e8f6, 0xf0ddc4, 0xc8ece0, 0xe4d0f4][i % 4]!;
+    this.mesh = new SkinnedMesh(bodyGeometry, new MeshStandardMaterial({ color: heavy ? 0xe08a74 : tone, roughness: 0.55, metalness: 0.15 }));
     this.mesh.bindMode = 'detached';
     this.mesh.bind(new Skeleton(this.bones, inverses), new Matrix4());
     this.mesh.frustumCulled = false;

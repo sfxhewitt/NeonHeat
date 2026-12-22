@@ -5,7 +5,7 @@ from common import mesh as M, sdf
 from common.part import Part, mirrored
 from common.rig import Rig
 from common import glb
-from . import body as bd, coat as ct, coat_cage as cc, gear, hood, limbs, tails, trim
+from . import body as bd, coat as ct, coat_cage as cc, gear, hood, limbs, pack, tails, trim
 from .zones import Z
 
 
@@ -29,7 +29,20 @@ def side_map(rig):
     return np.array(m)
 
 
-def coat_part(rig, c, W2):
+def hidden(c, yoke_faces, yoke_edge):
+    """Coat faces nobody can ever see: well inside the storm yoke, or flat behind the pack."""
+    V, F = c['V'], c['F']
+    cen = V[F].mean(1)
+    d, _ = M.polyline_distance(V, yoke_edge)
+    h = np.zeros(len(F), bool)
+    h[yoke_faces] = (d[F[yoke_faces]].min(1) > .024)
+    q = V - ct.PACK['o']
+    x, y = q @ ct.PACK['right'], q @ ct.PACK['up']
+    inside = (np.abs(x) < ct.PACK['half'][0] - .022) & (np.abs(y) < ct.PACK['half'][1] - .022) & (V[:, 2] < -.05)
+    return h | inside[F].all(1)
+
+
+def coat_part(rig, c, W2, drop=None):
     F0 = c['F']
     V0 = c['V']
     S, F, par = M.subdivide(F0, len(V0), 2)
@@ -70,6 +83,8 @@ def coat_part(rig, c, W2):
     for s in 'lr':
         a, b = c['faces'][s]
         zone[a:b][(np.arange(b - a) % 16) < cc.NS] = Z.SHELL2
+    if drop is not None:
+        F, zone, isl = F[~drop], zone[~drop], isl[~drop]
     p = Part('coat', V[src], F, zone, W[src], isl, HV=None, levels=2, Q=V0[src])
     S3, F3, _ = M.subdivide(F, len(src), 2)
     from scipy.spatial import cKDTree
@@ -102,17 +117,21 @@ def parts(verbose=True):
     W2 = ct.coat_weights(c['V2'], c['F2'], rig, 60)
     surf = ct.Surface(c['V2'], c['X2'], c['F2'])
     hs = hood.simulate()
-    out = [coat_part(rig, c, W2)]
+    soft = ct.Surface(c['V2'], c['X2'], c['F2'], soften=26)
+    yo = trim.yoke_part(rig, c, soft, W2)
+    out = [coat_part(rig, c, W2, hidden(c, yo.faces, yo.edge))]
     out += tails.parts(rig, ts)
     out += trim.peplum_part(rig)
-    out += [hood.hood_part(rig, hs), hood.visor_part(rig), hood.gaiter_part(rig), hood.collar_part(rig, ct.FIELD)]
-    out += [trim.cuff_part(rig, 'l'), trim.cuff_part(rig, 'r'), trim.flap_part(rig, surf, W2)]
-    out += gear.belt_parts(rig)
+    ho = hood.hood_part(rig, hs)
+    out += [ho, hood.peak_part(rig, ho), hood.visor_part(rig), hood.gaiter_part(rig), hood.collar_part(rig, ct.FIELD)]
+    out += [yo, trim.cuff_part(rig, 'l'), trim.cuff_part(rig, 'r'), trim.flap_part(rig, surf, W2)]
+    out += gear.waist_parts(rig, surf)
     mm = side_map(rig)
     hr = gear.holster_part(rig)
     hl = mirrored(hr, 'holster_l', mm)
     out += [hr, hl]
-    out += gear.strap_parts(rig, surf, W2)
+    out += pack.parts(rig, surf)
+    out += pack.straps(rig, surf, W2, yo.over)
     out += gear.hood_kit(rig, hs)
     out += [limbs.trousers_part(rig, limbs.trousers_sim())]
     bl = limbs.boot_parts(rig)
@@ -145,4 +164,5 @@ def parts(verbose=True):
 COL = {Z.SHELL: (.78, .78, .8), Z.SHELL2: (.6, .62, .66), Z.LINING: (.09, .09, .13), Z.EDGE: (.1, .8, .9), Z.WEB: (.05, .05, .06), Z.PLASTIC: (.09, .09, .11),
        Z.TROUSER: (.10, .10, .15), Z.KNEE: (.14, .14, .18), Z.BOOT: (.07, .07, .09), Z.RUBBER: (.04, .04, .05), Z.GLOVE: (.08, .08, .11), Z.GLOVE2: (.2, .2, .24),
        Z.VISOR: (.02, .02, .03), Z.PAPER: (.62, .48, .30), Z.LIGHT: (.1, .95, 1), Z.GAITER: (.04, .04, .05), Z.METAL: (.3, .3, .33), Z.CORD: (.2, .2, .22), Z.POUCH: (.12, .12, .15),
-       Z.BRIM: (.72, .72, .76), Z.COLLAR: (.72, .73, .78), Z.CUFF: (.76, .76, .8), Z.FLAP: (.8, .8, .82)}
+       Z.BRIM: (.72, .72, .76), Z.COLLAR: (.72, .73, .78), Z.CUFF: (.76, .76, .8), Z.FLAP: (.8, .8, .82), Z.PACKW: (.82, .82, .85), Z.PACKG: (.09, .09, .11), Z.PEAK: (.3, .42, .47), Z.PEAKE: (.1, .95, 1), Z.CAPE: (.8, .8, .83),
+       Z.WAIST: (.66, .67, .72), Z.MESH: (.04, .04, .05)}

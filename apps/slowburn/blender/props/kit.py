@@ -53,7 +53,7 @@ def paper_glow(y0, y1, r0):
     """Lit washi: bright belly, dark bamboo hoops, shaded ends."""
     def f(t, a, b):
         k = (a > y0 + .05) & (a < y1 - .05) & (t.metal < .5) & (t.emis > .01); hoop = np.abs(((a - y0) / (y1 - y0) * 12) % 1 - .5); rib = ss(.34, .47, hoop) * k; mid = np.sin(np.pi * np.clip((a - y0) / (y1 - y0), 0, 1)) ** .6; fib = t.fbm((60, 160, 60), 4, 3)
-        c = lin('#ff7a2a') + (lin('#ffd9a0') - lin('#ff7a2a')) * (mid ** 1.6)[:, None]; t.col[:] = np.where(k[:, None], c * (1 + .12 * fib)[:, None], t.col); t.emis[:] = np.where(k, (.20 + .62 * mid) * (1 - .55 * rib) * (1 + .12 * fib), t.emis); t.h += rib * -1.6; t.col *= (1 - .35 * rib)[:, None]
+        c = lin('#f2581a') + (lin('#ffc27a') - lin('#f2581a')) * (mid ** 2.2)[:, None]; t.col[:] = np.where(k[:, None], c * (1 + .12 * fib)[:, None], t.col); t.emis[:] = np.where(k, (.10 + .34 * mid) * (1 - .55 * rib) * (1 + .12 * fib), t.emis); t.h += rib * -1.6; t.col *= (1 - .35 * rib)[:, None]
     return f
 
 
@@ -61,7 +61,7 @@ def folds(y0, y1):
     """Plastic sack: gathered folds running up to the knot, creases everywhere, wet sheen."""
     def f(t, a, b):
         g = ss(20, y0, a); w = np.sin(np.radians(b) * 17 + 2.2 * t.fbm(6, 3, 1) * 3); r1 = t.fbm(14, 4, 2, mode=1, gain=.55); r2 = t.fbm(38, 3, 3, mode=1, gain=.5)
-        t.h += 5.0 * g * w + 9 * r1 + 3.4 * r2; t.rough[:] = np.clip(.30 - .14 * r1 + .10 * t.fbm(9, 3, 5), .12, .6); t.col *= (1 + .5 * r1 + .3 * r2)[:, None]
+        t.h += 5.0 * g * w + 7 * r1 + 1.2 * r2; t.rough[:] = np.clip(.36 - .10 * r1 + .10 * t.fbm(9, 3, 5), .2, .6); t.col *= (1 + .5 * r1 + .3 * r2)[:, None]
     return f
 
 
@@ -111,7 +111,7 @@ def ui_screen():
 def rock(rx, ry, rz, seed, mat, cuts, tag, smooth=28):
     """Convex broken lump: a sphere of random cutting planes, solved as a half-space intersection."""
     from scipy.spatial import HalfspaceIntersection, ConvexHull
-    rs = np.random.RandomState(seed); d = rs.normal(size=(cuts, 3)); d = np.concatenate([d, [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]]); d /= np.linalg.norm(d, axis=1, keepdims=True); o = np.concatenate([.74 + .24 * rs.rand(cuts), np.ones(6)])
+    rs = np.random.RandomState(seed); k = np.arange(cuts) + .5; ph = np.arccos(1 - 2 * k / cuts); th = np.pi * (1 + 5 ** .5) * k; d = np.stack([np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)], 1) + rs.normal(size=(cuts, 3)) * .34; d = np.concatenate([d, [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]]); d /= np.linalg.norm(d, axis=1, keepdims=True); o = np.concatenate([.78 + .20 * rs.rand(cuts), np.ones(6)])
     hs = HalfspaceIntersection(np.column_stack([d, -o]), np.zeros(3)); pts = np.unique(np.round(hs.intersections, 6), axis=0); hull = ConvexHull(pts); keep = hull.vertices; pts = pts[keep]; hull = ConvexHull(pts)
     groups = {}
     for s, e in zip(hull.simplices, hull.equations):
@@ -139,7 +139,7 @@ def kintsugi():
 def cryo_window(y0, y1):
     """Blue plasma behind frosted glass, brightest low down, with rime creeping in from both ends."""
     def f(t, a, b):
-        k = (a > y0) & (a < y1) & (t.emis > .01); s = t.fbm((16, 7, 16), 4, 1); g = np.clip((a - y0) / (y1 - y0), 0, 1); fr = ss(.16, 0, g + .08 * s) + ss(.84, 1, g + .08 * s); e = np.clip(.55 + .5 * s + .25 * (1 - g), .15, 1) * (1 - .8 * np.clip(fr, 0, 1)); c = lin('#1f7bff') + (lin('#9fe6ff') - lin('#1f7bff')) * np.clip(.5 + .8 * s, 0, 1)[:, None]
+        k = (a > y0) & (a < y1) & (t.emis > .01); s = t.fbm((16, 7, 16), 4, 1); g = np.clip((a - y0) / (y1 - y0), 0, 1); fr = ss(.16, 0, g + .08 * s) + ss(.84, 1, g + .08 * s); e = np.clip(.36 + .42 * s + .16 * (1 - g), .08, .8) * (1 - .8 * np.clip(fr, 0, 1)); c = lin('#0f5cff') + (lin('#6fd0ff') - lin('#0f5cff')) * np.clip(.35 + .9 * s, 0, 1)[:, None]
         t.col[:] = np.where(k[:, None], c + (.75 - c) * np.clip(fr, 0, 1)[:, None], t.col); t.emis[:] = np.where(k, e, t.emis)
         rime = ss(.15, .6, t.fbm(30, 5, 3) + .5 * ss(16, 6, np.minimum(np.abs(a - y0), np.abs(a - y1)))) * ~k * (t.metal < .5); t.mix(rime * .55, col='#eef6ff', rough=.8); t.h += .6 * rime
     return f
@@ -194,9 +194,9 @@ def _ft(n, s):
 
 def vend_window():
     """Five shelves of lit bottles and cans, price tickets, one gap where somebody got lucky."""
-    W, H = 570, 1080; im, d = _im(W, H, (236, 244, 255, 255)); rs = np.random.RandomState(8); cols = [(240, 40, 120), (30, 190, 240), (250, 190, 30), (60, 200, 110), (150, 80, 240), (240, 90, 40), (245, 245, 250)]
+    W, H = 570, 1080; im, d = _im(W, H, (112, 142, 176, 255)); rs = np.random.RandomState(8); cols = [(240, 40, 120), (30, 190, 240), (250, 190, 30), (60, 200, 110), (150, 80, 240), (240, 90, 40), (245, 245, 250)]
     for r in range(5):
-        y = 30 + r * 210; d.rectangle((0, y + 160, W, y + 178), fill=(52, 58, 72)); d.rectangle((0, y + 178, W, y + 186), fill=(150, 200, 235))
+        y = 30 + r * 210; d.rectangle((0, y + 160, W, y + 178), fill=(52, 58, 72)); d.rectangle((0, y + 178, W, y + 186), fill=(230, 246, 255)); d.rectangle((0, y + 186, W, y + 204), fill=(150, 184, 216))
         for c in range(7):
             x = 14 + c * 79; q = cols[(r * 3 + c // 2) % 7]; dk = tuple(int(v * .55) for v in q)
             if (r, c) == (2, 4):
@@ -210,7 +210,7 @@ def vend_window():
 
 
 def vend_header():
-    im, d = _im(800, 224, (255, 44, 150, 255)); d.polygon([(0, 224), (260, 0), (420, 0), (160, 224)], fill=(255, 96, 180)); d.text((40, 4), 'GLUG', font=_ft('anton', 150), fill=(255, 255, 255)); d.text((420, 34), 'DRINKS', font=_ft('anton', 66), fill=(255, 240, 120)); d.text((420, 116), 'OF SOME KIND', font=_ft('anton', 58), fill=(255, 255, 255)); return np.asarray(im, np.float32) / 255
+    im, d = _im(800, 224, (170, 14, 92, 255)); d.polygon([(0, 224), (260, 0), (420, 0), (160, 224)], fill=(206, 30, 120)); d.text((40, 4), 'GLUG', font=_ft('anton', 150), fill=(255, 255, 255)); d.text((420, 34), 'DRINKS', font=_ft('anton', 66), fill=(255, 240, 120)); d.text((420, 116), 'OF SOME KIND', font=_ft('anton', 58), fill=(255, 255, 255)); return np.asarray(im, np.float32) / 255
 
 
 def vend_panel():

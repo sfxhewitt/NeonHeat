@@ -12,7 +12,7 @@ import { Kind } from './registry';
 import type { Registry } from './registry';
 import { boxShape, capsuleShape } from './shapes';
 import { HEADS, LIMBS, PARENTS, PARTS, PART_COUNT, boneIndex, partIndex, tuning } from './skeleton';
-import { qblend, qfromAxes, qinvmul, qmul, qnormalize, qrot, qrotInv, qset, smoothstep } from './vec';
+import { len2, len3, qblend, qfromAxes, qinvmul, qmul, qnormalize, qrot, qrotInv, qset, smoothstep } from './vec';
 
 export const N = PART_COUNT;
 export const PELVIS = 0, ABDOMEN = partIndex('abdomen'), CHEST = partIndex('chest'), HEAD = partIndex('head');
@@ -257,11 +257,11 @@ export class JointedBody {
       const A = PARTS[l.upper]!.bone * 3, C = PARTS[l.lower]!.bone * 3, E = l.end * 3;
       let ux = p[C]! - p[A]!, uy = p[C + 1]! - p[A + 1]!, uz = p[C + 2]! - p[A + 2]!;
       let gx = p[E]! - p[C]!, gy = p[E + 1]! - p[C + 1]!, gz = p[E + 2]! - p[C + 2]!;
-      const ul = Math.hypot(ux, uy, uz) || 1, gl = Math.hypot(gx, gy, gz) || 1;
+      const ul = len3(ux, uy, uz) || 1, gl = len3(gx, gy, gz) || 1;
       ux /= ul; uy /= ul; uz /= ul; gx /= gl; gy /= gl; gz /= gl;
       // The hinge is square to both segments; when the limb is nearly straight, trust the bone's own idea of it instead.
       let nx = uy * gz - uz * gy, ny = uz * gx - ux * gz, nz = ux * gy - uy * gx;
-      const s = Math.hypot(nx, ny, nz), bend = Math.atan2(s, ux * gx + uy * gy + uz * gz), k = s > 1e-5 ? smoothstep(0.12, 0.5, bend) : 0, t = k > 0 ? k / s : 0;
+      const s = len3(nx, ny, nz), bend = Math.atan2(s, ux * gx + uy * gy + uz * gz), k = s > 1e-5 ? smoothstep(0.12, 0.5, bend) : 0, t = k > 0 ? k / s : 0;
       qrot(a3, 0, Q, l.upper * 4, l.hinge[0], l.hinge[1], l.hinge[2]);
       nx = a3[0]! * (1 - k) + nx * t;
       ny = a3[1]! * (1 - k) + ny * t;
@@ -282,7 +282,7 @@ export class JointedBody {
   private aim(part: number, axis: readonly number[], hinge: readonly number[], ux: number, uy: number, uz: number, nx: number, ny: number, nz: number): void {
     const d = nx * ux + ny * uy + nz * uz;
     nx -= ux * d; ny -= uy * d; nz -= uz * d;
-    const l = Math.hypot(nx, ny, nz);
+    const l = len3(nx, ny, nz);
     if (l < 1e-4) return;
     nx /= l; ny /= l; nz /= l;
     const ax = axis[0]!, ay = axis[1]!, az = axis[2]!, hx = hinge[0]!, hy = hinge[1]!, hz = hinge[2]!;
@@ -316,7 +316,7 @@ export class JointedBody {
     for (let i = 1; i < N; i++) {
       const jd = PARTS[i]!.joint!;
       this.jointAngles(i, c3);
-      const lo = Math.min(0, c3[0]! - jd.twistMin), hi = Math.max(0, c3[0]! - jd.twistMax), e = Math.hypot(c3[1]! / jd.plane, c3[2]! / jd.normal);
+      const lo = Math.min(0, c3[0]! - jd.twistMin), hi = Math.max(0, c3[0]! - jd.twistMax), e = len2(c3[1]! / jd.plane, c3[2]! / jd.normal);
       if (lo === 0 && hi === 0 && e <= 1) continue;
       this.over[i * 3] = lo * 1.02;
       this.over[i * 3 + 1] = hi * 1.02;
@@ -349,7 +349,7 @@ export class JointedBody {
     qmul(qa, 0, qa, 0, qc, 0);
     qinvmul(qa, 0, qc, 0, qa, 0);
     if (qa[3]! < 0) for (let k = 0; k < 4; k++) qa[k] = -qa[k]!;
-    const l = Math.hypot(qa[0]!, qa[3]!) || 1;
+    const l = len2(qa[0]!, qa[3]!) || 1;
     out[0] = 2 * Math.atan2(qa[0]!, qa[3]!);
     qset(qb, 0, -qa[0]! / l, 0, 0, qa[3]! / l);
     qmul(qa, 0, qa, 0, qb, 0);
@@ -492,7 +492,7 @@ export class JointedBody {
       this.arms(i);
       const k = i * 3, n = PARTS[i]!.parent * 3;
       const ex = P[n]! + a3[0]! - P[k]! - b3[0]!, ey = P[n + 1]! + a3[1]! - P[k + 1]! - b3[1]!, ez = P[n + 2]! + a3[2]! - P[k + 2]! - b3[2]!;
-      const e = Math.hypot(ex, ey, ez);
+      const e = len3(ex, ey, ez);
       if (e <= tol) continue;
       const g = 1 - tol / e, at = parts[i]!.at + B.pos;
       f[at] = P[k] = P[k]! + ex * g;
@@ -507,7 +507,7 @@ export class JointedBody {
     for (let i = 1; i < N; i++) {
       this.arms(i);
       const k = i * 3, n = PARTS[i]!.parent * 3;
-      worst = Math.max(worst, Math.hypot(P[n]! + a3[0]! - P[k]! - b3[0]!, P[n + 1]! + a3[1]! - P[k + 1]! - b3[1]!, P[n + 2]! + a3[2]! - P[k + 2]! - b3[2]!));
+      worst = Math.max(worst, len3(P[n]! + a3[0]! - P[k]! - b3[0]!, P[n + 1]! + a3[1]! - P[k + 1]! - b3[1]!, P[n + 2]! + a3[2]! - P[k + 2]! - b3[2]!));
     }
     return worst;
   }
@@ -578,7 +578,7 @@ export class JointedBody {
       const x = (hand[k] = clampAbs((hand[k]! - a3[0]! * H.lag * 0.3 * dt) * g, 0.35));
       const y = (hand[k + 1] = clampAbs((hand[k + 1]! + (-a3[1]! * H.lag - h.side * b3[2]! * droop * H.spring) * dt) * g, 0.5));
       const z = (hand[k + 2] = clampAbs((hand[k + 2]! + (-a3[2]! * H.lag + h.side * (b3[1]! * droop - H.curl) * H.spring) * dt) * g, 1.15));
-      const a = Math.hypot(x, y, z), sn = a > 1e-6 ? Math.sin(a / 2) / a : 0.5;
+      const a = len3(x, y, z), sn = a > 1e-6 ? Math.sin(a / 2) / a : 0.5;
       qset(qa, 0, x * sn, y * sn, z * sn, Math.cos(a / 2));
       qmul(qb, 0, Q, i * 4, qa, 0);
       for (let c = 0; c < 4; c++) q[h.bone * 4 + c] = qb[c]!;

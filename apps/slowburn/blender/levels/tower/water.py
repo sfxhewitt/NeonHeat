@@ -44,4 +44,4 @@ def lip(L):
     n = 6
     for i in range(n):                                       # and pools of light with gaps between them
         y = Y0 + ln * (i + 0.5) / n
-        L.spot_light((-W + 0.58, y, TOP - 0.04), (-W + 0.2, y, 3.2), COLD, 30, 36, glow=i in (1, 4), reach=11)
+        L.spot_light((-W + 0.58, y, TOP - 0.04), (-W + 0.2, y, 3.2), COLD, 30, 36, glow=i == 2, reach=11)

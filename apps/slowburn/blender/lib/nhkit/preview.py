@@ -23,45 +23,101 @@ def _setup(level, hero):
     sc = scene.boot()
     scene.populate(level, hero)
     scene.add_lights(level)
-    sc.camera = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
-    sc.collection.objects.link(sc.camera)
+    _camera(sc)
     level._scene = sig
     return sc
 
 
-def render(level, cam, target, out, w, h, spp, fov, hero, clean):
+def _camera(sc):
+    import bpy
+    sc.camera = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    sc.collection.objects.link(sc.camera)
+
+
+def _shoot(sc, cam, target, w, h, spp, fov, out, denoise=True):
+    """Render to floats: colour and distance along the view axis."""
     import bpy
     from mathutils import Vector
-    t0 = time.time()
-    sc = _setup(level, hero)
-    cam, target = G.vec(cam), G.vec(target)
     c = sc.camera
     c.location = cam
     c.rotation_euler = Vector(target - cam).to_track_quat('-Z', 'Y').to_euler()
-    c.data.sensor_fit, c.data.angle = 'VERTICAL', math.radians(fov)
-    c.data.clip_start = 0.05
-    c.data.clip_end = 400
+    c.data.sensor_fit, c.data.angle, c.data.clip_start, c.data.clip_end = 'VERTICAL', math.radians(fov), 0.05, 400
     r, cy = sc.render, sc.cycles
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
-    cy.samples, cy.use_adaptive_sampling, cy.adaptive_threshold = spp, True, THR
-    cy.use_denoising, cy.denoiser = True, 'OPENIMAGEDENOISE'
-    cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
+    cy.samples, cy.use_adaptive_sampling, cy.adaptive_threshold = spp, denoise, THR
+    cy.use_denoising = denoise
+    if denoise:
+        cy.denoiser, cy.denoising_input_passes = 'OPENIMAGEDENOISE', 'RGB_ALBEDO_NORMAL'
     sc.view_layers[0].use_pass_z = True
-    out = out or f'/tmp/nh/{level.id}/preview.png'
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     r.image_settings.media_type = 'MULTI_LAYER_IMAGE'
     r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'
     r.image_settings.color_depth = '32'
-    tmp = f'{out}.{os.getpid()}.exr'
-    r.filepath = tmp
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    tmp = r.filepath = f'{out}.{os.getpid()}.exr'
     bpy.ops.render.render(write_still=True)
     rgb, z = _read_exr(tmp)
     os.remove(tmp)
-    img = develop(level, rgb, z, cam, target, fov, clean)
+    return rgb, z
+
+
+def _finish(level, rgb, z, cam, target, fov, clean, out, w, h, t0):
+    import cv2
     from PIL import Image
-    Image.fromarray(img).save(out)
-    print(f'{out}  ({time.time() - t0:.1f}s)', flush=True)
+    if rgb.shape[1] != w:  # traced at three quarters of the size: sharp enough at this distance, and nearly half the time
+        rgb = np.maximum(cv2.resize(rgb, (w, h), interpolation=cv2.INTER_CUBIC), 0)
+        z = cv2.resize(z, (w, h), interpolation=cv2.INTER_NEAREST)
+    Image.fromarray(develop(level, rgb, z, cam, target, fov, clean)).save(out)
+    print(f'{out}  ({time.time() - t0:.0f}s, {time.process_time():.0f}s of CPU so far)', flush=True)
     return out
+
+
+def render(level, cam, target, out, w, h, spp, fov, hero, clean, scale=0.75):
+    t0 = time.time()
+    sc = _setup(level, hero)
+    cam, target = G.vec(cam), G.vec(target)
+    out = out or f'/tmp/nh/{level.id}/preview.png'
+    rgb, z = _shoot(sc, cam, target, round(w * scale), round(h * scale), spp, fov, out)
+    return _finish(level, rgb, z, cam, target, fov, clean, out, w, h, t0)
+
+
+def game(level, name, out=None, w=960, h=440, spp=16):
+    """The last bake with the game's materials, reflections, the live key light and the air: the closest thing to the real picture,
+    and several times cheaper than `render`."""
+    import bpy
+    t0 = time.time()
+    v = level.views[name]
+    sig = ('game', _signature(level), None if v['hero'] is None else tuple(v['hero']), os.path.getmtime(f'/tmp/nh/{level.id}/bake.npz'))
+    sc = bpy.context.scene
+    if getattr(level, '_scene', None) != sig:
+        sc = scene.boot()
+        z = np.load(f'/tmp/nh/{level.id}/bake.npz')
+        imgs, colors = _light(level, z)
+        used = sorted(set(z['mat'].tolist()))
+        slot = np.zeros(32, int)
+        slot[used] = np.arange(len(used))
+        scene.mesh_object('nh_level', z['v'], z['n'], z['t'], {'lm': z['uv'], 'tile': z['tile']}, {'col': z['col']}, [mats.surface_material(i, (*imgs, colors)) for i in used], slot[z['mat']])
+        scene.populate(level, v['hero'], loose=True)
+        scene.add_lights(level, only_key=True)
+        cy = sc.cycles
+        cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transparent_max_bounces = 2, 0, 1, 6
+        _camera(sc)
+        level._scene = sig
+    out = out or f'/tmp/nh/{level.id}/{name}_game.png'
+    rgb, z = _shoot(sc, v['cam'], v['target'], w, h, spp, v['fov'], out)
+    return _finish(level, rgb, z, v['cam'], v['target'], v['fov'], False, out, w, h, t0)
+
+
+def _light(level, z):
+    """Lightmap pictures and group colours of the last bake."""
+    import bpy
+    imgs = []
+    for k in ('base', 'groups'):
+        a = z[k]
+        im = bpy.data.images.new(f'nh_{k}', a.shape[1], a.shape[0], alpha=False, float_buffer=True, is_data=True)
+        im.pixels.foreach_set(np.concatenate([a, np.ones((*a.shape[:2], 1), np.float32)], -1).ravel())
+        im.update()
+        imgs.append(im)
+    return imgs, [level.groups[k]['color'] * level.groups[k]['max'] if k in level.groups else np.zeros(3) for k in range(3)]
 
 
 def _read_exr(path):
@@ -135,10 +191,10 @@ def develop(level, rgb, z, cam, target, fov, clean=False):
                     q = q * np.clip((c - math.cos(L.cone)) / (1 - math.cos(L.cone)) * 2 + 0.15, 0.06, 1)
                 glow += q[..., None] * col
         dens = de * math.exp(-max(1.8 - b, 0) * fa)
-        haze = glow * dens * 0.28
+        haze = glow * dens * 0.17
         if level.key and level.key['volumetric'] > 0:
             haze += _shafts(level, cam, d, dist, dens)
-        haze += fog['color'] * (1 - tr)[..., None]
+        haze += fog['color'] * 0.7 * (1 - tr)[..., None]
         up = lambda a: cv2.resize(a.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
         haze = cv2.GaussianBlur(haze.astype(np.float32), (0, 0), 1.0)
         rgb = rgb * up(tr)[..., None] + np.maximum(up(haze), 0)
@@ -188,7 +244,7 @@ def _shafts(level, cam, d, dist, dens):
                 lit[y, x] = 0
         out += lit * far / n
     out = cv2.GaussianBlur(cv2.resize(out.astype(np.float32), (sw, sh), interpolation=cv2.INTER_LINEAR), (0, 0), 1.6)
-    return out[..., None] * k['color'] * k['intensity'] * dens * 0.5 * k['volumetric']
+    return out[..., None] * k['color'] * k['intensity'] * dens * 0.4 * k['volumetric']
 
 
 def occluders(level):
@@ -222,20 +278,11 @@ def walkthrough(level, shots, out, w, h, spp, cols):
 def baked(level, name, out=None, w=960, h=440, plain=False, gain=1.0):
     """The last bake as the game will read it back (8 bits, compressed), from a saved view: for hunting leaks, seams and blotches.
     About a second a picture. plain = grey surfaces, so that only the light shows."""
-    import bpy
-    from mathutils import Vector
     from PIL import Image
     v = level.views[name]
     z = np.load(f'/tmp/nh/{level.id}/bake.npz')
     sc = scene.boot()
-    imgs = []
-    for k in ('base', 'groups'):
-        a = z[k]
-        im = bpy.data.images.new(f'nh_{k}', a.shape[1], a.shape[0], alpha=False, float_buffer=True, is_data=True)
-        im.pixels.foreach_set(np.concatenate([a, np.ones((*a.shape[:2], 1), np.float32)], -1).ravel())
-        im.update()
-        imgs.append(im)
-    colors = [level.groups[k]['color'] * level.groups[k]['max'] if k in level.groups else np.zeros(3) for k in range(3)]
+    imgs, colors = _light(level, z)
     used = sorted(set(z['mat'].tolist()))
     slot = np.zeros(32, int)
     slot[used] = np.arange(len(used))
@@ -244,22 +291,10 @@ def baked(level, name, out=None, w=960, h=440, plain=False, gain=1.0):
     if em:
         g = G.Geo.join([p.geo for p in em])
         scene.mesh_object('nh_emit', g.v, g.n, scene.clean_tris(g.v, g.t), None, {'col': g.c}, [mats.emission_material()])
-    c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
-    sc.collection.objects.link(c)
-    sc.camera = c
-    c.location = v['cam']
-    c.rotation_euler = Vector(v['target'] - v['cam']).to_track_quat('-Z', 'Y').to_euler()
-    c.data.sensor_fit, c.data.angle = 'VERTICAL', math.radians(v['fov'])
-    r, cy = sc.render, sc.cycles
-    r.resolution_x, r.resolution_y = w, h
-    cy.samples, cy.max_bounces, cy.use_denoising, cy.use_adaptive_sampling = 8, 0, False, False
-    r.image_settings.media_type = 'MULTI_LAYER_IMAGE'
-    r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'
+    _camera(sc)
+    sc.cycles.max_bounces = 0
     out = out or f'/tmp/nh/{level.id}/{name}_baked.png'
-    r.filepath = out + '.exr'
-    bpy.ops.render.render(write_still=True)
-    rgb, _ = _read_exr(r.filepath)
-    os.remove(r.filepath)
+    rgb, _ = _shoot(sc, v['cam'], v['target'], w, h, 8, v['fov'], out, denoise=False)
     level._scene = None
     Image.fromarray((np.clip(tonemap(np.nan_to_num(rgb) * level.exposure * gain), 0, 1) * 255 + 0.5).astype(np.uint8)).save(out)
     return out

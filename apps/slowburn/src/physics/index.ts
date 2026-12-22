@@ -20,6 +20,7 @@ import { RagdollImpl } from './ragdoll';
 import { Kind, Registry } from './registry';
 import { boxShape, hullShape } from './shapes';
 import { tuning } from './skeleton';
+import { len3 } from './vec';
 
 export type { JoltLoader, JoltModule } from './jolt';
 
@@ -250,7 +251,7 @@ class Engine implements PhysicsImpl {
     for (const r of ragdolls) {
       if (!r.awake) continue;
       r.steer(dt);
-      quick = Math.max(quick, Math.hypot(r.vel[0]!, r.vel[1]!, r.vel[2]!));
+      quick = Math.max(quick, len3(r.vel[0]!, r.vel[1]!, r.vel[2]!));
     }
     const most = quick > W.fastSpeed ? W.stepFast : quick > W.calmSpeed ? W.stepRagdoll : W.stepSlow; // finer steps only while somebody is flying
     const n = Math.max(1, Math.ceil(dt / most - 1e-3)), h = dt / n, g = W.gravity * W.gravityScale;
@@ -618,7 +619,7 @@ class Engine implements PhysicsImpl {
       if (k <= 0) continue;
       p.loosen();
       let dx = p.pos.x - px, dy = p.pos.y - py, dz = p.pos.z - pz;
-      const d = Math.hypot(dx, dy, dz) || 1, yaw = rng.range(-BL.scatter, BL.scatter) * 1.3, c = Math.cos(yaw), s = Math.sin(yaw);
+      const d = len3(dx, dy, dz) || 1, yaw = rng.range(-BL.scatter, BL.scatter) * 1.3, c = Math.cos(yaw), s = Math.sin(yaw);
       dx /= d; dy = Math.max(0, dy / d) + BL.upBias; dz /= d;
       const v = k * push * Math.min(BL.propMost, Math.max(BL.propLeast, Math.sqrt(BL.propMass / p.def.mass))) * rng.range(BL.vary[0]!, BL.vary[1]!), sp = BL.propSpin * k;
       p.shove((dx * c + dz * s) * v, dy * v + lift * k * 0.6, (dz * c - dx * s) * v, rng.range(-sp, sp), rng.range(-sp, sp), rng.range(-sp, sp));
@@ -639,7 +640,7 @@ class Engine implements PhysicsImpl {
   }
   /** 0..1: how much of a blast reaches something. Walls take most of it, unless it is close enough not to care. */
   private exposure(px: number, py: number, pz: number, x: number, y: number, z: number, radius: number, size: number): number {
-    const d = Math.max(0, Math.hypot(x - px, y - py, z - pz) - size);
+    const d = Math.max(0, len3(x - px, y - py, z - pz) - size);
     if (d >= radius) return 0;
     const k = Math.pow(1 - d / radius, BL.falloff);
     if (d < 1) return k;

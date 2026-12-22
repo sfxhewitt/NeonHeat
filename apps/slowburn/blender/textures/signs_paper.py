@@ -11,18 +11,21 @@ PW, PH = 224, 316  # a street poster: 0.6 x 0.85 m
 
 
 # ------------------------------------------------------------------ faction marks, one drawing each, used everywhere
+HOUND = [(-0.40, -0.60), (-0.27, -0.24), (0.27, -0.24), (0.40, -0.60), (0.43, -0.08), (0.27, 0.16), (0.17, 0.52), (0, 0.66), (-0.17, 0.52), (-0.27, 0.16), (-0.43, -0.08)]
+HOUND_CUTS = ([(-0.33, -0.06), (-0.10, 0.04), (-0.13, 0.12), (-0.28, 0.05)], [(0.33, -0.06), (0.10, 0.04), (0.13, 0.12), (0.28, 0.05)], [(-0.105, 0.44), (0.105, 0.44), (0.05, 0.55), (-0.05, 0.55)])
+
+
 def mark_hounds(c, x, y, r, col, lw=None, bg=None):
-    """Glasshounds: a diamond cut like glass, with ears."""
+    """Glasshounds: a diamond cut like glass, and in it a hound seen head on: tall ears, long muzzle."""
     lw = lw or r * 0.10
     c.push(x, y, 0, r)
     c.poly([(0, -1), (1, 0), (0, 1), (-1, 0)])
     if bg:
         c.fill(bg, keep=True)
     c.stroke(col, lw / r, join="miter")
-    c.poly([(-0.50, -0.34), (-0.22, -0.18), (0.22, -0.18), (0.50, -0.34), (0.42, 0.10), (0.14, 0.52), (-0.14, 0.52), (-0.42, 0.10)]).fill(col)
-    c.poly([(-0.34, -0.02), (-0.10, 0.06), (-0.15, 0.13), (-0.32, 0.06)]).fill(bg or INK)
-    c.poly([(0.34, -0.02), (0.10, 0.06), (0.15, 0.13), (0.32, 0.06)]).fill(bg or INK)
-    c.poly([(-0.09, 0.36), (0.09, 0.36), (0, 0.46)]).fill(bg or INK)
+    c.poly(HOUND).fill(col)
+    for cut in HOUND_CUTS:
+        c.poly(cut).fill(bg or INK)
     c.pop()
 
 
@@ -287,7 +290,7 @@ def poster_batteries(w, h):
     img = over(g, d.arr())
     img = runs(paper(img, 241, stain=0.4, fade=0.05, yellow=0.0), 243, 4)
     CACHE[241] = img
-    return tear(img, 249, 2.6, 1, 0, corners=0.25)
+    return tear(img, 256, 2.6, 0, 0, corners=0.3)
 
 
 @piece("poster_freshcoat", "poster", 224, 288, 0.6, alpha=True)
@@ -445,8 +448,8 @@ def sticker_saints(w, h):
 @piece("sticker_hounds", "sticker", 96, 96, 0.12, alpha=True)
 def sticker_hounds(w, h):
     def d(c):
-        mark_hounds(c, 48, 41, 40, "#06262b", 0.01, CYA)
-        c.text("NICE CAR", 48, 74, 11.5, "barlow9", "#06262b", "c")
+        mark_hounds(c, 48, 38, 40, "#06262b", 0.01, CYA)
+        c.text("NICE CAR", 48, 76.5, 10.5, "barlow9", "#06262b", "c")
     return sticker(w, h, lambda c: c.poly([(48, 5), (91, 48), (48, 91), (5, 48)]), d, 405, CYA)
 
 

@@ -19,7 +19,7 @@ import {
   Data3DTexture, DataTexture, DataUtils, Frustum, HalfFloatType, LinearFilter, Matrix3, Matrix4, RGBAFormat, Vector2, Vector3, Vector4,
   type DepthTexture, type RawShaderMaterial, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
-import type { FrameLook, LevelId, PostApi, PostInputs, Quality } from '../../core/contracts';
+import type { FrameLook, LevelId, PostApi, PostInputs, Quality, TimeState } from '../../core/contracts';
 import { clamp01, lerp, smooth } from '../../core/math';
 import { BurnTimeline } from './burn';
 import { gradeFor, postConfig, type PostConfig } from './config';
@@ -77,6 +77,7 @@ export class Post implements PostApi {
   private readonly prevDir = new Vector3();
   private hasPrev = false;
   private lastLevel: PostInputs['level'] = null;
+  private lastReal = 0;
 
   /* materials */
   private readonly scatter = new Map<number, RawShaderMaterial>();
@@ -140,11 +141,11 @@ export class Post implements PostApi {
       tStreak: u(this.black), tDof: u(this.black), tNoise: u(this.noise), tFilm: u(this.film), tSlow: u(this.slow),
       uRes: u(new Vector4()), uLut: u(new Vector2((LUT_N - 1) / LUT_N, 0.5 / LUT_N)), uFocal: u(1), uDistort: u(c.distort), uPrev: u(new Matrix4()),
       uMotion: u(new Vector4()), uBloom: u(new Vector4()), uStreakTint: u(new Vector3(...c.streak.tint)), uVig: u(new Vector4()),
-      uShocks: u(0), uShock: u(shock()), uShockK: u(shock()), uShockLook: u(new Vector3(c.shock.bend, c.shock.split, c.shock.crest)),
-      uOriginUv: u(new Vector2(0.5, 0.5)), uFrontLook: u(new Vector4()),
+      uShocks: u(0), uShock: u(shock()), uShockK: u(shock()), uShockLook: u(new Vector4()),
+      uOriginUv: u(new Vector2(0.5, 0.5)), uFrontLook: u(new Vector4()), uRing: u(new Vector4()), uBlast: u(new Vector4()),
       uCrestCol: u(new Vector3(...c.burn.crestColour)), uWakeCol: u(new Vector3(...c.burn.wakeColour)), uRim: u(new Vector4()),
       uHurt: u(new Vector4()), uHurtCol: u(new Vector3(...c.damage.colour)),
-      uFlash: u(new Vector4()), uDead: u(new Vector4()), uFrame: u(new Vector4()),
+      uFlash: u(new Vector2()), uDead: u(new Vector4()), uFrame: u(new Vector4()),
     });
     this.final = material('final', FINAL, { ...cam, tSrc: u(this.ldr.texture), tNoise: u(this.noise), uRes: u(new Vector4()), uGrain: u(new Vector4()), uGrainAt: u(new Vector2()), uBars: u(new Vector2()) });
   }
@@ -238,7 +239,7 @@ export class Post implements PostApi {
     this.setCamera(i);
     this.setFog(i);
     this.bake(i.level?.id ?? null);
-    this.timeline.update(t.burn, t.scale, t.realDt);
+    this.advance(t);
     const held = this.timeline.held;
 
     this.bloom(i, held);
@@ -255,6 +256,13 @@ export class Post implements PostApi {
     this.warm = true;
     gl.autoClear = keep;
     this.remember(i);
+  }
+
+  /** Moves the Slowburn timeline to `t`. finish() does this; only pages that skip frames on purpose call it themselves. */
+  advance(t: TimeState): void {
+    // From the clock itself, not from a frame's delta: skipped renders and hitches must not stretch the effect.
+    this.timeline.update(t.burn, t.scale, Math.min(5, Math.max(0, t.real - this.lastReal)));
+    this.lastReal = t.real;
   }
 
   dispose(): void {
@@ -403,9 +411,9 @@ export class Post implements PostApi {
 
     const beat = i.level?.id === 'choir' ? 1 + c.bloom.beat * look.beat : 1;
     x.uBloom!.value.set(
-      Math.min(0.6, c.bloom.strength * beat * (1 + c.bloom.burn * held + 0.8 * tl.kick + 1.2 * look.flash)),
+      Math.min(0.6, c.bloom.strength * beat * (1 + c.bloom.burn * held + 0.4 * tl.kick + 1.2 * look.flash)),
       c.bloom.weights[0]! / c.bloom.weights.reduce((a, v) => a + v, 0),
-      c.streak.strength * (1 + c.streak.burn * held + tl.kick + 2 * tl.flash), 0);
+      c.streak.strength * (1 + c.streak.burn * held + 0.5 * tl.kick), 0);
     x.uVig!.value.set(c.vignette.amount + b.vignette * held, c.vignette.start, c.vignette.end, look.exposure);
 
     // Where the ring starts, eye-relative and on screen.
@@ -426,18 +434,18 @@ export class Post implements PostApi {
       at.set(_v.x, _v.y, _v.z, r);
       if (!this.toScreen(_v, cam, _uv)) continue;
       const fade = (1 - s.age) ** 1.3 * smooth(s.age / 0.06);
-      kk.set(_uv.x, _uv.y, s.strength * fade, c.shock.width * (0.55 + 0.4 * r));
+      kk.set(_uv.x, _uv.y, s.strength * fade, 0);
       n++;
     }
     x.uShocks!.value = n;
-    x.uShockLook!.value.set(c.shock.bend, c.shock.split, c.shock.crest);
+    x.uShockLook!.value.set(c.shock.bend, c.shock.split, c.shock.glint, c.shock.width);
 
-    // The Slowburn front, or the ring thrown out by the snap.
-    const front = Math.max(tl.front, tl.snapFront);
-    const radius = tl.front > 0 ? tl.radius : tl.snapRadius;
-    this.air.uFront.value.set(radius, front, b.width, b.edge);
-    x.uFrontLook!.value.set(b.bend, b.split, b.crest, 0.05 + 0.062 * radius ** 1.25);
-    this.air.uSlow.value.set(tl.mask, b.pinch * tl.pinch, b.snapZoom * tl.zoom, b.kick * tl.kick);
+    this.air.uFront.value.set(tl.radius, tl.front, b.width, b.edge);
+    x.uFrontLook!.value.set(b.bend, b.line, b.glow, b.wake);
+    const lens = tl.out ? b.ringOutLook : b.ringInLook;
+    x.uRing!.value.set(tl.ring, lens[0] * tl.ringPower, lens[1] * tl.ringPower, lens[2]);
+    x.uBlast!.value.set(b.rimKick[0] * tl.rim, b.rimKick[1] * tl.rim, b.middle, b.punch * tl.punch);
+    this.air.uSlow.value.set(tl.mask, b.pinch * tl.pinch, 0, b.kick * tl.kick);
     x.uRim!.value.set(b.rimStart, b.rimBlur * 4, b.rimSplit * tl.breath, clamp01(held));
     this.air.uHeld.value.set(b.depthDim, b.depthRange[0], b.depthRange[1], b.clear);
     this.air.uInk.value.set(b.ink, b.foeLight);
@@ -449,7 +457,7 @@ export class Post implements PostApi {
     const p = beatT - Math.floor(beatT);
     const thump = Math.exp(-((p - 0.12) ** 2) / 0.004) + 0.6 * Math.exp(-((p - 0.34) ** 2) / 0.006);
     x.uHurt!.value.set(look.damage * c.damage.edge, look.damage * c.damage.split * 4, look.lowHealth * c.damage.health, 0.7 + 0.45 * thump);
-    x.uFlash!.value.set(2 ** (look.flash * c.flash.stops + tl.flash * b.snapFlash), look.flash * look.flash * c.flash.white, 0.9 * tl.zoom, 0);
+    x.uFlash!.value.set(2 ** (look.flash * c.flash.stops), look.flash * look.flash * c.flash.white);
     x.uDead!.value.set(c.dead.tint[0], c.dead.tint[1], c.dead.tint[2], look.dead * c.dead.desaturate);
     x.uFrame!.value.set(1 - look.dead * c.dead.darken, c.letterbox * smooth(look.letterbox), look.fade, 0);
   }

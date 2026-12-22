@@ -1,6 +1,6 @@
 """Packs every drawn piece into the signage atlas.
 
-  python3 -I blender/textures/atlas.py [--png] [--quality 74]      (needs fetch_fonts.py once)
+  python3 -I blender/textures/atlas.py [--quality 72] [--only signs_row,...]      (needs fetch_fonts.py once)
 
 Writes public/assets/textures/signage.avif (2048 x 2048, RGB + alpha) and signage.json:
   {name: {u0, v0, u1, v1, kind, w, h}}   v = 0 at the TOP of the picture; w, h = natural size in metres.
@@ -57,7 +57,10 @@ def render():
         importlib.import_module(m)
     paper = open(os.path.join(HERE, "signs_paper.py")).read()
     res = {}
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
     for n, p in PIECES.items():
+        if only and p["fn"].__module__ not in only:
+            continue
         layered = n in ("poster_wall", "poster_scraps", "sticker_sheet")
         key = hashlib.sha1((base + (paper if layered else inspect.getsource(p["fn"])) + repr((n, p["w"], p["h"], px(n)))).encode()).hexdigest()[:16]
         f = f"{CACHE}/{n}_{key}.npy"
@@ -137,6 +140,8 @@ def bleed(rgb, a):
 def main():
     q = int(sys.argv[sys.argv.index("--quality") + 1]) if "--quality" in sys.argv else 72
     art = render()
+    if "--only" in sys.argv:  # just fill the cache
+        return
     sizes = {n: (px(n)[0] + 2 * gut(p)[0], px(n)[1] + 2 * gut(p)[1]) for n, p in PIECES.items()}
     print(f"{len(sizes)} pieces, area {sum(w * h for w, h in sizes.values()) / N / N:.3f}")
     pos = arrange(sizes)

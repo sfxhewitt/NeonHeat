@@ -51,6 +51,7 @@ function error(c: Ctx, f: Foe, dist: number): number {
   e *= 1 + A.perSpeed * Math.min(c.heroSpeed, A.maxLeadSpeed);
   if (c.hero.diving) e *= A.dive;
   if (f.blind) e *= A.blind;
+  if (f.act === 'dash') e *= f.cfg.hip!.error;
   // Whoever has just been hit gets room to breathe, however badly they play.
   e *= 1 + A.pressure.error * clamp01((c.pressure - A.pressure.soft) / (A.pressure.hard - A.pressure.soft));
   if (c.heroHp < 0.35) e *= A.lowHp;

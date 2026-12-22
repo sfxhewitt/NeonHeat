@@ -25,7 +25,6 @@ export class Title implements Screen {
   private lit = false;
   private booting = false;
   private progress = 0;
-  onStart: (() => void) | null = null;
 
   constructor(private readonly ctx: Ctx) {
     this.el = html(`<section class="sb-screen sb-title" data-ui aria-label="Title">
@@ -51,6 +50,7 @@ export class Title implements Screen {
 
   /** Loading before there is anything to look at. Once lit, the word stays lit for the rest of the session. */
   boot(): void {
+    if (this.booting) return; // loading comes in stages; the player sees one
     this.booting = true;
     this.progress = this.lit ? 1 : 0;
     this.el.classList.add('is-boot');
@@ -87,8 +87,8 @@ export class Title implements Screen {
   private light(): void {
     this.lit = true;
     this.ctx.sound('start');
-    this.el.classList.add('is-lit');
-    this.onStart?.();
+    this.el.classList.add('is-lit', 'is-lighting');
+    window.setTimeout(() => this.el.classList.remove('is-lighting'), 950);
     window.setTimeout(() => {
       this.el.classList.add('is-menu');
       if (this.ctx.device() !== 'touch') this.nav.querySelector<HTMLElement>('.sb-item')?.focus({ preventScroll: true });

@@ -32,6 +32,9 @@ def shell(L):
             x = -VW + 0.5 + i * (2 * VW - 1.0) / 14
             if abs(abs(x) - 4.0) > 0.3:
                 L.box((x, -VD / 2 - 0.17, VH - 0.14), (0.05, VD - 0.36, 0.25), mat='metal_painted', tint=GRAPH, collide=None, bevel=0.006, lm=0.4)
+        with L.at((-VW + 0.05, -2.55, 1.86), '+x'):
+            L.box((0, -0.02, -0.46), (0.72, 0.04, 0.92), mat='metal_painted', tint=INK, collide=None, bevel=0.01, lm=0.5)
+            L.screen(region('notice_visitors'), (0, -0.045, 0), 0.62, 0.836, intensity=1.0, light=0.25, frame=0)
     with glow(L):
         for x in (-4.0, 4.0):                                # two lines that lead the eye out into the hall
             line(L, (x, -VD / 2 - 0.2, VH - 0.02), 7.0, 90, light=0.36, intensity=4.0, w=0.09)
@@ -71,7 +74,7 @@ def revolving_door(L, at, r=1.5, h=2.4):
                     for z in (0.03, h - 0.1):
                         L.box((r / 2, 0, z), (r - 0.12, 0.045, 0.07), mat='metal_brushed', collide=None, bevel=0.006, lm=0.4)
                     L.box((r - 0.075, 0, 0.1), (0.045, 0.045, h - 0.2), mat='metal_brushed', collide=None, bevel=0.006, uvrot=90, lm=0.4)
-                    L.tube([(r * 0.62, -0.05, 0.95), (r * 0.62, -0.05, 1.45)], 0.014, 6, mat='metal_brushed', shadow=False, lm=0.2)
+                    L.tube([(r - 0.09, -0.02, 0.95), (r - 0.16, -0.07, 0.95), (r - 0.16, -0.07, 1.45), (r - 0.09, -0.02, 1.45)], 0.014, 6, elbow=0.03, mat='metal_brushed', shadow=False, lm=0.2)
         with panes(L):
             k = 4
             for side in (0, 180):
@@ -121,7 +124,7 @@ def arches(L):
                 L.glow_panel((0, -0.31, 2.51), 0.1, 0.1, col=RED, intensity=5.0, light=0.10, group=0)
     with L.chunk('south'):
         for x in ARCHES:
-            L.place(arch, (x, AY, 0))
+            L.place(arch, (x, AY, 0), chunk='south')
         for x in (-1.55, 1.55):                              # waist-high steel between them
             L.box((x, AY, 0), (0.93, 0.34, 1.06), mat='marble_black', bevel=0.012, collide=None, lm=0.8)
             L.box((x, AY, 1.06), (0.95, 0.4, 0.04), mat='metal_brushed', bevel=0.01, collide=None, lm=0.6)
@@ -138,7 +141,7 @@ def arches(L):
             L.cover((s * 6.2, AY - 0.65, 0), (s * 6.2, 9))
     with glow(L):
         for x in ARCHES:
-            L.place(lit, (x, AY, 0))
+            L.place(lit, (x, AY, 0), chunk='glow')
 
 
 def scanner(L, loc, s):

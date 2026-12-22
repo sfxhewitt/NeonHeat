@@ -63,7 +63,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
   vClip = gl_Position.xyw;
   vQ = corner;
-  vCol = vec4(aC.rgb, aC.a * fogAt(dist) * smoothstep(0.08, 0.35, dist));
+  /* rings never fill the screen: they go as the camera gets close to them */
+  float clear_ = shape == 1 || shape == 2 ? smoothstep(0.9, 2.6, dist / max(size, 0.4)) * smoothstep(1.2, 3.2, dist) : 1.0;
+  vCol = vec4(aC.rgb, aC.a * fogAt(dist) * smoothstep(0.08, 0.35, dist) * clear_);
   vK = vec4(aM.z, aM.w, n, aX.x);
   vL = vec4(aX.y, aX.z, size, len);
 }
@@ -85,14 +87,15 @@ void main() {
     i = (exp(-r * r * 9.0) + 0.22 * exp(-r * 4.0)) * e * die;
     h = sat(0.25 + 1.1 * exp(-r * r * 14.0));
   } else if (shape == 1 || shape == 2) {
-    float a = atan(vQ.y, vQ.x);
-    vec4 g = texture(tGrain, vec2(a * 0.4775 + vK.y * 7.0, vK.y + n * 0.12));
-    float edge = 0.93 - vL.y * 0.16 * (g.r - 0.35);
-    float t = vL.x * (1.0 - 0.55 * n) + 0.006, x = (r - edge) / t;
+    /* a hair of light on the edge of squeezed air: never a whole circle, just a few arcs that come and go */
     if (r > 1.0) discard;
-    i = (x > 0.0 ? exp(-x * x * 9.0) : exp(-x * x * 0.9) * (0.5 + 0.5 * exp(x * 1.6))) * die;
-    i *= mix(1.0, smoothstep(0.25, 0.75, g.g) * 1.5, vL.y);
-    h = sat(0.3 + 0.9 * exp(-x * x * 5.0));
+    float a = atan(vQ.y, vQ.x) * 0.15915494 + 0.5;
+    vec4 g = texture(tGrain, vec2(a * 2.0 + vK.y * 7.0, vK.y + n * 0.10)), f = texture(tGrain, vec2(a * 9.0 + vK.y * 3.0, vK.y * 5.0 - n * 0.2));
+    float edge = 0.95 - 0.045 * vL.y * (g.g - 0.3), w = max(fwidth(r) * 0.75, vL.x);
+    float x = (r - edge) / w;
+    float arcs = smoothstep(0.50, 0.74, g.r) * (0.35 + 0.65 * smoothstep(0.35, 0.7, f.r));
+    i = (exp(-x * x) + 0.05 * exp(-abs(x) * 0.22) * step(x, 0.0)) * arcs * die * min(vL.x / w, 1.0);
+    h = 0.55 + 0.35 * exp(-x * x);
   } else if (shape == 3) {
     /* the burst seen from in front of the muzzle: a ball of light with a few long spikes and many short ones */
     if (r > 1.0) discard;

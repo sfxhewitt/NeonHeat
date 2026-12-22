@@ -1,5 +1,8 @@
 """Everything 4.2 m up: the grand stair, the gallery with its glass edge, and three meeting rooms you can see straight through."""
+import numpy as np
+from nhkit import geo as G
 from .grid import *
+from .atrium import cladding
 from .desk import ribs
 
 GX = (7.0, 7.5)                     # the solid end wall of room A: the gallery gate slides into it
@@ -26,12 +29,10 @@ def stair(L):
         # solid balustrade towards the nave, cut from one block, with a steel handrail let into it
         up = 1.0
         side = [(SFOOT - 0.35, 0), (ME - 0.2, 0), (ME - 0.2, MZ + up), (SFOOT - 0.02, up + RISE * 0.5), (SFOOT - 0.35, up + RISE * 0.5)]
-        import numpy as np
         for a, b, m in ((CX + CS / 2 + 0.01, x0, 'marble_white'), (x1, W - 0.075, 'marble_white')):
             t = b - a
             pts = side if a < 10 else [(SFOOT - 0.02, 0), (ME - 0.02, 0), (ME - 0.02, MZ + 0.1), (SFOOT - 0.02, 0.26)]
             m4 = np.array([[0, 0, 1, a], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)
-            from nhkit import geo as G
             L.add(G.prism(pts, t, bevel=0.012).transformed(m4), mat=m, collide='hull', surface='marble', lm=1.0)
         xm = (CX + CS / 2 + x0) / 2
         L.tube([(xm, SFOOT - 0.3, up + RISE * 0.5 + 0.02), (xm, SFOOT, up + RISE * 0.5 + 0.02), (xm, ME - 0.22, MZ + up + 0.015)], 0.045, 8, mat='metal_brushed', lm=0.5)
@@ -40,8 +41,8 @@ def stair(L):
         ln = math.hypot(RUN * STEPS, RISE * STEPS)
         for i in range(3):
             f = (i + 0.5) / 3
-            with L.at((x1 - 0.008, SFOOT + 0.3 + (RUN * STEPS - 0.6) * f, 0.42 + (RISE * STEPS - 0.3) * f), '-x'):
-                with L.at((0, 0, 0), (0, -math.degrees(math.atan2(RISE, RUN)) * -1, 0)):
+            with L.at((W - 0.072, SFOOT + 0.3 + (RUN * STEPS - 0.6) * f, 0.5 + (RISE * STEPS - 0.3) * f), '-x'):
+                with L.at((0, 0, 0), (0, math.degrees(math.atan2(RISE, RUN)), 0)):
                     L.glow_panel((0, 0, 0), ln / 3 - 0.35, 0.04, col=COLD, intensity=3.5, light=1.1)
 
 
@@ -77,7 +78,6 @@ def deck(L):
         L.span((W - 0.07, 32.0, MZ), (W, D, MZ + 0.26), mat='metal_brushed', collide=None, lm=0.4)
         L.span((-W, ME, MZ), (-W + 0.07, 27.0, MZ + 0.26), mat='metal_brushed', collide=None, lm=0.4)
         with L.at((-W, 0, 0), '+x'):
-            from .atrium import cladding
             cladding(L, 26.05, 27.0, (MZ + 0.3, 7.2), mat='marble_white', lm=0.7)
 
 
@@ -104,7 +104,7 @@ def rooms(L):
     with L.chunk('rooms'):                                   # end wall of A, thick enough to swallow the gate
         L.span((x0, RY, MZ), (x1, D, z1 + 0.24), 0.02, mat='marble_white', lm=0.9)
         L.span((x0 - 0.02, RY - 0.03, MZ), (x1 + 0.02, D, MZ + 0.1), 0.006, mat='metal_brushed', collide=None, lm=0.4)
-        L.text('MEETING ROOMS', (x1 + 0.012, 31.6, MZ + 2.0), 0.16, '+x', mat='metal_brushed', depth=0.02)
+        L.text('MEETING ROOMS', (x1, 31.0, MZ + 2.05), 0.15, '+x', mat='metal_painted', tint=INK, depth=0.02)
         L.span((-7.06, RY, MZ), (-6.94, D, z1), 0.01, mat='metal_painted', tint=GRAPH, lm=0.6)     # between B and C
     for k, (a, b) in ROOMS.items():
         room(L, k, a, b)
@@ -151,7 +151,8 @@ def room(L, k, a, b):
         L.text(NAMES[k], ({'A': 6.1, 'B': -6.1, 'C': -10.1}[k], RY - 0.142, z1 + 0.045), 0.13, mat='metal_painted', tint=INK, depth=0.012)
     # screen on the ribs
     with L.chunk('rooms'):
-        L.screen(region(f'tower_screen_{k.lower()}', 'screen_kurogane', 'poster_kurogane'), (xc, D - 0.22, z0 + 1.55), 1.9, 1.07, intensity=1.7, col='#ffe9d2', light=0.7, group=2)
+        pic, sw, sh = {'A': ('screen_noticed', 1.9, 1.07), 'B': ('screen_face', 0.92, 1.25), 'C': ('screen_noticed', 1.9, 1.07)}[k]
+        L.screen(region(pic), (xc, D - 0.22, z0 + 1.6), sw, sh, intensity=1.7, light=0.6)
     y = (RY + D) / 2 - 0.1
     with glow(L):
         line(L, (xc, y, z1 - 0.012), min(3.4, w - 1.2), col=WARM, light=1.15, intensity=6.0, w=0.12, group=2, haze=True)
@@ -162,7 +163,7 @@ def room(L, k, a, b):
         L.prop('table_long', (x, y, z0 + 0.014))
         for s in (-1, 1):
             L.prop('chair', (x + s * 0.06 - 0.02, y + s * 0.78, z0 + 0.014), 180 if s < 0 else 0)
-    L.prop('chair', (xc + (n * 0.81 + 0.5), y, z0 + 0.014), 90)
+    L.prop('chair', (xc + (n * 0.81 + 0.5), y, z0 + 0.014), -90)
 
 
 # ------------------------------------------------------------ the way to the lifts
@@ -177,7 +178,7 @@ def portal(L):
             for s in (-1, 1):
                 L.box((s * (PW / 2 + 0.33), -0.05, 0), (0.55, 0.1, PH + 0.42), mat='marble_white', collide=None, bevel=0.012, lm=0.8)
             L.box((0, -0.05, PH + 0.02), (PW + 0.1, 0.1, 0.4), mat='marble_white', collide=None, bevel=0.012, lm=0.8)
-            L.text('LIFTS', (0, -0.112, PH + 0.1), 0.2, mat='metal_brushed', depth=0.02)
+            L.text('LIFTS', (0, -0.098, PH + 0.1), 0.2, mat='metal_brushed', depth=0.02)
     with glow(L):
         line(L, (0, D + 0.3, z + PH - 0.052), PW - 0.3, col=COLD, light=0.5, intensity=4.0, w=0.05)
     for s, id in ((-1, 'g_lobby_w'), (1, 'g_lobby_e')):      # two steel leaves; they part when the gallery is clear

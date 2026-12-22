@@ -263,7 +263,7 @@ const lab = {
     const n = Math.max(1, Math.round(sec * 60));
     for (let k = 0; k < n; k++) {
       tick(sec / n);
-      if (k < n - 1) post.timeline.update(look.time.burn, look.time.scale, look.time.realDt);
+      if (k < n - 1) post.advance(look.time);
     }
   },
   render: frame,

@@ -65,7 +65,7 @@ def build(L):
             L.box((0, -0.27, 0.12), (1.3, 0.46, 0.3), mat='plaster', tint=WINE, bevel=0.045, collide=None)
             L.box((0, -0.27, 0), (1.2, 0.38, 0.12), mat='brass', bevel=0.01, collide=None, lm=0.4)
             L.collider((0, -0.27, 0), (1.3, 0.46, 0.42), surface='fabric')
-            L.screen(region(L, 'poster_seraphine', 'poster_choir', 'poster_loft'), (0, -0.03, 1.95), 1.05, 1.5, intensity=2.2, light=0.9, frame=0.04)
+            L.screen(region(L, 'screen_face'), (0, -0.03, 1.95), 1.15, 1.56, intensity=2.2, light=0.9, frame=0.05, tint_light='#ffb0b8')
 
         # ---------------- cloakroom
         with L.at((-BX - 0.42, -15.2, 0), '+x'):
@@ -96,17 +96,21 @@ def build(L):
                 for a in (20, 140, 260):
                     c_, s_ = math.cos(math.radians(a + r * 40)) * r, math.sin(math.radians(a + r * 40)) * r
                     L.tube([(c_, s_, z + 0.05), (c_ * 0.4, s_ * 0.4, BH)], 0.004, 4, mat='brass', lm=0.1, shadow=False, caps=False)
-            for a, b in ((1.62, 1.66), (2.5, 2.58), (0.5, 0.53)):
+            for a, b in ((1.24, 1.28), (2.5, 2.58)):
                 inlay(L, a, b, (0, 0, 0))
+            L.decal(region(L, 'crest_choir'), (0, 0, 0), 2.4, 2.4, floor=True)
         for s in (-1, 1):
             floor_line(L, (s * 1.36, BY0 + 0.2, 0), (s * 1.36, BY1, 0), 0.035, VIO, 0.12, 1)
 
         # ---------------- over the arch
         with L.at((0, BY1, 0), '-y'):
-            L.neon_text('THE CHOIR LOFT', (0, -0.06, 3.3), 0.36, MAG, group=0, light=0.35)
+            L.screen(region(L, 'sign_choir'), (0, -0.1, 3.53), 2.5, 0.63, intensity=3.4, light=2.4, frame=0.03, tint_light='#ff7ad0')
             path = [(x, -0.04, z) for x, z in arch_path(TW + 0.3, TH + 0.15)]
             L.sweep([(-0.05, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.05, 0.05)], path, 0.01, mat='brass', smooth=30, up=(0, 1, 0), lm=0.5)
-            L.screen(region(L, 'screen_lune', 'poster_moon', 'poster_seraphine_2'), (3.95, -0.03, 1.72), 1.25, 1.85, intensity=2.2, light=1.0, frame=0.05)
+            # the new management has left a message
+            L.screen(region(L, 'screen_noticed'), (4.02, -0.03, 1.95), 2.0, 1.125, intensity=2.4, light=1.1, frame=0.05, tint_light='#ff8a90')
+        with L.at((-BX, -11.75, 0), '+x'):
+            L.sign_box(region(L, 'sign_cloaks'), (0, 0, 2.0), 0.95, 0.563, depth=0.1, intensity=2.6, light=0.6, tint_light=GOLD)
         # steady: a soft line hidden on the cornice, so nobody gets lost between beats
         for a, b in (((-BX + 0.2, BY1 - 0.18), (BX - 0.2, BY1 - 0.18)), ((-BX + 0.18, BY0 + 0.3), (-BX + 0.18, BY1 - 0.3)), ((BX - 0.18, BY0 + 0.3), (BX - 0.18, BY1 - 0.3))):
             line(L, [(*a, BH - 0.05), (*b, BH - 0.05)], '#9a7bff', 0.13, None, 3, 0.01)

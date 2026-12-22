@@ -45,6 +45,7 @@ export class Director {
   private info: EncounterState = { id: '', title: '', active: false, left: 0, index: 0, total: 0 };
   private breather = 0;
   private baseDifficulty = 1;
+  private goes = 0;
   spawn: Spawner = () => null;
 
   load(c: Ctx): void {
@@ -53,6 +54,7 @@ export class Director {
     this.endless = false;
     this.wave = 0;
     this.baseDifficulty = c.difficulty;
+    this.goes = 0;
     this.gates.clear();
     for (const g of c.level?.gates ?? []) this.gates.set(g.id, g.start === 'open');
     this.unseen = 0.3;
@@ -146,7 +148,8 @@ export class Director {
     this.waveT = 0;
     this.fallen = 0;
   }
-  private sendWave(e: Encounter): void {
+  private sendWave(c: Ctx, e: Encounter): void {
+    c.squad.openers = 1;
     for (const x of e.waves[this.next++]!.enemies) this.queue.push({ type: x.type, faction: x.faction, spawn: x.spawn });
     this.waveT = 0;
     this.fallen = 0;
@@ -161,7 +164,7 @@ export class Director {
     // After the previous wave started, or as soon as few enough are left, whichever is first. "Left" means somebody has
     // gone: a boss who arrives alone is not a wave that is nearly over.
     if (this.waveT < w.delay && (here > w.whenLeft || (this.fallen === 0 && here > 0))) return;
-    this.sendWave(e);
+    this.sendWave(c, e);
   }
 
   /* ---------------------------------------------------------------- arrivals */
@@ -257,6 +260,8 @@ export class Director {
     CLEAR.id = e.id; CLEAR.pos.copy(f.chest); CLEAR.lastId = f.id;
     c.bus.emit('encounterClear', CLEAR);
     this.at++;
+    this.goes = 0;
+    c.difficulty = this.baseDifficulty;
     this.standBy();
   }
   /** Back to before the trigger. The pool has already been emptied. */
@@ -269,6 +274,9 @@ export class Director {
       this.breather = DIR.heatwave.firstDelay;
       return c.level!.playerStart;
     }
+    // Each go at the same fight is a little kinder than the last. Nobody needs to be told.
+    this.goes++;
+    c.difficulty = Math.max(0, this.baseDifficulty - Math.min(DIR.retryEase.most, this.goes * DIR.retryEase.step));
     const e = this.list[this.at] ?? this.list[this.list.length - 1];
     if (e) for (const g of e.gates) { const def = c.level!.gates.find((x) => x.id === g); if (def && this.at < this.list.length) this.gate(c, g, def.start === 'open'); }
     this.standBy();

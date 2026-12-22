@@ -44,7 +44,7 @@ def build(L):
         L.floor((.9, -15.0), (4.5, 0), mat='asphalt', wet=alley_wet, tint=patched, divide=1.4)
         L.floor((-3.9, 0), (3.9, 34), mat='asphalt', wet=street_wet, tint=patched, divide=1.5)
         for s in (-1, 1):
-            lo, hi = (min(s * 3.9, s * 5.6), 0), (max(s * 3.9, s * 5.6), 34)
+            lo, hi = (min(s * 3.9, s * 5.8), 0), (max(s * 3.9, s * 5.8), 34)  # runs under the shop walls
             L.slab(lo, hi, PAVE, .3, mat='paving', wet=.82, lm=1.0, bevel=0)
             y = 0
             while y < 34:  # kerb stones, some of them dropped
@@ -65,10 +65,3 @@ def build(L):
         L.box((0, 33.7, -.03), (9.6, .16, .04), mat='metal_plate', wet=.7, collide=None, bevel=.004, lm=.5)
         # the station floor: cheaper stone, polished by commuters
         L.floor((-3.0, 53), (10.0, 62.05), mat='tiles', tint='#6d7480', wet=.72, lm=1.0)
-
-
-def dress(L):
-    """Paint on the road, once the pictures exist."""
-    with L.chunk('ground'):
-        for x, y, a in ((.2, 3.4, 180), (.2, 25.6, 180), (3.4, 48.6, 180)):
-            P.paste(L, 'arrow_paint', (x, y, .003), 1.0, tint='#8f949c', floor=True, spin=a, alpha=.75)

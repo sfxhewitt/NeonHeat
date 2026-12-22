@@ -4,7 +4,8 @@
  * Order per frame: physics.step(), then ai.update(time). Load physics before ai.loadLevel(), so cover can be sized up.
  * A foe thinks ten times a second (staggered) and moves every frame, all on world time.
  */
-import { Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import animJson from '../../content/anim.json';
 import { Mask, type ActorHit, type AiApi, type AiDeps, type Animator, type BodyRef, type EnemyType, type FactionId, type HitOptions, type LevelData, type ModelId, type PhysicsApi, type Surface, type TimeState, type Vec3Tuple, type WeaponId } from '../core/contracts';
 import { clamp, damp, Rng } from '../core/math';
 import { Bodies, bowl, releaseBank, stagger, type Cause } from './bodies';
@@ -17,7 +18,7 @@ import { flyDrone, hurtDrone, thinkDrone } from './drone';
 import { act, think } from './fighters';
 import { Foe, range, T, UP, type Ctx } from './foe';
 import { laser } from './gun';
-import { headCentre, hitFoes } from './hit';
+import { headCentre, hitFoes, onBone } from './hit';
 import { initNav, Nav, NavPath } from './nav';
 import { Squad } from './squad';
 import { steer, walk } from './steer';
@@ -27,6 +28,11 @@ export { heatOfWave } from './config';
 const SLOTS = DIR.maxAlive + DIR.maxBodies + 6;
 /** The physics module calls this when a flying body or prop runs into someone; it is not part of the contract. */
 type Striker = PhysicsApi & { onActorStruck?: ((actorId: number, vel: Vector3, by: BodyRef) => void) | null };
+/** The right fist: where a weapon's origin sits in the hand's own axes, and which way its barrel and top point. */
+const HAND_R = 13;
+const GRIP = animJson.grip.r;
+const IN_FIST = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(
+  new Vector3().fromArray(GRIP.up).cross(new Vector3().fromArray(GRIP.barrel)), new Vector3().fromArray(GRIP.up), new Vector3().fromArray(GRIP.barrel)));
 type Stepper = Animator & { onStep: Foe['onStep'] };
 const NONE: HitOptions = { push: 0, lift: 0, spin: 0, stack: 0 };
 /** Which of the Runner's gun poses fits a foe's weapon. */
@@ -137,7 +143,7 @@ class Ai implements AiApi {
     f.ragdoll = null;
     f.v.set(0, 0, 0); f.moved.set(0, 0, 0);
     f.kickX = f.kickZ = f.wantX = f.wantZ = f.avoidX = f.avoidZ = 0;
-    f.hasGoal = f.arrived = f.blocked = false;
+    f.goal.copy(pos); f.hasGoal = f.arrived = f.blocked = false;
     f.path.n = 0; f.repath = 0; f.noPath = 0; f.speed = 0; f.weave = 0; f.brave = false;
     f.avoidT = c.rng.next() * 0.06; f.wallT = f.sideT = f.holdT = f.roomT = 0; f.pass = f.holdDoor = -1; f.stuckT = 0; f.stuckN = 0; f.stuckAt.copy(pos);
     f.airT = 0; f.stride = 0; f.footUp[0] = f.footUp[1] = false;
@@ -255,8 +261,11 @@ class Ai implements AiApi {
     this.socket(f);
   }
   private socket(f: Foe): void {
-    if (f.weapon && f.gunHeld && f.anim && !f.ragdoll) f.anim.weaponSocket('r', f.weaponPos, f.weaponQuat);
-    else if (f.weapon && f.gunHeld && f.ragdoll) { const { p, q } = f.pose; f.weaponPos.set(p[39]!, p[40]!, p[41]!); f.weaponQuat.set(q[52]!, q[53]!, q[54]!, q[55]!); }
+    if (!f.weapon || !f.gunHeld) return;
+    if (f.anim && !f.ragdoll) { f.anim.weaponSocket('r', f.weaponPos, f.weaponQuat); return; }
+    // On the floor with the gun still in hand: it sits in the fist the way content/anim.json says.
+    onBone(f.pose, HAND_R, GRIP.pos[0]!, GRIP.pos[1]!, GRIP.pos[2]!, f.weaponPos);
+    f.weaponQuat.fromArray(f.pose.q, HAND_R * 4).multiply(IN_FIST);
   }
 
   /** Footsteps: when a foot that was up comes down. A gliding stand-in animator gets one every stride instead. */
@@ -396,8 +405,11 @@ class Ai implements AiApi {
       if (!lit() || e.speed < CFG.down.fallDamageFrom) return;
       const f = this.byId(e.id);
       if (!f?.alive || !f.ragdoll || f.type === 'boss') return;
-      // Knocked off the balcony and still counting: the floor has the last word.
-      f.hp -= (e.speed - CFG.down.fallDamageFrom) * CFG.down.fallDamagePerSpeed;
+      // Thrown at something hard while still counting. Arms and heads whip about, so only the worst knock of a fall is charged.
+      const hurt = (e.speed - CFG.down.fallDamageFrom) * CFG.down.fallDamagePerSpeed;
+      if (hurt <= f.knocked) return;
+      f.hp -= hurt - f.knocked;
+      f.knocked = hurt;
       if (f.hp <= 0) this.pending.push(f.id);
     });
   }

@@ -95,7 +95,9 @@ def line(L, loc, ln, rot=None, col=COLD, light=0.3, intensity=3.0, w=0.045, tilt
 def region(*names):
     """First of these signage pictures that exists (the atlas is made elsewhere and grows)."""
     have = mats.atlas()[0]
-    return next((n for n in names if n in have), None if have else names[0])
+    if not have:
+        return names[0]
+    return next((n for n in names if n in have), (0.0, 0.0, 0.02, 0.02))
 
 
 def stand(L, name, x, y, z, yaw, pitch=-3.0, hero=True, fov=52, dist=2.75):

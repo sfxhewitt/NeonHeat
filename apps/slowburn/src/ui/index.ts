@@ -31,6 +31,9 @@ export interface SlowburnUi extends UiApi {
 }
 
 const NAVIGABLE: ReadonlySet<ScreenId> = new Set(['levels', 'settings', 'credits']);
+/** These arrive while someone is still tapping at the fight: they ignore fingers until they have been seen. */
+const SUDDEN: ReadonlySet<ScreenId> = new Set(['upgrade', 'down', 'results']);
+const SUDDEN_MS = 450;
 
 export function createUi(): SlowburnUi {
   const settings = loadSettings();
@@ -63,7 +66,7 @@ export function createUi(): SlowburnUi {
     hud.controls.leftHanded = settings.leftHanded;
     hud.controls.fireButton = !settings.autoFire;
     hud.showFps = settings.showFps;
-    hud.el.classList.toggle('is-left', settings.leftHanded);
+    hud.el.classList.toggle('is-lefty', settings.leftHanded);
     hud.el.classList.toggle('is-manual', !settings.autoFire);
     hud.el.classList.toggle('has-fps', settings.showFps);
     hud.layout();
@@ -76,6 +79,10 @@ export function createUi(): SlowburnUi {
       if (live && document.activeElement instanceof HTMLElement && live.el.contains(document.activeElement)) document.activeElement.blur();
     }
     live = next;
+    if (next && screen === 'hud' && SUDDEN.has(s)) {
+      next.el.style.pointerEvents = 'none';
+      window.setTimeout(() => (next.el.style.pointerEvents = ''), SUDDEN_MS);
+    }
     next?.el.classList.add('is-on');
     screen = s;
     const play = s === 'hud';

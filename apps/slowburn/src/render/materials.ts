@@ -1,7 +1,7 @@
 /** Builds the shader variants of each kind of surface and swaps them in per pass. */
 import {
   AddEquation, CustomBlending, DoubleSide, FrontSide, GLSL3, MaxEquation, NoBlending, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
-  type IUniform, type Material, type Mesh, type Object3D, type ShaderMaterialParameters, type Texture,
+  type BufferGeometry, type IUniform, type Material, type Mesh, type Object3D, type ShaderMaterialParameters, type Texture,
 } from 'three';
 import type { Quality } from '../core/contracts';
 import { CFG, ENV_LEVELS, ENV_MAX, ENV_SIZE, LAYER, type Features } from './config';
@@ -101,7 +101,7 @@ export class Materials {
   }
   body(t: SkinTextures, o: { standin: boolean; rigid: boolean; tangents: boolean }): PassMaterials {
     const own = texturesOf(t);
-    const d: Defines = { ...(o.standin ? { STANDIN: 1 } : {}), ...(o.rigid ? { RIGID: 1 } : {}), ...(o.tangents ? { TANGENTS: 1 } : {}) };
+    const d: Defines = { TAME: 1, ...(o.standin ? { STANDIN: 1 } : {}), ...(o.rigid ? { RIGID: 1 } : {}), ...(o.tangents ? { TANGENTS: 1 } : {}) };
     return {
       main: this.make('body', K.SKIN_VERTEX, K.SKIN_FRAGMENT, { ...this.heavy, ...d }, own, { side: DoubleSide }),
       mirror: this.make('body-mirror', K.SKIN_VERTEX, K.SKIN_LITE_FRAGMENT, { ...this.lite, ...d }, own, { side: DoubleSide }),
@@ -159,23 +159,27 @@ const BIT: Record<PassName, number> = {
   capture: 1 << LAYER.capture,
 };
 
+/** Cheaper geometry for some passes; the mesh's own is used for the rest. */
+export type PassShapes = Partial<Record<PassName, BufferGeometry>>;
 interface Entry {
   mesh: Mesh;
   mats: PassMaterials;
+  own: BufferGeometry;
+  shapes: PassShapes | null;
 }
 /** Meshes the renderer owns, with the material each wears in each pass. Layers decide who shows up where. */
 export class Registry {
   private readonly items: Entry[] = [];
   private current: PassName = 'main';
 
-  add(mesh: Mesh, mats: PassMaterials, o: { staticCaster?: boolean; noShadow?: boolean } = {}): void {
+  add(mesh: Mesh, mats: PassMaterials, o: { staticCaster?: boolean; noShadow?: boolean; shapes?: PassShapes } = {}): void {
     let mask = 0;
     for (const k of Object.keys(mats) as PassName[]) if (mats[k]) mask |= BIT[k];
     if (o.staticCaster && mats.depth) mask = (mask & ~BIT.depth) | (1 << LAYER.castStatic);
     if (o.noShadow) mask &= ~BIT.depth;
     mesh.layers.mask = mask;
     mesh.material = mats[this.current] ?? mats.main!;
-    this.items.push({ mesh, mats });
+    this.items.push({ mesh, mats, own: mesh.geometry, shapes: o.shapes ?? null });
   }
   remove(mesh: Mesh): void {
     const i = this.items.findIndex((e) => e.mesh === mesh);
@@ -191,6 +195,7 @@ export class Registry {
       const e = this.items[i]!;
       const m = e.mats[pass];
       if (m) e.mesh.material = m;
+      if (e.shapes) e.mesh.geometry = e.shapes[pass] ?? e.own;
     }
   }
   get entries(): readonly Entry[] {

@@ -30,7 +30,9 @@ def coat_lines(c):
         ridge = [ids[('s', k)] for k in i]
         rg = np.array(R[s])
         out['top_' + s] = M.catmull(V[ridge + rg[1:, 10].tolist()], 90)
-        out['armhole_' + s] = M.catmull(V[rg[2]], 80, closed=True)
+        out['ridge_' + s] = M.catmull(V[ridge + rg[1:4, 10].tolist()], 60)
+        out['armhole_' + s] = M.catmull(V[rg[5]], 80, closed=True)
+        out['wrist_' + s] = M.catmull(V[rg[12]], 80, closed=True)
         for n, k, col in (('gus_f_' + s, 0, None), ('gus_b_' + s, cc.NS, None)):
             c0 = {('l', 0): cc.NF, ('l', cc.NS): cc.NF + cc.NS, ('r', 0): cc.NF + cc.NS + cc.NB, ('r', cc.NS): 0}[(s, k)]
             body = [ids[('r', c0, j)] for j in range(cc.RA + 1)]
@@ -54,10 +56,29 @@ def coat_lines(c):
     return out
 
 
+def below_edge(Q, edge):
+    """Signed distance past the free edge of the yoke, measured down the coat: + below it, - under the yoke."""
+    from scipy.spatial import cKDTree
+    e = M.resample(edge, 400)
+    t = np.gradient(e, axis=0)
+    c = np.array([0, 1.50, -.03])
+    d, i = cKDTree(e).query(Q, distance_upper_bound=.05)
+    ok = np.isfinite(d)
+    out = np.full(len(Q), 9.0)
+    i = np.clip(i, 0, len(e) - 1)
+    # away from the neck, square to the edge
+    a = e[i] - c
+    tt = t[i] / np.maximum(np.linalg.norm(t[i], axis=1, keepdims=True), 1e-9)
+    a = a - np.sum(a * tt, 1, keepdims=True) * tt
+    s = np.sign(np.sum((Q - e[i]) * a, 1))
+    out[ok] = (d * s)[ok]
+    return out
+
+
 def tail_lines(ts):
     out = {}
     for key, L in ts['low'].items():
-        nu = tl.BLADES[key[:-1]]['nu'] + 1
+        nu = tl.BLADES[key]['nu'] + 1
         P = L['V'].reshape(nu, -1, 3)
         f = lambda a: M.catmull(a, 80)
         out[key] = dict(front=f(P[0]), back=f(P[-1]), hem=f(P[:, -1]), top=f(P[:, 0]),

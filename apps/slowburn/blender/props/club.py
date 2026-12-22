@@ -39,8 +39,8 @@ def chair_lounge():
             if f in (0, 1.0):
                 c = np.array([0, 0, 2.0]); mid = (q[:8] + q[8:][::-1]) / 2; q[:8] = mid + (q[:8] - mid) * .8; q[8:] = (mid + (q[8:][::-1] - mid) * .8)[::-1]
             r.append(q)
-        return loft(r, smooth=50, mat='velvet_m', tag='shell', share=True)
-    m.add(shell(12, 78)); m.add(plate(rrect(66, 55, 12, 2, 6.5, 0), (28, 44), 4, axis='y', mat='velvet_m', tag='seat', share=True, cs=2, smooth=60)); m.add(plate(rrect(60, 56, 8, 1, 4, 0), (12, 28), 1, axis='y', mat='velvet_d', tag='under', share=True))
+        return loft(r, smooth=50, mat='velvet_m', tag='shell', share=True).density(.75)
+    m.add(shell(12, 78)); m.add(plate(rrect(66, 55, 12, 2, 6.5, 0), (28, 44), 4, axis='y', mat='velvet_m', tag='seat', share=True, cs=2, smooth=60)); m.add(plate(rrect(60, 56, 8, 1, 4, 0), (12, 28), 1, axis='y', mat='velvet_d', tag='under', share=True).density(.4))
     leg = lathe([(0, 0), (0, 1.2), (12.5, 2.4)], 8, axis='y', rep=2, mat='gold', tag='leg'); m.add(leg, T(27, 0, 27)); m.inst(leg, T(-27, 0, 27), T(24, 0, -24), T(-24, 0, -24))
     m.stamp('fn', on='shell', dir='F', tol=-2, fn=channels(8.6)); m.stamp('line', on='seat', dir='T', pts=[(-30, 34), (30, 34)], w=.8, d=3); m.stamp('line', on='shell', dir='S', pts=[(-60, 18), (60, 18)], w=1.4, col='#c99a45', d=-1, tol=.2) if False else None
     return m
@@ -57,7 +57,7 @@ def table_round():
 
 def speaker():
     m = P('speaker', 'box', 26, 'plastic', .6, .15, 60, 'plastic')
-    m.add(loft([[(-17, y, -19), (17, y, -19), (21, y, 14), (21, y, 17), (-21, y, 17), (-21, y, 14)] for y in (0, 70)], smooth=40, mat='tolex', tag='cab', share=True)); m.add(plate([(-20.6, .4), (20.6, .4), (20.6, 69.6), (-20.6, 69.6)], (17, 19), .8, axis='z', holes=[[(-17.8, 3.4), (17.8, 3.4), (17.8, 66.6), (-17.8, 66.6)]], hc=.6, mat='black_l', tag='bezel', back=False))
+    m.add(loft([[(-17, y, -19), (17, y, -19), (21, y, 14), (21, y, 17), (-21, y, 17), (-21, y, 14)] for y in (0, 70)], smooth=40, mat='tolex', tag='cab', share=True).density(.6)); m.add(plate([(-20.6, .4), (20.6, .4), (20.6, 69.6), (-20.6, 69.6)], (17, 19), .8, axis='z', holes=[[(-17.8, 3.4), (17.8, 3.4), (17.8, 66.6), (-17.8, 66.6)]], hc=.6, mat='black_l', tag='bezel', back=False))
     m.add(quad([(-18.4, 3, 17.3), (18.4, 3, 17.3), (18.4, 67, 17.3), (-18.4, 67, 17.3)], mat='baffle', tag='baffle'))
     for y, r, k in ((22, 15.4, 14), (52, 8.4, 12)):
         m.add(lathe([(17.4, r), (18.7, r * .96), (18.7, r * .84), (17.6, r * .76), (14.4 if r > 10 else 15.6, r * .36), (15.6 if r > 10 else 16.4, r * .22), (16.2 if r > 10 else 16.9, 0)], k, at=(0, y, 0), rep=2, smooth=60, mats=['rubber', 'rubber', 'rubber', 'cone_p', 'cone_d', 'cone_d'], tag='cone'))
@@ -67,7 +67,7 @@ def speaker():
     m.add(plate(rrect(13, 22, 2, 1, 0, 0), (70, 70.6), .3, axis='y', mat='rubber', tag='pad', back=False)) if False else None
     m.stamp('circle', on='baffle', dir='F', at=(0, 22), r=16.4, ring=.8, glow='#ff2bd6', power=.9); m.stamp('circle', on='baffle', dir='F', at=(0, 52), r=9.3, ring=.6, glow='#ff2bd6', power=.9)
     m.stamp('hex', on='baffle', dir='F', cell=1.6, wall=.5, d=2, mul=.5, pts=[(-18, 3), (18, 3), (18, 67), (-18, 67)], quiet=True) if False else None
-    m.stamp('rect', on='baffle', dir='F', at=(0, 39.2), w=20, h=2.0, r=.9, d=5, mul=.2); m.stamp('screw', on='bezel', dir='F', at=[(x, y) for x in (-19.2, 19.2) for y in (3, 35, 67)], r=.7, slot='plus'); m.stamp('text', on='baffle', dir='F', s='HALLELUJAH 900', at=(0, 63.4), h=2.4, font='anton', col='#c99a45', chips=0); return m
+    m.stamp('rect', on='baffle', dir='F', at=(0, 39.2), w=20, h=2.0, r=.9, d=5, mul=.2); m.stamp('screw', on='bezel', dir='F', at=[(x, y) for x in (-19.2, 19.2) for y in (3, 35, 67)], r=.7, slot='plus'); m.stamp('text', on='baffle', dir='F', s='HALLELUJAH 900', at=(0, 63.2), h=2.8, font='anton', col='#e8c98a', rough=.4, chips=0); return m
 
 
 def mic_stand():
@@ -82,10 +82,8 @@ def drinks_trolley():
         for z in (-19, 19):
             pass
     post = lathe([(6, 1.1), (84, 1.1), (85.4, 1.7), (87, 1.4), (87.6, 0)], 6, axis='y', rep=2, smooth=50, mat='gold', tag='post'); m.add(post, T(36, 0, 19)); m.inst(post, T(-36, 0, 19), T(36, 0, -19), T(-36, 0, -19))
-    wheel = lathe([(-1, 0), (-1, 4.6), (-.6, 5.2), (.6, 5.2), (1, 4.6), (1, 0)], 10, axis='x', rep=2, mats=['gold', 'rubber', 'rubber', 'rubber', 'gold'], tag='wheel'); m.add(wheel, T(36, 5.2, 19)); m.inst(wheel, T(-36, 5.2, 19), T(36, 5.2, -19), T(-36, 5.2, -19))
-    for y, mt in ((25, 'top_b'), (70, 'top_b')):
-        sh = plate([(-19, -36), (19, -36), (19, 36), (-19, 36)], (y, y + 2.2), .5, axis='y', mat=mt, rim='gold', tag='shelf', share=True); m.add(sh)
-        rail = sweep([(36, y + 7, 19), (36, y + 7, -19), (-36, y + 7, -19), (-36, y + 7, 19)], (.7, 5), closed=True, mat='gold', tag='rail'); m.add(rail)
+    wheel = lathe([(-1, 0), (-1, 4.6), (-.6, 5.2), (.6, 5.2), (1, 4.6), (1, 0)], 8, axis='x', rep=2, mats=['gold', 'rubber', 'rubber', 'rubber', 'gold'], tag='wheel'); m.add(wheel, T(36, 5.2, 19)); m.inst(wheel, T(-36, 5.2, 19), T(36, 5.2, -19), T(-36, 5.2, -19))
+    sh = plate([(-19, -36), (19, -36), (19, 36), (-19, 36)], (25, 27.2), .5, axis='y', mat='top_b', rim='gold', tag='shelf', share=True); m.add(sh); m.inst(sh, T(0, 45, 0)); rail = sweep([(36, 32, 19), (36, 32, -19), (-36, 32, -19), (-36, 32, 19)], (.7, 4), closed=True, mat='gold', tag='rail', smooth=80); m.add(rail); m.inst(rail, T(0, 45, 0))
     m.add(sweep([(36, 84, -15), (42, 86, -14), (42, 86, 14), (36, 84, 15)], (.9, 6), mat='gold', tag='push', smooth=60))
     # what it carries: three bottles, an ice bucket, glasses
     bt = lathe([(0, 0), (0, 3.8), (15, 3.8), (18, 3), (20, 1.5), (27, 1.4), (27.4, 0)], 8, axis='y', rep=2, smooth=50, mats=['gl_green'] * 4 + ['gold'] * 2, tag='btl'); m.add(bt, T(-26, 72.2, -8)); m.inst(bt, T(-16, 72.2, -11), T(-24, 27.2, 4))
@@ -101,9 +99,9 @@ def stanchion():
 
 def monitor():
     m = P('monitor', 'box', 5, 'plastic', .45, .15, 14, 'glass', glow=(.12, .55, .9))
-    m.add(plate(rrect(62, 36, 1.4, 1, 0, 28), (-2.6, 1.6), .8, axis='z', mat='black_l', tag='case', share=False)); m.add(quad([(-29.8, 12, 1.75), (29.8, 12, 1.75), (29.8, 44.6, 1.75), (-29.8, 44.6, 1.75)], mat='screen', tag='screen'))
+    m.add(plate(rrect(62, 36, 1.4, 1, 0, 28), (-2.6, 1.6), .8, axis='z', mat='black_l', tag='case', share=False).density(.6)); m.add(quad([(-29.8, 12, 1.75), (29.8, 12, 1.75), (29.8, 44.6, 1.75), (-29.8, 44.6, 1.75)], mat='screen', tag='screen').density(1.15))
     m.add(plate(rrect(26, 20, 1.6, 1, 0, 28), (-6, -2.4), 1.2, axis='z', mat='black_l', tag='hump', share=True)); m.add(loft([[(-3.5, 1, -5), (3.5, 1, -5), (3.5, 1, -2.4), (-3.5, 1, -2.4)], [(-2.6, 24, -7), (2.6, 24, -7), (2.6, 24, -5), (-2.6, 24, -5)]], mat='steel_d', tag='neck', share=True)); m.add(plate(rrect(18, 26, 2, 1, -2, 0), (0, 1.2), .4, axis='y', mat='steel_d', tag='foot', share=True))
-    m.stamp('image', on='screen', dir='F', img=ui_screen(), at=(0, 28.3), w=59.6, h=32.6, emit=.75, rough=.08, chips=0); m.stamp('rect', on='hump', dir='K', at=(0, 31), w=16, h=.6, n=6, pitch=(0, 1.8), r=.2, d=3, mul=.3); m.stamp('circle', on='case', dir='F', at=(27, 11), r=.35, glow='#2bf0ff', quiet=True); return m
+    m.stamp('image', on='screen', dir='F', img=ui_screen(), at=(0, 28.3), w=59.6, h=32.6, emit=.75, rough=.08, chips=0); m.stamp('rect', on='hump', dir='F', at=(0, 31), w=16, h=.6, n=6, pitch=(0, 1.8), r=.2, d=3, mul=.3, quiet=True); m.stamp('circle', on='case', dir='F', at=(27, 11), r=.35, glow='#2bf0ff', quiet=True); return m
 
 
 CLUB = [bottle_tall, glass_tumbler, stool, chair_lounge, table_round, speaker, mic_stand, drinks_trolley, stanchion, monitor]

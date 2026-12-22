@@ -72,9 +72,9 @@ def east_wall(L):
         for y in SLOTS:
             with L.at((W, y, SLOT_Z), '-x'):
                 for s in (-1, 1):
-                    L.box((s * (SLOT_W / 2 + 0.03), -0.02, -0.06), (0.06, 0.52, SLOT_H + 0.12), mat='metal_brushed', collide=None, uvrot=90, lm=0.5)
-                for z in (-0.06, SLOT_H):
-                    L.box((0, -0.02, z), (SLOT_W, 0.52, 0.06), mat='metal_brushed', collide=None, lm=0.4)
+                    L.box((s * (SLOT_W / 2 + 0.018), -0.02, -0.06), (0.06, 0.52, SLOT_H + 0.12), mat='metal_brushed', collide=None, uvrot=90, lm=0.5)
+                for z in (-0.048, SLOT_H - 0.012):
+                    L.box((0, -0.02, z), (SLOT_W, 0.51, 0.06), mat='metal_brushed', collide=None, lm=0.4)
                 for k in (1, 2, 3):
                     L.box((0, 0.16, SLOT_H * k / 4 - 0.03), (SLOT_W, 0.09, 0.06), mat='metal_painted', tint=GRAPH, collide=None, lm=0.3)
         niche(L, (W + 0.4, 31.0, MZ), '-x')
@@ -111,12 +111,16 @@ def west_wall(L):
             L.box((2.6, -0.035, 0), (5.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
             L.box((24.4, -0.035, 0), (3.2, 0.07, 0.28), mat='metal_brushed', collide=None, lm=0.6)
         niche(L, (-W - 0.4, 28.0, MZ), '+x')
+    with L.chunk('shell'):                                   # who is where, for people who were invited
+        with L.at((-W + 0.06, 24.4, 1.62), '+x'):
+            L.box((0, -0.03, -0.92), (1.14, 0.06, 1.7), mat='metal_painted', tint=INK, collide=None, bevel=0.012, lm=0.5)
+            L.screen(region('directory'), (0, -0.075, 0), 0.95, 1.488, intensity=1.1, light=0.7, frame=0)
 
 
 def north_wall(L):
     """Everything black, so that one thing is not."""
     with L.chunk('shell'):
-        L.wall((-W, D), (W, D), H, 1.0, openings=[(W, PW, PH, MZ)], align='left', mat='metal_painted', tint=INK, lm=0.4)
+        L.wall((-W, D), (W, D), H, 1.0, openings=[(W, PW, PH + 0.06, MZ - 0.06)], align='left', mat='metal_painted', tint=INK, lm=0.4)
         with L.at((0, D, 0)):
             n = 8
             for k in range(n):
@@ -170,7 +174,7 @@ def facade(L):
             L.span((a, 0.0, 0), (b, 0.2, 0.12), mat='metal_brushed', collide=None, lm=0.5)
         # the mouth of the vestibule: a black stone frame
         for s in (-1, 1):
-            L.box((s * (VW + 0.15), -0.02, 0), (0.3, 0.64, top), mat='marble_black', bevel=0.02)
+            L.box((s * (VW + 0.15), -0.02, 0), (0.33, 0.64, top), mat='marble_black', bevel=0.02)
         L.box((0, -0.02, VH), (2 * VW, 0.64, top - VH), mat='marble_black', bevel=0.02)
     with panes(L):
         for a, b in ((-W, -VW - 0.3), (VW + 0.3, W)):
@@ -200,7 +204,7 @@ def columns(L):
     with L.chunk('columns'):
         for x in (-CX, CX):
             for y in CY:
-                L.place(col, (x, y, 0))
+                L.place(col, (x, y, 0), chunk='columns')
     with glow(L):                                            # they stand on a line of light
         for x in (-CX, CX):
             for y in CY:
@@ -210,6 +214,8 @@ def columns(L):
     for x in (-CX, CX):
         for y in CY[:3]:
             for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                if x > 0 and y == CY[2] and dx > 0:          # the stair is there
+                    continue
                 L.cover((x + dx * 1.2, y + dy * 1.2, 0), (x - dx * 9, y - dy * 9), 'high')
         L.cover((x, CY[3] - 1.2, 0), (x, 40), 'high')
         L.cover((x, CY[3] + 1.2, 0), (x, 0), 'high')
@@ -278,6 +284,7 @@ def furniture(L):
         trough(L, (10.0, 13.6, 0), 2.4, leaves=24)
         trough(L, (-9.6, 19.0, 0), 2.4, leaves=24)
         trough(L, (10.0, 5.4, 0), 2.4, leaves=24)
+        trough(L, (-9.6, 4.6, 0), 2.4, leaves=24)
         for y in (8.6, 14.0):
             bench(L, (-9.9, y, 0), 2.4, '+x')
     L.prop('sculpture', (0, landing_y(SLOTS[1], 0), 0), 200)

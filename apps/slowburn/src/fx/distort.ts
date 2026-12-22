@@ -11,7 +11,7 @@ import { quad } from './shapes';
 import type { WarpSpec } from './config';
 
 const LAYOUT: Layout = [['aP', 4], ['aV', 4], ['aM', 4], ['aX', 4]];
-export const WARP: Record<WarpSpec['shape'], number> = { front: 0, wake: 1, heat: 2, pull: 3 };
+export const WARP: Record<WarpSpec['shape'], number> = { front: 0, wake: 1, heat: 2, pull: 3, wash: 4 };
 /** Most bullets that can drag a wake at once. */
 export const WAKES = 48;
 
@@ -55,7 +55,8 @@ void main() {
   vQ = corner;
   float d = max(-v.z, 0.2);
   vAx = vec4((viewMatrix * vec4(X, 0.0)).xy, (viewMatrix * vec4(Y, 0.0)).xy);
-  vK = vec4(aM.z, n, aM.w, aX.x * smoothstep(0.15, 0.6, d) / d);
+  float close = shape == 0 ? smoothstep(0.8, 2.4, d / max(size, 0.3)) : shape == 4 ? smoothstep(0.7, 2.2, d) : smoothstep(0.15, 0.6, d);
+  vK = vec4(aM.z, n, aM.w, aX.x * close / d);
   vL = vec4(aX.y, aX.z, len, size);
 }
 `;
@@ -94,6 +95,14 @@ void main() {
     vec4 b = texture(tGrain, vQ * 0.55 + vec2(-vK.z, vK.z * 5.0 - uNow * 0.8));
     float w = (1.0 - r * r) * (1.0 - r * r) * smoothstep(0.0, 0.1, n) * (1.0 - n);
     o = (vec2(a.r, b.g) + vec2(b.r, a.g) - 1.0) * w;
+  } else if (shape == 4) {
+    /* air a body has just torn through: slow, uneven swirls with no edge anywhere */
+    if (r > 1.0) discard;
+    vec2 q = vQ * 0.21 + vec2(vK.z, vK.z * 3.7);
+    vec4 a = texture(tGrain, q + vec2(uNow * 0.05, 0.0)), b = texture(tGrain, q * 1.9 - vec2(0.0, uNow * 0.09));
+    float w = (1.0 - r * r) * (1.0 - r * r) * smoothstep(0.0, 0.12, n) * (1.0 - n) * (1.0 - n);
+    vec2 spin = vec2(-vQ.y, vQ.x) * (fract(vK.z * 7.0) > 0.5 ? 1.0 : -1.0);
+    o = (spin * 0.8 + (vec2(a.r + b.g, a.g + b.r) - 1.0) * 1.7) * w;
   } else {
     if (r > 1.0) discard;
     float w = r * (1.0 - r) * (1.0 - r) * 4.0;

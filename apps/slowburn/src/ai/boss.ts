@@ -67,8 +67,9 @@ function begin(c: Ctx, f: Foe, act: Foe['act']): void {
 function prowl(c: Ctx, f: Foe): void {
   if (f.hasGoal && !f.arrived && !f.blocked && f.actT < 3) return;
   f.actT = 0;
-  if (c.covers.open(c, f, f.cfg.range[1], 1.5, 7)) goTo(f, T.e.x, T.e.y, T.e.z, f.heroDist > 13 ? f.cfg.run : f.cfg.walk, 0.3);
-  else goTo(f, c.hero.pos.x, c.hero.pos.y, c.hero.pos.z, f.cfg.walk, 5);
+  const go = f.heroDist > f.cfg.range[1] * 1.15 ? f.cfg.run : f.cfg.walk;
+  if (c.covers.open(c, f, f.cfg.range[1], 1.5, 8)) goTo(f, T.e.x, T.e.y, T.e.z, go, 0.3);
+  else goTo(f, c.hero.pos.x, c.hero.pos.y, c.hero.pos.z, go, 5);
 }
 
 function enter(c: Ctx, f: Foe, phase: number): void {
@@ -105,15 +106,17 @@ export function actBoss(c: Ctx, f: Foe): void {
       break;
     }
     case 'sweep': {
-      const k = clamp01(f.actT / (B.sweepTime * pace(c)));
-      f.aimW = 1; f.crouchW = 0.35; threat = 1; glow = 1;
+      const k = clamp01((f.actT * (f.phase >= 3 ? 1.25 : 1)) / (B.sweepTime * pace(c)));
+      f.aimW = 1; f.crouchW = 0.2; threat = 1; glow = 1;
+      // And all the while he keeps walking towards you.
+      if (f.heroDist > B.sweepStop) goTo(f, hero.pos.x, hero.pos.y, hero.pos.z, B.sweepWalk, B.sweepStop); else halt(f);
       aimAlong(c, f, lerp(f.sweepFrom, f.sweepTo, k));
       f.shotT -= dt;
       if (f.actT < 0) f.shotT = Math.max(0, f.shotT);
       while (f.shotT <= 0 && f.actT >= 0) { shootStraight(c, f); f.shotT += 60 / B.sweepRpm; }
       if (k < 1) break;
       // Third phase: a breath, then back the other way.
-      if (--f.sweepsLeft > 0) { f.side = -f.side; f.sweepFrom = f.sweepTo; f.sweepTo = f.heroYaw - B.sweepArc * f.side; f.actT = -0.3; } else { f.exposed = B.ventTime; f.set('vent'); }
+      if (--f.sweepsLeft > 0) { f.side = -f.side; f.sweepFrom = f.sweepTo; f.sweepTo = f.heroYaw - B.sweepArc * f.side; f.actT = -0.3; } else { halt(f); f.exposed = B.ventTime; f.set('vent'); }
       break;
     }
     case 'vent': { // steam, and his back to you

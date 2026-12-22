@@ -16,6 +16,8 @@ export interface TypeCfg {
   error: number; // metres of aim error at 10 m, standing Runner
   lead: Range; // share of the Runner's movement it aims ahead, picked afresh for every burst
   track: number; // how fast the aim follows, per second
+  /** Shooting on the run: how fast, how long to bring the gun up, rounds, and how much worse the aim is. Null: never. */
+  hip: { speed: number; windup: number; shots: Range; error: number } | null;
   stagger: number; // damage within half a second that staggers
   staggerTime: number;
   knock: number; // push (m/s) within a moment that knocks it off its feet
@@ -37,18 +39,20 @@ export interface EnemiesCfg {
   };
   senses: { thinkHz: number; eye: number; noticeFirst: Range; noticeLater: Range; spot: Range; spotTime: number; viewCone: number; memory: number; callGap: number };
   squad: {
-    shotGap: number; breatheTokens: number; pin: Range; push: Range; breathe: Range; pushers: number; flankEvery: number; flankAngle: number; spacing: number; openLimit: number;
+    openers: number; shotGap: number; breatheTokens: number; withBoss: number; pin: Range; push: Range; breathe: Range; pushers: number; flankEvery: number; flankAngle: number; spacing: number; openLimit: number;
     huntWhenLeft: number; huntAfter: number; offscreenPenalty: number;
+    /** Taste in places to be shot: added to a position's score. */
+    spectacle: { glass: number; prop: number; lane: number; wall: number; pinned: number };
   };
   react: { radius: number; flinch: number; cower: number; cowerTime: Range; diveAside: number; diveFlinch: number; bulletRadius: number; suppressPerBullet: number; suppressDecay: number };
   bowl: { minSpeed: number; radius: number; share: number; lift: number; damageFrom: number; damagePerSpeed: number; cooldown: number };
-  down: { minTime: number; rest: number; forceAfter: number; giveUpAfter: number; getup: number; navSlack: number; fallDamageFrom: number; fallDamagePerSpeed: number };
+  down: { minTime: number; rest: number; forceAfter: number; giveUpAfter: number; getup: number; navSlack: number; /** A fall this deep is the end of it. */ drop: number; fallDamageFrom: number; fallDamagePerSpeed: number };
   bank: { share: number; throwLiving: number; livingShare: number; lift: number };
   melee: { reach: number; lunge: number; lungeSpeed: number; cone: number; backOff: Range; zigzag: number; zigPeriod: number; straightWithin: number; telegraphWithin: number };
   drone: { hover: Range; bob: number; bank: number; blastRadius: number; blastDamage: number; blastPush: number; blastLift: number; fallTime: number; hitPush: number };
   boss: {
     name: string; phases: Three; packRadius: number; packDamage: number; closedPack: number; ventTime: number; burnStagger: number; staggerCooldown: number;
-    sweepArc: number; sweepTime: number; sweepRpm: number; sweepMiss: number;
+    sweepArc: number; sweepTime: number; sweepWalk: number; sweepStop: number; sweepRpm: number; sweepMiss: number;
     leapWindup: number; leapAir: number; leapHeight: number; leapRange: Range; slamRadius: number; ringSpeed: number; ringRadius: number; ringDamage: number; ringHeight: number;
     swipeRange: number; swipeWindup: number; swipeDamage: number; droneCall: Three; droneEvery: Three; droneCap: number;
     finale: { push: number; lift: number; spin: number };
@@ -61,6 +65,8 @@ export interface DirectorCfg {
   spawn: { stagger: Range; minDistance: number; hiddenSearch: number; waitHidden: number; fadeIn: number; gateClear: number; gateWait: number };
   bodies: { keep: number; dissolve: number; rush: number; offscreenAngle: number; minAge: number; voidDepth: number };
   retryGrace: number;
+  /** Difficulty taken off per retry of the same fight, and at most. */
+  retryEase: { step: number; most: number };
   heatwave: {
     title: string; firstDelay: number; gap: number; breatherEvery: number; breather: number; whenLeft: number; timeLimit: number; wavesPerHeat: number;
     budget: { base: number; perWave: number; max: number }; aliveByHeat: number[]; difficultyPerHeat: number;

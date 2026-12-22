@@ -7,7 +7,7 @@ import tune from '../../content/anim.json';
 import { TAU, angleDelta, clamp, clamp01, lerp, smooth } from '../core/math';
 import { footTrack, gaitTime, takeYaw, toeOffset, type ClipBank, type Gait } from './clips';
 import { qArc, qExp, qIdent, qMul, qMulInvA, qNlerp, qNorm, qRot, qYaw, springStep, type F32 } from './quat';
-import { B, Hinge, LEG, OFF, REST, ik } from './rig';
+import { B, Hinge, LEG, OFF, REST, SIDES, ik, type Side } from './rig';
 
 const RAD = Math.PI / 180;
 export const FOLLOW = 0, LOCK = 1, STEP = 2;
@@ -27,6 +27,7 @@ export interface LegsIn {
   aim: number;
   width: number; // stance width factor
   step: number; // step time factor
+  cadence: number; // seconds-per-cycle factor
   turnRate: number; // rad/s the pelvis is turning: quick turns take quick steps
 }
 
@@ -59,6 +60,9 @@ const near = (t: number, keys: readonly (readonly number[])[], col: number): num
   return lerp(a[col]!, b[col]!, clamp01((t - a[0]!) / (b[0]! - a[0]!)));
 };
 
+/** Standing, aiming and crouching versions of one number. */
+export const blend3 = (a: readonly number[], b: readonly number[], c: readonly number[], k: number, aim: number, crouch: number): number => lerp(lerp(a[k]!, b[k]!, aim), c[k]!, crouch);
+
 export class Legs {
   phase = 0;
   gaitOn = false;
@@ -81,7 +85,7 @@ export class Legs {
     const g = tune.gait, b = tune.body, s = i.speed;
     this.walk = near(s, g.table, 2); this.jog = near(s, g.table, 3); this.sprint = near(s, g.table, 4);
     this.bounce = near(s, g.table, 5); this.lift = near(s, g.table, 6); this.raise = near(s, g.table, 7);
-    this.period = lerp(near(s, g.table, 1), near(s, g.crouch, 1), i.crouch);
+    this.period = lerp(near(s, g.table, 1), near(s, g.crouch, 1), i.crouch) * i.cadence;
     const was = this.gaitOn;
     this.gaitOn = was ? s > g.stop : s > g.start;
     const rel = angleDelta(facing, i.dirYaw), wasBack = this.back;
@@ -113,7 +117,7 @@ export class Legs {
   /** Put the feet straight where a standing body would have them. */
   reset(i: LegsIn): void {
     this.gaitOn = false; this.moving = 0; this.drop = 0; this.dropV = 0; this.phase = 0; this.back = false;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const f = this.feet[s];
       this.stand(i, s, f);
       f.out.set(f.tgt); f.lock.set(f.tgt); f.off.fill(0); f.offV.fill(0); f.tgtV.fill(0); f.heel = 0; f.state = LOCK; f.knee.reset();
@@ -121,7 +125,7 @@ export class Legs {
     this.fresh = true;
   }
   /** The feet were driven by a pose (dive, clip) and are wanted back on the ground: take over from where they are. */
-  adopt(side: 0 | 1, p: F32, q: F32): void {
+  adopt(side: Side, p: F32, q: F32): void {
     const f = this.feet[side], t = side ? B.toeR : B.toeL, a = side ? B.footR : B.footL;
     for (let k = 0; k < 4; k++) f.rest[k] = q[a * 4 + k]!;
     f.out[3] = takeYaw(f.rest, 0);
@@ -135,7 +139,7 @@ export class Legs {
     f.knee.seed(q, 0, dx * n, dy * n, dz * n, S[8]!, S[9]!, S[10]!);
   }
   /** Start a planned step to the standing spot (getting up). */
-  stepNow(side: 0 | 1, seconds: number): void {
+  stepNow(side: Side, seconds: number): void {
     this.begin(this.feet[side], seconds);
   }
   private begin(f: Foot, dur: number): void {
@@ -144,34 +148,22 @@ export class Legs {
     this.since = 0;
   }
 
-  private stand(i: LegsIn, s: 0 | 1, f: Foot): void {
+  private stand(i: LegsIn, s: Side, f: Foot): void {
     const st = tune.stance, k = s ? 'r' : 'l', a = st.idle[k], b = st.aim[k], c = st.crouch[k];
-    const mix = (n: number): number => lerp(lerp(a[n]!, b[n]!, i.aim), c[n]!, i.crouch);
-    const x = mix(0) * i.width, z = mix(1), sn = Math.sin(i.hipYaw), cs = Math.cos(i.hipYaw);
+    const x = blend3(a, b, c, 0, i.aim, i.crouch) * i.width, z = blend3(a, b, c, 1, i.aim, i.crouch), sn = Math.sin(i.hipYaw), cs = Math.cos(i.hipYaw);
     f.tgt[0] = i.x + x * cs + z * sn; f.tgt[1] = i.y + TOE_Y; f.tgt[2] = i.z - x * sn + z * cs;
-    f.tgt[3] = i.hipYaw + mix(2) * RAD * (i.width > 1 ? i.width : 1);
-    qExp(S, 0, mix(3) * RAD, 0, 0);
+    f.tgt[3] = i.hipYaw + blend3(a, b, c, 2, i.aim, i.crouch) * RAD * (i.width > 1 ? i.width : 1);
+    qExp(S, 0, blend3(a, b, c, 3, i.aim, i.crouch) * RAD, 0, 0);
   }
-  private stride(i: LegsIn, s: 0 | 1, f: Foot, baseX: number, baseZ: number): void {
-    // Shares of the four cycles.
-    const c = i.crouch, u = 1 - c;
-    let along = 0, side = 0, up = 0, yaw = 0, sum = 0;
+  private stride(i: LegsIn, s: Side, f: Foot, baseX: number, baseZ: number): void {
+    const c = i.crouch, u = 1 - c, gu = this.bank.gaits;
+    this.along = 0; this.side = 0; this.up = 0; this.turn = 0; this.sum = 0;
     S[8] = 0; S[9] = 0; S[10] = 0; S[11] = 0;
-    const add = (g: Gait, w: number, lift: number): void => {
-      if (w < 0.01) return;
-      const k = (i.speed * this.period) / g.stride;
-      footTrack(g, s, gaitTime(g, this.phase), S, 12, S, 16);
-      const y = takeYaw(S, 16), p = clamp(k + 0.25, 0.35, 1);
-      along += w * S[14]! * k; side += w * S[12]!; up += w * (S[13]! - TOE_Y) * lift; yaw += w * y; sum += w;
-      const sg = S[8]! * S[16]! + S[9]! * S[17]! + S[10]! * S[18]! + S[11]! * S[19]! < 0 ? -w : w;
-      S[8]! += S[16]! * sg * p; S[9]! += S[17]! * sg * p; S[10]! += S[18]! * sg * p; S[11]! += S[19]! * sg;
-    };
-    add(this.bank.gaits[this.walkId], this.walk * u, this.lift);
-    add(this.bank.gaits.jog, this.jog * u, this.lift);
-    add(this.bank.gaits.sprint, this.sprint * u, this.lift);
-    add(this.bank.gaits.crouch, c, 1);
-    const n = 1 / Math.max(sum, 1e-3);
-    along *= n; side *= n * (0.92 + 0.16 * i.width); up *= n; yaw *= n;
+    this.cycle(gu[this.walkId], s, this.walk * u, this.lift, i.speed);
+    this.cycle(gu.jog, s, this.jog * u, this.lift, i.speed);
+    this.cycle(gu.sprint, s, this.sprint * u, this.lift, i.speed);
+    this.cycle(gu.crouch, s, c, 1, i.speed);
+    const n = 1 / Math.max(this.sum, 1e-3), along = this.along * n, side = this.side * n * (0.92 + 0.16 * i.width), up = this.up * n, yaw = this.turn * n;
     const hs = Math.sin(i.hipYaw), hc = Math.cos(i.hipYaw), ps = Math.sin(this.pathYaw), pc = Math.cos(this.pathYaw);
     f.tgt[0] = i.x + (baseX + side) * hc + baseZ * hs + along * ps;
     f.tgt[1] = i.y + TOE_Y + Math.max(0, up);
@@ -179,6 +171,18 @@ export class Legs {
     f.tgt[3] = i.hipYaw + angleDelta(i.hipYaw, this.pathYaw) * 0.7 + yaw;
     S[0] = S[8]!; S[1] = S[9]!; S[2] = S[10]!; S[3] = S[11]!;
     qNorm(S, 0);
+  }
+
+  // Running sums of stride(): how far along the path, sideways, up, foot heading, total share.
+  private along = 0; private side = 0; private up = 0; private turn = 0; private sum = 0;
+  private cycle(g: Gait, s: Side, w: number, lift: number, speed: number): void {
+    if (w < 0.01) return;
+    const k = (speed * this.period) / g.stride;
+    footTrack(g, s, gaitTime(g, this.phase), S, 12, S, 16);
+    const y = takeYaw(S, 16), p = clamp(k + 0.25, 0.35, 1);
+    this.along += w * S[14]! * k; this.side += w * S[12]!; this.up += w * (S[13]! - TOE_Y) * lift; this.turn += w * y; this.sum += w;
+    const sg = S[8]! * S[16]! + S[9]! * S[17]! + S[10]! * S[18]! + S[11]! * S[19]! < 0 ? -w : w;
+    S[8]! += S[16]! * sg * p; S[9]! += S[17]! * sg * p; S[10]! += S[18]! * sg * p; S[11]! += S[19]! * sg;
   }
 
   /**
@@ -190,7 +194,7 @@ export class Legs {
     this.since += dt; this.dt = dt;
     const c = i.crouch, bx = this.fresh ? 0 : i.x - this.lastX, bz = this.fresh ? 0 : i.z - this.lastZ;
     this.lastX = i.x; this.lastZ = i.z;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const f = this.feet[s], T = f.tgt, V = f.tgtV, O = f.off, W = f.offV;
       const px = T[0]!, py = T[1]!, pz = T[2]!, pw = T[3]!;
       f.fell = 0;
@@ -279,7 +283,7 @@ export class Legs {
   fit(p: F32, q: F32, dt: number, only = -1): number {
     let need = 0;
     const max = LEGLEN * 0.988;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const f = this.feet[s];
       if (only >= 0 && only !== s) continue;
       const th = (s ? B.thighR : B.thighL) * 3;
@@ -308,7 +312,7 @@ export class Legs {
     return this.drop;
   }
   /** Bend the legs to the feet. World p, q in and out, plus the parent-relative rotations l of the leg bones. */
-  solve(side: 0 | 1, p: F32, q: F32, l: F32, hipYaw: number): void {
+  solve(side: Side, p: F32, q: F32, l: F32, hipYaw: number): void {
     const f = this.feet[side], m = LEG[side], ft = m.c, toe = ft + 1;
     // Hip joint from the pelvis, then the leg to the foot.
     qRot(p, m.a * 3, q, 0, OFF[m.a * 3]!, OFF[m.a * 3 + 1]!, OFF[m.a * 3 + 2]!);

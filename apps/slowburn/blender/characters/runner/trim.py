@@ -19,7 +19,7 @@ def _one(n, rig, bone):
 def cuff_part(rig, s):
     """Turned-back cuff: comes out of the sleeve, folds over a thick edge and flares back up the forearm, with a split."""
     x = 1 if s == 'l' else -1
-    n = 20
+    n = 18
     P, sl = ct.ARMS[s]
     at = lambda v: np.array([np.interp(v, sl, P[:, k]) for k in range(3)])
     d = D.bone_dir('farm_' + s, (x, 0, 0))
@@ -115,30 +115,152 @@ def flap_part(rig, surf, W2):
     return Part('flap', V, F, Z.FLAP, W, 0, levels=2, curved=True, Q=Q, tag={'u': np.tile(np.linspace(0, 1, len(prof)), n + 1), 'v': np.repeat(np.linspace(0, 1, n + 1), len(prof))})
 
 
+# ---------------------------------------------------------------- storm yoke
+YOKE_JB, YOKE_JF, YOKE_R = 2, 3, 3          # rows above the armpit where it ends (back, front), rings down the sleeve
+
+
+def yoke_part(rig, c, surf, W2):
+    """A short storm cape: a second skin over the shoulders, sewn in at the neck, free below, so air gets out under its edge.
+    It borrows the coat's own quads there, which is why it bends with the arms exactly as the coat does."""
+    from . import coat_cage as cc
+    V0, F0 = c['V'], c['F']
+    sel, isl = [], []
+    k = cc.RA * cc.NC
+    for side, cutn, j0 in (('f', cc.NECK_F, cc.RA + YOKE_JF), ('b', cc.NECK_B, cc.RA + YOKE_JB)):
+        for j in range(cc.RA, cc.RA + cc.RS):
+            for i in range(cc.NF):
+                if cc.NECK_I[0] <= i < cc.NECK_I[1] and j >= cc.RA + cc.RS - cutn:
+                    continue
+                if j >= j0:
+                    sel.append(k)
+                    isl.append(0 if side == 'b' else (1 if i < cc.NF // 2 else 2))
+                k += 1
+    R = cc.RS
+    for s in 'lr':
+        a, _ = c['faces'][s]
+        lo, hi = (cc.NS + YOKE_JB, 10 + R - YOKE_JF) if s == 'l' else (cc.NS + YOKE_JF, 10 + R - YOKE_JB)
+        for r in range(YOKE_R):
+            for q in range(lo, hi):
+                sel.append(a + r * 16 + q)
+                back = q < 10 if s == 'l' else q >= 10
+                isl.append(0 if back else (2 if s == 'l' else 1))
+    F = F0[sel]
+    isl = np.array(isl)
+    V, F, used = M.compact(V0, F)
+    Q = V
+    e, n = M.edges(F)
+    be = e[n == 1]
+    nx = {}
+    for a, b in be.tolist():
+        nx.setdefault(a, []).append(b)
+        nx.setdefault(b, []).append(a)
+    neck = set(np.nonzero(np.isin(used, c['neck']))[0].tolist())
+    # the free edge: one open run from the left front of the neck round both shoulders and the back
+    ends = [v for v in nx if v in neck and any(w not in neck for w in nx[v])]
+    st = max(ends, key=lambda v: Q[v][0] + Q[v][2])
+    run, prev = [st], None
+    while True:
+        o = [w for w in nx[run[-1]] if w != prev and not (run[-1] in neck and w in neck)]
+        if not o:
+            break
+        prev = run[-1]
+        run.append(o[0])
+        if o[0] in neck:
+            break
+    run = np.array(run)
+    d, _ = M.polyline_distance(Q, Q[run])
+    up = M.smoothstep(.0, .035, np.abs(Q[:, 1] - 1.53))
+    h = (.0048 + .0062 * np.exp(-(d / .030) ** 1.5)) * (.45 + .55 * up)
+    lv = 2
+    S, Fh, _ = M.subdivide(F, len(V), lv)
+    C2, _, _ = M.catmull_clark(F, len(V), lv)
+    P, N = surf.lift(Q, h)
+    Ph, Nh = surf.lift(C2 @ Q, S @ h)
+    # its own slow undulation along the free edge
+    rng = np.random.default_rng(6)
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[run], axis=0), axis=1))]
+    ph = rng.uniform(0, 6.28, 4)
+    wav = lambda q: (lambda ds: .0032 * np.exp(-(ds[0] / .032) ** 2) * (np.sin(ds[1] * 41 + ph[0]) + .7 * np.sin(ds[1] * 23 + ph[1])))(M.polyline_distance(q, Q[run]))
+    P = P + N * np.maximum(wav(Q), -.0022)[:, None]
+    Ph = Ph + Nh * np.maximum(wav(C2 @ Q), -.0022)[:, None]
+    m = len(V)
+    out = np.gradient(P[run], axis=0)
+    out = np.cross(out, N[run])
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    c0 = P.mean(0)
+    if np.sum(out * (P[run] - np.array([0, 1.50, -.02]))) < 0:
+        out = -out
+    r1 = P[run] - N[run] * .0018 + out * .0018
+    r2 = P[run] - N[run] * .0036
+    Qi = sdf.project(ct.FIELD, Q[run] - out * .020, 3)          # the underside follows the coat, not a tangent
+    r3, _ = surf.lift(Qi, .0012)
+    VV = np.concatenate([P, r1, r2, r3])
+    E = []
+    n1 = len(run)
+    for a in range(3):
+        A = run if a == 0 else m + (a - 1) * n1 + np.arange(n1)
+        B = m + a * n1 + np.arange(n1)
+        for i in range(n1 - 1):
+            E.append([A[i], A[i + 1], B[i + 1], B[i]])
+    E = np.array(E)
+    fn = M.face_normals(VV, E[:n1 - 1])
+    if np.sum(fn * out[:-1]) < 0:
+        E = M.flip(E)
+    FF = np.concatenate([F, E])
+    # edge strips stay with the piece they hang on
+    fe = {}
+    for fi, f in enumerate(F.tolist()):
+        for a in range(4):
+            fe[(min(f[a], f[(a + 1) % 4]), max(f[a], f[(a + 1) % 4]))] = fi
+    es = np.array([isl[fe[(min(a, b), max(a, b))]] for a, b in zip(run[:-1], run[1:])])
+    I = np.r_[isl, es, es, es]
+    zone = np.r_[np.full(len(F), Z.CAPE), np.full(2 * (n1 - 1), Z.CAPE), np.full(n1 - 1, Z.LINING)]
+    QQ = np.concatenate([Q, Q[run], Q[run], Q[run]])
+    W = surf.carry(Q, W2)
+    WW = np.concatenate([W, W[run], W[run], W[run]])
+    S2, F2, _ = M.subdivide(FF, len(VV), lv)
+    HV = S2 @ VV
+    lab = S2 @ np.r_[np.zeros(m), np.ones(3 * n1)]
+    from scipy.spatial import cKDTree
+    dd, mm = cKDTree(S @ Q).query(S2 @ QQ)
+    on = (lab < 1e-9) & (dd < 1e-7)
+    HV[on] = Ph[mm[on]]
+    p = Part('yoke', VV, FF, zone, WW, I, HV=HV, levels=lv, Q=QQ, tag={'edge': np.r_[np.zeros(m), np.ones(n1), np.full(2 * n1, 2.0)]})
+    p.edge, p.faces = Q[run], np.array(sel)
+    fine = cKDTree(S @ Q)
+    fh = S @ h
+
+    def over(q):
+        """How far things that lie on the shoulders must rise to clear the yoke."""
+        d_, i = fine.query(q)
+        return np.where(d_ < .014, fh[i] + .0012, 0)
+    p.over = over
+    return p
+
+
 # ---------------------------------------------------------------- front hem
 def peplum_part(rig):
-    """What is left of the coat front below the belt: two short overlapping points."""
-    out = []
-    for k, (a0, a1, h0, h1, lift) in enumerate([(-34, 8, .912, .886, .0062), (-3, 34, .905, .925, .0010)]):
-        nu, nv = 5, 3
-        U, W = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
-        hem = h0 + (h1 - h0) * U - .006 * np.sin(np.pi * U) + .016 * np.maximum(0, 1 - (1 - U if k == 0 else U) / .22) ** 2
-        y = tl.TOP + (hem - tl.TOP) * W
-        P = tl.ring_point(a0 + (a1 - a0) * U, y, lift + .004 * W * np.sin(U * 5 + k))
-        V = P.reshape(-1, 3)
-        F = M.orient(V, M.grid(nu + 1, nv + 1), (0, .95, -.05))
-        n = M.normals(V, F)
-        In = V - n * .0042
-        g = lambda i, j: i * (nv + 1) + j
-        loop = [g(0, j) for j in range(nv + 1)] + [g(i, nv) for i in range(1, nu + 1)] + [g(nu, j) for j in range(nv - 1, -1, -1)]
-        m = len(V)
-        E = np.array([[loop[q], loop[q + 1], loop[q + 1] + m, loop[q] + m] for q in range(len(loop) - 1)])
-        VV = np.concatenate([V, In])
-        c = V.mean(0)
-        if np.sum(M.face_normals(VV, E) * (VV[E].mean(1) - c)) < 0:
-            E = M.flip(E)
-        FF = np.concatenate([F, E, M.flip(F) + m])
-        zone = np.r_[np.full(len(F) + len(E), Z.SHELL), np.full(len(F), Z.LINING)]
-        out.append(Part(f'peplum{k}', VV, FF, zone, _one(len(VV), rig, 'hips'), np.r_[np.zeros(len(F) + len(E), int), np.ones(len(F), int)], levels=2,
-                        tag={'u': np.tile(U.ravel(), 2), 'v': np.tile(W.ravel(), 2)}))
-    return out
+    """What is left of the coat front below the waist: one short hem cut to an off-centre point."""
+    nu, nv = 8, 3
+    A = np.array([-36, -26, -15, -7, 1, 9, 18, 27, 36.0])
+    hem = np.interp(A, [-36, -7, 36], [.902, .868, .930])
+    U, W = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
+    y = tl.TOP + (hem[:, None] - tl.TOP) * W
+    P = tl.ring_point(np.repeat(A[:, None], nv + 1, 1), y, -.0005 + .0035 * W * np.sin(U * 7 + .6))
+    V = P.reshape(-1, 3)
+    F = M.orient(V, M.grid(nu + 1, nv + 1), (0, .95, -.05))
+    n = M.normals(V, F)
+    In = V - n * .0042
+    g = lambda i, j: i * (nv + 1) + j
+    loop = [g(0, j) for j in range(nv + 1)] + [g(i, nv) for i in range(1, nu + 1)] + [g(nu, j) for j in range(nv - 1, -1, -1)]
+    m = len(V)
+    E = np.array([[loop[q], loop[q + 1], loop[q + 1] + m, loop[q] + m] for q in range(len(loop) - 1)])
+    VV = np.concatenate([V, In])
+    if np.sum(M.face_normals(VV, E) * (VV[E].mean(1) - V.mean(0))) < 0:
+        E = M.flip(E)
+    FF = np.concatenate([F, E, M.flip(F) + m])
+    zone = np.r_[np.full(len(F) + len(E), Z.SHELL), np.full(len(F), Z.LINING)]
+    p = Part('peplum', VV, FF, zone, _one(len(VV), rig, 'hips'), np.r_[np.zeros(len(F) + len(E), int), np.ones(len(F), int)], levels=2,
+             tag={'u': np.tile(U.ravel(), 2), 'v': np.tile(W.ravel(), 2)})
+    p.hem = P[:, -1]
+    return [p]

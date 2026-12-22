@@ -1,7 +1,7 @@
 """The ramp, the gate and the landing pad: 28 m of black deck in the rain, a rail to fold over, a net to land in, a long way down."""
 import math
 
-from .base import APRON, COAL, CX, CY, G, INK, L, NET, PAD, PALE, R, SLATE, STEEL, WHITE, YELLOW, bar, clip, girder, hazard, lettering, louvre, np, oct_planes, octagon, paint, plate, rail, side, tube_light
+from .base import APRON, COAL, CX, CY, G, INK, L, NET, PAD, PALE, R, SLATE, STEEL, WHITE, YELLOW, bar, clip, girder, hazard, lettering, louvre, np, oct_planes, octagon, paint, paint_on, plate, rail, side
 
 RW, RY0, RY1 = 3.0, -1.0, 6.0  # half width of the ramp, foot and head
 RAIL = 1.0
@@ -33,8 +33,7 @@ def ramp():
                 w = 1.5 - 0.1 * i
                 for s in (-1, 1):
                     q = [(0, 0.0), (s * w, -0.75), (s * w, -0.42), (0, 0.33)]
-                    from .base import face_plate
-                    face_plate(q, 0.003, 0, mat='plaster', tint=YELLOW, lm=0.3, shadow=False, wet=0.7)
+                    paint_on([(q, [])], tint=YELLOW, wet=0.7)
         # what carries it: two girders over the drop
         for x in (-2.2, 0, 2.2):
             L.sweep(G.rect(0.22, 0.4), [(x, 0.1, z(0.1) - 0.34), (x, RY1, PAD - 0.6)], 0.01, tint=COAL, up=(0, 0, 1), lm=0.3)
@@ -128,11 +127,11 @@ def paintwork(inner):
     for k in range(8):
         k1 = (k + 1) % 8
         plate([b[k], a[k], a[k1], b[k1]], z, 0.004, 0, mat='plaster', tint=YELLOW, shadow=False, lm=0.4, wet=0.8)
-    words = {6: 'BY APPOINTMENT ONLY', 4: 'MIND THE EDGE', 0: 'MIND THE EDGE', 2: '7 TONNES. NO EXCEPTIONS.'}
-    for k, t in words.items():
+    # the tops of the letters point away from the middle, except at the ramp, where people come in
+    for k, turn, t in ((6, 0, 'BY APPOINTMENT ONLY'), (2, 0, '7 TONNES. NO EXCEPTIONS.'), (0, -90, 'MIND THE EDGE'), (4, 90, 'MIND THE EDGE')):
         n = math.radians(k * 45)
-        r = inner - 1.55
-        lettering(t, (CX + r * math.cos(n), CY + r * math.sin(n), PAD - 0.002), 0.62, (-90, 0, k * 45 - 270), wet=0.8, col=WHITE)
+        r = inner - (1.5 if k == 6 else 1.9)
+        lettering(t, (CX + r * math.cos(n), CY + r * math.sin(n), PAD), 0.62, (-90, 0, turn), wet=0.8, col=WHITE)
 
 
 def fascia():

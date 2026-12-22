@@ -16,6 +16,8 @@ export class Squad {
   maxShooters = 3;
   maxSwingers = 2;
   living = 0;
+  /** How many of the next to notice the Runner shoot first and find cover later. */
+  openers = 0;
   /** Bursts so far in this fight: the first couple are only a warning. */
   warned = 0;
   /** World seconds since anyone last had eyes on the Runner. */
@@ -34,6 +36,7 @@ export class Squad {
     this.shooters = this.swingers = this.warned = 0;
     this.beatT = this.gap = this.callT = this.fewT = this.unseen = 0;
     this.flankT = CFG.squad.flankEvery * 0.6;
+    this.openers = CFG.squad.openers;
   }
 
   update(c: Ctx): void {
@@ -43,12 +46,13 @@ export class Squad {
     this.flankT -= dt;
     this.beatT -= dt;
     this.unseen += dt;
-    let n = 0, x = 0, z = 0, shoot = 0, swing = 0;
+    let n = 0, x = 0, z = 0, shoot = 0, swing = 0, boss = false;
     for (const f of foes) {
       if (!f.present || !f.alive) continue;
       n++;
       const dx = f.pos.x - hero.pos.x, dz = f.pos.z - hero.pos.z, d = Math.hypot(dx, dz) || 1;
       x += dx / d; z += dz / d;
+      if (f.type === 'boss') boss = true;
       if (f.token === 1) shoot++;
       if (f.token === 2) swing++;
       if (f.sees) this.unseen = 0;
@@ -62,6 +66,7 @@ export class Squad {
 
     if (this.beatT <= 0) this.nextBeat(c);
     this.maxShooters = Math.max(1, Math.round(atDifficulty(CFG.difficulty.shooters, c.difficulty)) - (this.beat === 'breathe' ? S.breatheTokens : 0));
+    if (boss) this.maxShooters = Math.min(this.maxShooters, S.withBoss); // it is his show
     this.maxSwingers = Math.max(1, Math.round(atDifficulty(CFG.difficulty.swingers, c.difficulty)));
 
     // The last couple stop hiding and come looking: nobody enjoys a game of hide and seek.

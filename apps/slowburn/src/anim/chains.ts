@@ -198,7 +198,7 @@ export class Chains {
           }
         }
         const ih = 1 / h;
-        for (const c of L) for (let k = 1; k < c.n; k++) { const i = (c.at + k) * 3; for (let d = 0; d < 3; d++) V[i + d] = (X[i + d]! - O[i + d]!) * ih * damp; }
+        for (let ci = 0; ci < L.length; ci++) { const c = L[ci]!; for (let i = (c.at + 1) * 3; i < (c.at + c.n) * 3; i++) V[i] = (X[i]! - O[i]!) * ih * damp; }
       }
     }
     // Joints to bones: along the chain, and turned with the neighbours so the cloth faces the right way.

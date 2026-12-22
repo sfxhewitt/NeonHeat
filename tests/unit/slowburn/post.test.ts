@@ -136,6 +136,7 @@ describe('Slowburn timeline', () => {
     expect(t.mask).toBe(0);
     t.update(rise(1 / 60), 0.6, 1 / 60);
     expect(t.front).toBeGreaterThan(0.8);
+    expect(t.ringPower).toBeGreaterThan(0.8);
     let r = 0;
     for (let i = 2; i < 24; i++) {
       t.update(rise(i / 60), 0.16, 1 / 60);
@@ -150,22 +151,57 @@ describe('Slowburn timeline', () => {
     expect(t.kick).toBe(0);
   });
 
-  it('draws a breath in during the near-freeze, then snaps out hard', () => {
+  it('draws a breath in during the near-freeze, then snaps: one punch, all calm after 80 ms', () => {
     const t = new BurnTimeline(postConfig.burn);
     t.update(0, 1, 1 / 60);
     run(t, rise, 1);
     expect(t.pinch).toBe(0);
     t.update(1, 0.035, 1 / 60);
     expect(t.pinch).toBeGreaterThan(0.5);
-    t.update(0.83, 0.3, 1 / 60);
+    let b = Math.exp(-11 / 60);
+    t.update(b, 0.3, 1 / 60);
     expect(t.on).toBe(false);
-    expect(t.flash).toBeGreaterThan(0.8);
-    expect(t.zoom).toBeGreaterThan(0.8);
-    for (let i = 0; i < 4; i++) t.update(0.83 * 0.83 ** (i + 1), 1, 1 / 60);
-    expect(t.mask, 'the look is gone 70 ms after time comes back').toBe(0);
-    run(t, () => 0, 0.5);
-    expect(t.zoom).toBeLessThan(0.01);
-    expect(t.snapFront).toBe(0);
+    expect(t.out).toBe(true);
+    expect(t.punch).toBeGreaterThan(0.9);
+    expect(t.front, 'no front, so no veil of light on the way out').toBe(0);
+    expect(t.kick).toBe(0);
+    for (let i = 1; i <= 5; i++) {
+      b *= Math.exp(-11 / 60);
+      t.update(b, 1, 1 / 60);
+      if (i === 2) expect(t.mask, 'the grade is back two frames later').toBeLessThan(0.05);
+    }
+    expect(t.punch).toBe(0);
+    expect(t.rim).toBe(0);
+    run(t, () => 0, 0.2);
+    expect(t.ringPower).toBe(0);
+  });
+
+  it('catches up when renders are skipped, instead of starting the show late', () => {
+    // 0.12 s after the snap, seen for the first time: the punch is over, the ring has all but left.
+    const out = new BurnTimeline(postConfig.burn);
+    out.update(1, 0.16, 1 / 60);
+    out.update(1, 0.16, 1 / 60);
+    out.update(Math.exp(-11 * 0.12), 0.9, 0.5);
+    expect(out.on).toBe(false);
+    expect(out.t).toBeGreaterThan(0.09);
+    expect(out.t).toBeLessThan(0.13);
+    expect(out.punch).toBe(0);
+    expect(out.rim).toBe(0);
+    // Switched on again long ago, unseen: settled, no ring.
+    out.update(1 - Math.exp(-9 * 1.1), 0.11, 1.6);
+    expect(out.ringPower).toBe(0);
+    expect(out.front).toBe(0);
+    expect(out.held).toBeGreaterThan(0.95);
+  });
+
+  it('keeps to the limits for what may bend and split', () => {
+    const b = postConfig.burn;
+    expect(postConfig.shock.bend).toBeLessThanOrEqual(0.015);
+    expect(postConfig.shock.split).toBeLessThanOrEqual(0.004);
+    expect(b.ringOutLook[0]).toBeLessThanOrEqual(0.015);
+    expect(b.rimKick[1] * 440, 'about 3 px on a 440 px high frame').toBeLessThanOrEqual(3);
+    expect(b.middle).toBeGreaterThanOrEqual(0.6);
+    expect(b.snapRim).toBeLessThanOrEqual(0.085);
   });
 
   it('survives being toggled quickly', () => {
@@ -175,7 +211,7 @@ describe('Slowburn timeline', () => {
       const up = Math.floor(i / 7) % 2 === 0;
       b += ((up ? 1 : 0) - b) * 0.14;
       t.update(b, up ? 0.16 : 1, i % 50 === 0 ? 0 : 1 / 60);
-      for (const v of [t.radius, t.mask, t.front, t.snapFront, t.pinch, t.zoom, t.kick, t.flash, t.held, t.breath]) expect(Number.isFinite(v)).toBe(true);
+      for (const v of [t.radius, t.mask, t.front, t.ring, t.ringPower, t.pinch, t.kick, t.punch, t.rim, t.held, t.breath]) expect(Number.isFinite(v)).toBe(true);
     }
   });
 });

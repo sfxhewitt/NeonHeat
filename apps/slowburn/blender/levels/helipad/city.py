@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from .base import CX, G, L, color, quads
+from .base import CX, G, L, color, mats, quads
 
 rng = random.Random(4107)
 MID = np.array([CX, 14.0])
@@ -114,7 +114,7 @@ class Tower:
             self.half.add([o, o + self.u * 0.35, o + self.u * 0.35 + (0, 0, 0.3), o + (0, 0, 0.3)], WARM, 5.0)
 
     def windows(self, n, u, o, fw, z0, z1):
-        fh, bay = {3: (3.5, 1.9), 2: (3.6, 2.4), 1: (4.2, 3.0), 0: (5.4, 4.4)}[self.near]
+        fh, bay = {3: (3.2, 1.45), 2: (3.3, 1.9), 1: (3.9, 2.7), 0: (5.0, 4.0)}[self.near]
         cols = max(2, int((fw - 1.2) / bay))
         x0 = (fw - cols * bay) / 2
         rows = int((z1 - max(z0, {3: -60, 2: -46, 1: -34, 0: -30}[self.near]) - 2.2) / fh)
@@ -130,7 +130,7 @@ class Tower:
                 on = c < cols and rng.random() < busy
                 if on and run is None:
                     run = c
-                if run is not None and (not on or self.mode == 'flats' or c - run > 5):
+                if run is not None and (not on or self.mode == 'flats' or c - run > 6):
                     e = c if not on else c + 1
                     if e > run:
                         p = o + u * (x0 + run * bay + (bay - gw) / 2) + np.array([0, 0, z])
@@ -158,8 +158,7 @@ class Tower:
 
     def mark(self, shape, col, size, z, k=3.2):
         """One of the city's four signs, as big as a block of flats, on the face that looks at us."""
-        best = max(self.faces(self.w, self.d), key=lambda f: float(np.r_[MID, 0] @ f[0] - self.c @ f[0]) / np.linalg.norm(np.r_[MID, 0] - self.c))
-        n, u, fw, off = best
+        n, u, fw, off = self.front()
         o = self.c + n * (off + 0.6) + (0, 0, z)
         s = size / 2
         k_ = {'circle': 20, 'triangle': 3, 'square': 4, 'diamond': 4}[shape]
@@ -170,6 +169,28 @@ class Tower:
         for t0, t1 in zip(a, a[1:]):
             self.half.add([P(r1, t0), P(r1, t1), P(r1 * 0.78, t1), P(r1 * 0.78, t0)], color(col), k)
         return self
+
+
+    def advert(self, region, w, z, k=2.4):
+        """A picture from the signage atlas the size of a tennis court. z = its middle."""
+        if region not in mats.atlas()[0]:
+            return self
+        r = mats.atlas()[0][region]
+        h = w * r.get('h', 1) / r.get('w', 1)
+        n, u, fw, off = self.front()
+        o = self.c + n * (off + 0.7) + np.array([0, 0, z])
+        u0, v0, u1, v1 = L.region(region)
+        P = lambda a, b, d=0.0: o + u * a + np.array([0, 0, b]) + n * d
+        b = w / 2 + 0.45
+        t = h / 2 + 0.45
+        self.half.add([P(-b, -t, -0.1), P(b, -t, -0.1), P(b, t, -0.1), P(-b, t, -0.1)], SKIN * 0.3, 0.05)
+        self.half.add([P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2)], (1, 1, 1), k, 6, None, np.array([(u0, v1), (u1, v1), (u1, v0), (u0, v0)], float))
+        return self
+
+    def front(self):
+        """The face turned most towards us."""
+        to = np.r_[MID, 0] - self.c
+        return max(self.faces(self.w, self.d), key=lambda f: float(to @ f[0]))
 
 
 def polar(deg, dist):
@@ -190,8 +211,8 @@ def build():
         return Tower(x, y, w, d, top, **kw)
 
     # ---- the ones that were placed by hand, for the pictures
-    put(136, 57, 17, 20, 33, turn=8, mode='dark', near=3, tone=COOL, lit=0.16, spine=color('cyan')).mast(9)                     # left of the ramp view
-    put(47, 66, 13, 16, 21, turn=-14, mode='office', near=3, tone=SOFT, crown=color('warm')).beacon()                            # right of it: a pair ...
+    put(136, 57, 17, 20, 33, turn=8, mode='dark', near=3, tone=COOL, lit=0.16, spine=color('cyan')).advert('screen_air', 7.5, 4.0).mast(9)   # left of the ramp view
+    put(47, 66, 13, 16, 21, turn=-14, mode='office', near=3, tone=SOFT, crown=color('warm')).advert('sign_capsule', 5.2, 8.5, 2.0).beacon()   # right of it: a pair ...
     put(39, 70, 13, 16, 15, turn=-14, mode='office', near=3, tone=SOFT, crown=color('warm'))                                     # ... with a bridge
     x0, y0 = polar(47, 66)
     x1, y1 = polar(39, 70)
@@ -201,14 +222,16 @@ def build():
     put(63, 118, 15, 15, 24, turn=20, mode='grid', near=1, tone=COOL, crown=color('cyan')).mast(26)                             # the needle
     put(112, 122, 26, 18, 27, turn=4, mode='office', near=1, tone=COOL).mark('circle', 'magenta', 11, 17)
     put(196, 60, 18, 18, 19, turn=-10, mode='flats', near=3, tone=WARM, step=(0.7, 8)).mast(7)
-    put(166, 76, 22, 14, 4, turn=6, mode='office', near=2, tone=COOL).mark('diamond', 'cyan', 9, -4)
+    put(166, 76, 22, 14, 4, turn=6, mode='office', near=2, tone=COOL).advert('ad_softrain', 16, -1.5)
     put(225, 66, 16, 20, 26, turn=24, mode='grid', near=3, tone=COOL, crown=color('blue')).beacon()
-    put(258, 72, 24, 16, 13, turn=-6, mode='office', near=2, tone=SOFT, step=(0.6, 9)).beacon()
+    put(258, 72, 24, 16, 13, turn=-6, mode='office', near=2, tone=SOFT).advert('screen_noticed', 16, 5.0).beacon()
     put(281, 63, 15, 15, 30, turn=10, mode='flats', near=3, tone=WARM, spine=color('magenta')).mast(8)
-    put(304, 74, 20, 18, 8, turn=-22, mode='office', near=2, tone=COOL).mark('triangle', 'acid', 8, 0)
+    put(304, 74, 20, 18, 8, turn=-22, mode='office', near=2, tone=COOL).advert('ad_nightdrive', 15, 3.0)
     put(340, 62, 17, 17, 10, turn=16, mode='flats', near=3, tone=WARM, crown=color('red')).beacon()
     put(8, 68, 20, 15, -2, turn=-4, mode='office', near=2, tone=COOL).beacon()
-    put(22, 98, 24, 20, 19, turn=8, mode='grid', near=1, tone=SOFT).mark('circle', 'magenta', 9, 9)
+    put(22, 98, 24, 20, 19, turn=8, mode='grid', near=1, tone=SOFT).advert('screen_lips', 15, 11.0)
+    put(182, 92, 20, 16, 14, turn=-4, mode='office', near=1, tone=COOL).mark('diamond', 'cyan', 9, 7)
+    put(318, 104, 18, 18, 17, turn=12, mode='flats', near=1, tone=WARM).mark('triangle', 'acid', 8, 9)
 
     # ---- everybody else
     for layer, count, lo, hi in ((2, 30, 52, 86), (1, 64, 84, 120), (0, 96, 116, 158)):

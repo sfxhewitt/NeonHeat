@@ -67,6 +67,7 @@ export function createShared(dynamicLights: number) {
     uSkyHigh: u(new Vector4(0.004, 0.005, 0.012, 0)),
     uLamps: u(v4(6)),
     uGlowGain: u(CFG.body.propGlow),
+    uStruck: u(CFG.body.flash),
     tBones: u<Texture | null>(null),
     uRim: u(new Vector4(CFG.body.rim, CFG.body.rimWidth, CFG.body.rimFloor, CFG.body.wrap)),
     uBody: u(new Vector4(CFG.body.environment, CFG.body.lift, CFG.body.glint, CFG.body.coat)),

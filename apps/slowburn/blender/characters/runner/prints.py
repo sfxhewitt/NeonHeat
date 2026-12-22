@@ -94,3 +94,77 @@ def parcel_tag():
     _diamond(s, 410, 392 + 200, 66, 48)
     stamp = stamp.rotate(-11, center=(410, 592), resample=Image.BICUBIC)
     return ink, stamp
+
+
+def route_map(n=1200):
+    """Tiling courier map for the lining: tram-map geometry, one live route. Returns (all lines and names, the live route)."""
+    from math import hypot
+    r = np.random.default_rng(44)
+    im, hot = Image.new('L', (n, n), 0), Image.new('L', (n, n), 0)
+    g = n // 8
+    dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
+
+    def walk(x, y, d, steps, turn):
+        pts = [(x, y)]
+        for _ in range(steps):
+            if r.random() < turn:
+                d = (d + r.choice([-1, 1])) % 8
+            L = int(r.integers(1, 3))
+            x, y = x + dirs[d][0] * L, y + dirs[d][1] * L
+            pts.append((x, y))
+        return pts
+
+    def draw(img, pts, w, v, stops=True):
+        d = ImageDraw.Draw(img)
+        P = [(a * g + g // 2, b * g + g // 2) for a, b in pts]
+        for ox in range(-3, 4):
+            for oy in range(-3, 4):
+                Q = [(a + ox * n, b + oy * n) for a, b in P]
+                if max(q[0] for q in Q) < -60 or min(q[0] for q in Q) > n + 60 or max(q[1] for q in Q) < -60 or min(q[1] for q in Q) > n + 60:
+                    continue
+                d.line(Q, fill=v, width=w, joint='curve')
+                if stops:
+                    for a, b in Q:
+                        R = w * 1.35
+                        d.ellipse((a - R, b - R, a + R, b + R), fill=v)
+                        d.ellipse((a - R * .55, b - R * .55, a + R * .55, b + R * .55), fill=0)
+    for k in range(7):
+        draw(im, walk(int(r.integers(8)), int(r.integers(8)), int(r.integers(8)), 6, .55), int(r.choice([7, 9, 9])), int(r.choice([110, 135, 160])))
+    live = walk(1, 6, 7, 7, .6)
+    draw(im, live, 15, 0, False)
+    draw(hot, live, 12, 255)
+    d = ImageDraw.Draw(im)
+    names = ['LANTERN ROW', 'CHOIR LOFT', 'KUROGANE', 'NIGHT DESK', 'CANAL 9', 'RUSTMOUTH', 'COLD STORE', 'SAINTS STEPS', 'FOOTBRIDGE', 'PAPER YARD']
+    f = _f('SemiBold', 34)
+    for i, t in enumerate(names):
+        x, y = int(r.integers(8)) * g + g // 2 + 26, int(i * 8 / 10) * g + g // 2 - 46
+        if x + d.textlength(t, font=f) > n - 6:
+            x = n - 10 - int(d.textlength(t, font=f))
+        d.text((x, y), t, font=f, fill=185)
+    return im, hot
+
+
+def pack_marks():
+    """Lid artwork: maker's wordmark (upper left) and a spec block (lower right)."""
+    a = Image.new('L', (760, 220), 0)
+    d = ImageDraw.Draw(a)
+    _diamond(d, 62, 108, 78, 58, 255, .60)
+    _diamond(d, 62, 108, 24, 18)
+    _text(d, (150, 14), 'VEY CITY', _f('Black', 98), track=4)
+    _text(d, (154, 122), 'COURIERS', _f('Medium', 68), track=14)
+    b = Image.new('L', (820, 330), 0)
+    d = ImageDraw.Draw(b)
+    _text(d, (6, -34), '31', _f('Black', 210), track=-4)
+    x0 = 300
+    _text(d, (x0, 8), 'HARD CASE  9 KG MAX', _f('mono', 34), 235)
+    _text(d, (x0, 54), 'DROP TESTED: REPEATEDLY', _f('mono', 34), 235)
+    _text(d, (x0, 100), 'IF FOUND, KEEP RUNNING', _f('mono', 34), 235)
+    d.rectangle((6, 206, 814, 212), fill=255)
+    r = np.random.default_rng(9)
+    x = 8
+    while x < 540:
+        w = int(r.integers(3, 12))
+        d.rectangle((x, 232, x + w, 318), fill=255)
+        x += w + int(r.integers(4, 11))
+    _text(d, (572, 238), 'V/C-31-07', _f('mono', 40), 235)
+    return a, b

@@ -148,8 +148,10 @@ function reseed(n = 3): void {
   for (let i = 0; i < n; i++) foes.push({ x: 520 + i * 92 + r.range(-10, 10), y: 296 + (i % 2) * 18, s: 116 + (i % 2) * 26, hue: bg === 'bright' ? '#ff3b4e' : '#e6ff2b', vx: 0, vy: 0, spin: 0, a: 0, down: 0, hp: 3 });
 }
 
+/** What the live loop has received so far: tests with real touches read this. */
+const seen = { move: 0, yaw: 0, pitch: 0, taps: 0, paint: 0, slow: 0, dive: 0, next: 0, slot: 0, pause: 0, frames: 0 };
 const lab = {
-  ready: false, ui, input, bus, hud, foes, pop, at,
+  ready: false, ui, input, bus, hud, foes, pop, at, seen,
   step(sec: number): void {
     const n = Math.max(1, Math.round(sec * 60));
     for (let i = 0; i < n; i++) { input.sample(1 / 60); ui.hud(hud, 1 / 60); }
@@ -208,6 +210,9 @@ function loop(now: number): void {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60);
   last = now;
   const f = input.sample(dt);
+  const push = Math.hypot(f.moveX, f.moveY);
+  seen.frames++; seen.move = Math.max(seen.move, push); seen.yaw += f.lookYaw; seen.pitch += f.lookPitch; seen.taps += f.taps.length; seen.paint += f.paint ? 1 : 0;
+  seen.slow += f.slowburn ? 1 : 0; seen.dive += f.slowburn && push > 0.3 ? 1 : 0; seen.next += f.nextWeapon ? 1 : 0; seen.slot = f.slot || seen.slot; seen.pause += f.pause ? 1 : 0;
   if (ui.screen === 'hud') {
     if (f.pause) ui.show('pause', { level: 'lantern' });
     if (f.slowburn) { hud.slowOn = !hud.slowOn && hud.burn > 0.12; bus.emit('slowburn', { on: hud.slowOn, dive: Math.hypot(f.moveX, f.moveY) > 0.3, pos: at(0, 0) }); }

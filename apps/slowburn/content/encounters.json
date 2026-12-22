@@ -8,6 +8,7 @@
     "keep": 25, "dissolve": 1.3, "rush": 0.45, "offscreenAngle": 1.02, "minAge": 2.5, "voidDepth": 7
   },
   "retryGrace": 0.4,
+  "retryEase": { "step": 0.15, "most": 0.45 },
   "heatwave": {
     "title": "Heatwave",
     "firstDelay": 1.6,

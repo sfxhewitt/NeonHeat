@@ -254,9 +254,9 @@ export class Fx implements FxApi {
       this.from.copy(e.pos);
       this.along.copy(e.dir).setY(0).normalize();
       this.diveAt = this.env.now;
-      this.lastTrail.copy(e.pos);
+      this.lastTrail.copy(e.pos).setY(e.pos.y + 0.8);
       this.dustOf('concrete');
-      this.burst.at(_p.copy(e.pos).setY(e.pos.y + 0.75), UP, this.along);
+      this.burst.at(_p.copy(e.pos).setY(e.pos.y + 0.12), UP, this.along);
       this.burst.play('diveStart');
     });
     on('land', (e) => {
@@ -288,8 +288,9 @@ export class Fx implements FxApi {
     });
     on('nearMiss', (e) => this.burst.at(e.pos, null, e.dir).play('near'));
     on('heroHurt', (e) => {
-      if (!this.hero) return;
-      this.burst.at(this.hero, _n.copy(e.dir).negate(), e.dir).play('hurt', clamp(e.amount / 14, 0.5, 1.4));
+      const c = this.chest;
+      if (!c) return;
+      this.burst.at(c, _n.copy(e.dir).negate(), e.dir).play('hurt', clamp(e.amount / 14, 0.5, 1.4));
     });
     on('enemyAlert', (e) => void this.factionOf.set(e.id, cfg.factions[e.faction]!));
     on('enemyDown', (e) => {
@@ -461,11 +462,17 @@ export class Fx implements FxApi {
     }
   }
 
-  /** Motes and lines along the dive. With `hero` set they follow the Runner, else the arc of an ordinary dive. */
+  /** Where the Runner's chest is, if anybody told us. */
+  private get chest(): Vector3 | null {
+    return this.hero ?? (this.render.look as { hero?: Vector3 | null }).hero ?? null;
+  }
+
+  /** Torn air, hair-thin streaks and shed water along the dive: on the Runner's real path, else on that of an ordinary dive. */
   private trailDive(): void {
     const t = this.env.now - this.diveAt;
     if (t < 0 || t > 0.42) return;
-    if (this.hero) _p.copy(this.hero);
+    const chest = this.chest;
+    if (chest) _p.copy(chest);
     else {
       // The Runner is quicker than the world while it burns.
       const own = t * (1 + 1.8 * this.env.burn);
@@ -473,9 +480,17 @@ export class Fx implements FxApi {
       _p.copy(this.from).addScaledVector(this.along, own * 7.2);
       _p.y += 0.8 + 2.6 * own - 3.6 * own * own;
     }
-    if (_p.distanceToSquared(this.lastTrail) < 0.05) return;
+    const gone = _p.distanceTo(this.lastTrail);
+    if (gone < 0.22 || gone > 2) {
+      if (gone > 2) this.lastTrail.copy(_p);
+      return;
+    }
+    _d.subVectors(_p, this.lastTrail).divideScalar(gone);
     this.lastTrail.copy(_p);
-    this.burst.at(_p, UP, this.along).play('diveTrail');
+    this.burst.at(_p, UP, _d);
+    this.burst.carry.copy(_d).multiplyScalar(1.1);
+    this.burst.play('diveTrail');
+    this.burst.carry.set(0, 0, 0);
   }
 
   private addPickup(kind: string, p: Vector3): void {

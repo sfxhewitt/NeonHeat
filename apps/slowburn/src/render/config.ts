@@ -35,7 +35,7 @@ interface Config {
   mirror: { strength: number; distortion: number; levels: number; clip: number };
   ground: { size: number; ahead: number; strength: number };
   shadow: { softness: number; directionalSoftness: number; margin: number; bias: [number, number] };
-  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number };
+  body: { environment: number; lift: number; glint: number; coat: number; rim: number; rimWidth: number; rimFloor: number; wrap: number; propGlow: number; propLight: number; lod: [number, number]; flash: number };
   env: { size: number; blend: number };
   neonLoss: number;
   looseLayers: string[];

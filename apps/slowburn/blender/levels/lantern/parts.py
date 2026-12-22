@@ -8,13 +8,8 @@ from nhkit.mats import color
 
 DARK, STEEL, IRON = '#15171d', '#262a34', '#3a3f4a'
 RUST, TEAL, WINE, CREAM, SOOT = '#6b3f2a', '#23484c', '#5e1a28', '#d9cdb8', '#2a2c36'
-PAPER, BULB, TUBE = '#ff7a3c', '#ffb466', '#d6ecff'
+PAPER, BULB, TUBE = '#ff8a48', '#ffb466', '#d6ecff'
 RED = '#ff4a24'
-SIZE = {'sign_noodle': (2.45, .875), 'sign_noodle_v': (.5, 1.69), 'menu_noodle': (.9, .84), 'sign_tea': (1.6, .88), 'sign_pharmacy': (1.6, .72),
-        'sign_repair': (1.92, .64), 'sign_pawn': (1.5, .79), 'sign_karaoke': (1.92, .96), 'sign_capsule': (.8, 1.76), 'sign_laundry': (1.05, 1.05),
-        'sign_open': (.62, .34), 'way_row': (2.1, .444), 'way_out': (.95, .4), 'arrow_neon': (.8, .52), 'icon_stairs': (.36, .36), 'arrow_paint': (1.0, 2.0),
-        'poster_seraphine': (.6, .85), 'poster_seraphine_2': (.6, .85), 'poster_rent': (.6, .85), 'poster_drone': (.42, .56), 'poster_kurogane': (.6, .85),
-        'poster_batteries': (.6, .85), 'poster_freshcoat': (.6, .77), 'poster_mercy': (.55, .72), 'poster_lantern': (.55, .76), 'poster_wall': (1.5, 1.02), 'poster_scraps': (.75, .48)}
 POSTERS = ('poster_seraphine', 'poster_rent', 'poster_drone', 'poster_batteries', 'poster_mercy', 'poster_lantern', 'poster_freshcoat', 'poster_kurogane', 'poster_seraphine_2')
 
 
@@ -31,11 +26,15 @@ def like(prefix):
 
 
 def size(name, k=1.0):
-    reg = mats.atlas()[0].get(name)
-    if reg and 'mw' in reg:
-        return reg['mw'] * k, reg['mh'] * k
-    w, h = SIZE.get(name, (.6, .6))
-    return w * k, h * k
+    reg = mats.atlas()[0].get(name) or {}
+    return reg.get('w', .6) * k, reg.get('h', .6) * k
+
+
+def toned(mat, tint):
+    """Read a colour as the paint we want to see and return what the texture must be multiplied by to get there.
+    Hue is kept when the texture is darker than the paint."""
+    want = color(tint) / np.maximum(mats.table()[mats.index(mat)]['mean'], 1e-3)
+    return want / max(1.0, float(want.max()))
 
 
 def sign(L, name, loc, k=1.0, rot=None, **kw):
@@ -45,7 +44,15 @@ def sign(L, name, loc, k=1.0, rot=None, **kw):
         L.sign_box(n, loc, *size(n, k), rot=rot, **kw)
 
 
-def paste(L, names, loc, k=1.0, rot=None, tint='#c9c4c0', spin=None, **kw):
+def screen(L, name, loc, w, rot=None, part=1.0, **kw):
+    """Picture that moves, w metres wide in its own proportions. part < 1 shows that much of a long strip."""
+    n = pick(name)
+    if n:
+        (a, b), r = size(n), L.region(n)
+        L.screen((r[0], r[1], r[0] + (r[2] - r[0]) * part, r[3]), loc, w, w * b / (a * part), rot=rot, **kw)
+
+
+def paste(L, names, loc, k=1.0, rot=None, tint='#e6e2de', spin=None, **kw):
     """Poster, sticker or stain."""
     n = pick(*((names,) if isinstance(names, str) else names))
     if n:
@@ -73,6 +80,11 @@ def disc(r, seg=20, inner=0.0):
         t = np.c_[j, k, np.full(seg, seg)]
     n = np.tile((0, -1.0, 0), (len(v), 1))
     return G.Geo(v, n, None, t, n)
+
+
+def turn(L, pts, loc=(0, 0, 0), rot=None, seg=20, smooth=60, **kw):
+    """Like L.lathe, for shapes whose profile should look round as well."""
+    return L.add(G.lathe(pts, seg, 0, smooth), loc, rot, **kw)
 
 
 def ring(L, loc, r, w=.05, d=.08, seg=24, **kw):
@@ -146,7 +158,7 @@ def fruit(L, loc, w, d, col, r=.045, seed=None):
 
 
 # ---------------------------------------------------------------- light
-def lantern(L, loc, k=1.0, light=1.6, drop=.14, wrap=None, col=PAPER, intensity=3.4, group=None, seg=12, rows=7, glow=False, tassel=True, sway=0.0):
+def lantern(L, loc, k=1.0, light=1.6, drop=.14, wrap=None, col='#ff9a4c', intensity=2.6, group=None, seg=12, rows=7, glow=False, tassel=True, sway=0.0):
     """Paper lantern hanging from loc. wrap = a picture from the atlas to print round it."""
     n = pick(wrap) if wrap and mats.atlas()[0] else None
     with L.at(loc, (sway, 0, L.rng.uniform(0, 360) if not n else 0)):
@@ -158,14 +170,17 @@ def lantern(L, loc, k=1.0, light=1.6, drop=.14, wrap=None, col=PAPER, intensity=
         prof = np.c_[r * (.6 + .4 * np.sin(np.pi * (.06 + .88 * t))), z0 + h * t]
         nid = L.new_neon()
         g = G.lathe(prof, seg, 0, 80)
+        q = np.clip((g.v[:, 2] - z0) / h, 0, 1)
+        glow_ = .22 + .78 * np.sin(np.pi * np.clip(q * .92 + .02, 0, 1)) ** 1.5
+        g.c[:, :3] *= np.c_[glow_, glow_ ** 1.7, glow_ ** 2.4]
         if n:
             u0, v0, u1, v1 = L.region(n)
             uv = np.c_[u0 + g.uv[:, 0] / g.uv[:, 0].max() * (u1 - u0), v1 - (g.v[:, 2] - z0) / h * (v1 - v0)]
-            L._emit(g, 'white', intensity, 'screen', group, nid, uv=uv)
+            L._emit(g, 'white', intensity * 1.15, 'screen', group, nid, uv=uv)
         else:
             L._emit(g, col, intensity, group=group, neon=nid)
-        L._shine(G.lathe([(r * .7, z0), (r, z0 + h / 2), (r * .7, z0 + h)], 5), col, light, group, 2 * r * h, nid)
-        L._level_light('point', (0, 0, z0 + h / 2), col, light, group, name='lantern', volumetric=glow, neon=nid)
+        L._shine(G.lathe([(r * .7, z0), (r, z0 + h / 2), (r * .7, z0 + h)], 5), PAPER, light, group, 2 * r * h, nid)
+        L._level_light('point', (0, 0, z0 + h / 2), PAPER, light, group, name='lantern', volumetric=glow, neon=nid)
         o = dict(mat='wood_dark', tint='#5a4a44', lm=.2, shadow=False)
         L.lathe([(r * .64, z0 + h - .01), (r * .64, z0 + h + .02 * k), (0, z0 + h + .02 * k)], seg=8, **o)
         L.lathe([(0, z0 - .015 * k), (r * .64, z0 - .015 * k), (r * .64, z0 + .012)], seg=8, **o)
@@ -189,7 +204,7 @@ def string(L, a, b, n=5, sag=.45, k=.95, light=2.0, wraps=True, glow=True, first
         f = (i + .5) / n * 24
         j = int(f)
         q = p[j] + (p[j + 1] - p[j]) * (f - j)
-        lantern(L, q, k * L.rng.uniform(.88, 1.12), light, .1, names[(i + first) % 6] if wraps else None, intensity=L.rng.uniform(2.9, 3.8), sway=L.rng.uniform(-5, 5))
+        lantern(L, q, k * L.rng.uniform(.88, 1.12), light, .1, names[(i + first) % 6] if wraps else None, intensity=L.rng.uniform(2.2, 3.0), sway=L.rng.uniform(-5, 5))
     if glow:
         halo(L, p[3] - (0, 0, .35), p[21] - (0, 0, .35), PAPER, light * n * .7)
 
@@ -199,7 +214,7 @@ def bulb(L, loc, drop=.4, light=1.8, col=BULB):
 
 
 # ---------------------------------------------------------------- cloth
-def cloth(L, loc, w, h, rot=None, tint='#b8b2a6', wave=.04, nu=4, nv=2, mat='velvet', wet=.5, **kw):
+def cloth(L, loc, w, h, rot=None, tint='#b8b2a6', wave=.04, nu=4, nv=2, mat='plaster', wet=.4, **kw):
     """Hanging piece of cloth, loc = middle of its top edge."""
     ph = L.rng.uniform(0, 6)
     kw.setdefault('lm', .4)
@@ -309,7 +324,7 @@ def stall(L, loc, rot=None, w=2.4, d=1.25, stripes=('#8a1d2c', '#d9cdb8'), high=
         o = dict(mat='metal_painted', tint=STEEL, lm=.35, wet=.4)
         boxes(L, [(x, -d, 0, .045, .045, high - .36) for x in (-w / 2, w / 2)] + [(x, -.06, 0, .045, .045, high) for x in (-w / 2, w / 2)] +
               [(x, -d / 2, high - .5, .035, d, .035) for x in (-w / 2, w / 2)] + [(0, -d, high - .42, w, .035, .035)], bevel=.006, **o)
-        L.awning((0, -.02, high), w + .35, d + .42, .42, stripes=stripes, stripe=.33)
+        L.awning((0, -.02, high), w + .35, d + .42, .42, stripes=stripes, stripe=.33, mat='plaster')
         y1, z1 = -(d + .46), high - .42
         L.hull([(x, y, z + s) for x in (-w / 2 - .17, w / 2 + .17) for y, z in ((-.02, high), (y1, z1)) for s in (-.05, .0)], 'fabric')
         yield L
@@ -319,9 +334,9 @@ def table(L, w, d=.8, h=.92, y=-.72, skirt='#4a1722', cover=True):
     """Trestle table with a cloth to the ground: low cover."""
     L.box((0, y, h - .04), (w, d, .04), mat='wood_dark', collide=None, wet=.3)
     k = max(6, int(w / .16))
-    L.sheet(lambda u, v: ((u - .5) * (w - .04), y - d / 2 + .015 - .016 * math.sin(u * k * 2.1) * v - .02 * v, (h - .03) * (1 - v) + .015), k, 1, .004, mat='velvet', tint=skirt, wet=.35, lm=.7)
+    L.sheet(lambda u, v: ((u - .5) * (w - .04), y - d / 2 + .015 - .016 * math.sin(u * k * 2.1) * v - .02 * v, (h - .03) * (1 - v) + .015), k, 1, .004, mat='plaster', tint=skirt, wet=.35, lm=.7)
     for x, r in ((-w / 2 + .02, 1), (w / 2 - .02, -1)):
-        L.sheet(lambda u, v: (x - r * .02 * v, y + (u - .5) * (d - .04) * r, (h - .03) * (1 - v) + .015), 3, 1, .004, mat='velvet', tint=skirt, wet=.35, lm=.6)
+        L.sheet(lambda u, v: (x - r * .02 * v, y + (u - .5) * (d - .04) * r, (h - .03) * (1 - v) + .015), 3, 1, .004, mat='plaster', tint=skirt, wet=.35, lm=.6)
     L.collider((0, y, 0), (w, d, max(h, 1.05)), surface='wood')
     if cover:
         for x, t in ((-w / 2 - .45, 5), (w / 2 + .45, -5)):
@@ -416,3 +431,21 @@ def bicycle_wheel(L, loc, r=.3, w=.09, rot=(0, 90, 0), spokes=6):
 def _q(w, h):
     from nhkit.level import _quad
     return _quad(w, h)
+
+
+def glow_disc_up(L, loc, r, col, intensity=2.0, light=.1, group=None, seg=16):
+    """Glowing disc facing the ceiling: burners, pools of light."""
+    with L.at(loc, (-90, 0, 0)):
+        glow_disc(L, (0, 0, 0), r, col, intensity, light, group, seg)
+
+
+def neon_word(L, text, loc, h, col, rot=None, weak=(), **kw):
+    """Neon lettering in which every letter is its own tube: shoot them out one by one. weak = indices that flicker by themselves."""
+    ws = [0.45 * h if c == ' ' else glyphs.stroke_text(c, h)[1] for c in text]
+    x = -(sum(ws) + .2 * h * (len(text) - 1)) / 2
+    with L.at(loc, rot):
+        for i, (c, w) in enumerate(zip(text, ws)):
+            if c != ' ':
+                L.neon_text(c, (x + w / 2, 0, 0), h, col, **{**kw, 'fx': 'flicker' if i in weak else 'steady'})
+            x += w + .2 * h
+    return -x * 2

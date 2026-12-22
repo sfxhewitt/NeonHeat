@@ -10,9 +10,9 @@ import type { Director } from './director';
 import type { Doors } from './doors';
 import type { Squad } from './squad';
 
-/** What a foe is doing. Shooters: move, hide, peek, aim, fire, hold, open. Rushers: stalk, rush, swing, back. The rest is the boss. */
+/** What a foe is doing. Shooters: move, dash (shooting on the way), hide, peek, aim, fire, hold, open. Rushers: stalk, rush, swing, back. The rest is the boss. */
 export type Act =
-  | 'spawn' | 'move' | 'hide' | 'peek' | 'aim' | 'fire' | 'hold' | 'open' | 'stalk' | 'rush' | 'swing' | 'back'
+  | 'spawn' | 'move' | 'dash' | 'hide' | 'peek' | 'aim' | 'fire' | 'hold' | 'open' | 'stalk' | 'rush' | 'swing' | 'back'
   | 'react' | 'stagger' | 'down' | 'getup' | 'idle' | 'fall'
   | 'sweep' | 'vent' | 'coil' | 'leap' | 'slam' | 'swipe' | 'call';
 export type Role = 'none' | 'flank' | 'push' | 'hunt';
@@ -194,6 +194,9 @@ export class Foe implements Enemy {
 
   /* down and out */
   downT = 0;
+  /** Height they were knocked down from, and damage already charged for hitting things on the way. */
+  downY = 0;
+  knocked = 0;
   deadT = 0;
   dying = 0;
   fades = false;

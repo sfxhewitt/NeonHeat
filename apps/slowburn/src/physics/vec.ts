@@ -1,6 +1,10 @@
 /** Quaternion and vector maths on flat arrays with offsets: no objects, no garbage. Quaternions are xyzw. */
 export type Arr = Float64Array | Float32Array | number[];
 
+/** Lengths without Math.hypot, which is slow and makes garbage. */
+export const len2 = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+export const len3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+
 export const qset = (o: Arr, oi: number, x: number, y: number, z: number, w: number): void => {
   o[oi] = x;
   o[oi + 1] = y;
@@ -47,7 +51,7 @@ export const qrotInv = (o: Arr, oi: number, q: Arr, qi: number, x: number, y: nu
   o[oi + 2] = z + qw * tz + qx * ty - qy * tx;
 };
 export const qnormalize = (q: Arr, i: number): void => {
-  const l = Math.hypot(q[i]!, q[i + 1]!, q[i + 2]!, q[i + 3]!);
+  const l = Math.sqrt(q[i]! ** 2 + q[i + 1]! ** 2 + q[i + 2]! ** 2 + q[i + 3]! ** 2);
   if (l > 1e-9) {
     const s = 1 / l;
     q[i] = q[i]! * s;
@@ -74,7 +78,7 @@ export const qfromTo = (o: Arr, oi: number, ax: number, ay: number, az: number, 
   if (w < 1e-5) {
     // Opposite: any perpendicular axis will do.
     const px = Math.abs(ax) < 0.7 ? 0 : -az, py = Math.abs(ax) < 0.7 ? az : 0, pz = Math.abs(ax) < 0.7 ? -ay : ax;
-    const l = Math.hypot(px, py, pz) || 1;
+    const l = len3(px, py, pz) || 1;
     qset(o, oi, px / l, py / l, pz / l, 0);
     return;
   }

@@ -116,11 +116,31 @@ export class Covers {
       v += c.rng.range(0, 0.3);
       if (v > s0) { b2 = b1; s2 = s1; b1 = b0; s1 = s0; b0 = i; s0 = v; } else if (v > s1) { b2 = b1; s2 = s1; b1 = i; s1 = v; } else if (v > s2) { b2 = i; s2 = v; }
     }
-    for (const i of [b0, b1, b2]) if (i >= 0) {
+    let best = -1, top = -9;
+    for (let n = 0; n < 3; n++) {
+      const i = n === 0 ? b0 : n === 1 ? b1 : b2;
+      if (i < 0) break;
       const s = this.list[i]!;
-      for (let k = 0; k < s.peeks.length; k++) if (this.peekSees(c, s, k)) return i;
+      for (let k = 0; k < s.peeks.length; k++) if (this.peekSees(c, s, k)) {
+        const v = (n === 0 ? s0 : n === 1 ? s1 : s2) + this.spectacle(c, s.peeks[k]!.x, s.peeks[k]!.y, s.peeks[k]!.z);
+        if (v > top) { top = v; best = i; }
+        break;
+      }
     }
-    return -1;
+    return best;
+  }
+
+  /**
+   * What happens to somebody who is shot standing there? They leave in a straight line away from the Runner: through a
+   * window is best, into the furniture is good, an open lane is fine, and flat against a wall is a waste of a good body.
+   */
+  private spectacle(c: Ctx, x: number, y: number, z: number): number {
+    const from = T.a.set(x, y + 1.15, z), dir = T.b.set(x - c.hero.pos.x, 0, z - c.hero.pos.z), S = CFG.squad.spectacle;
+    if (dir.lengthSq() < 0.01) return 0;
+    dir.normalize();
+    if (!c.physics.raycast(from, dir, 8, Mask.World, T.hit)) return S.lane;
+    const { ref, dist } = T.hit;
+    return ref.kind === 'glass' ? S.glass : ref.kind === 'prop' ? S.prop : dist > 3 ? S.wall : dist < 1.4 ? S.pinned : 0;
   }
 
   /** Others standing near, or heading for, a place. */
@@ -162,12 +182,16 @@ export class Covers {
       score[i] = v;
     }
     ranked.sort(byScore);
+    let found = 0, top = -1e9;
     for (const i of ranked) {
-      if (++tries > 6) break;
+      if (++tries > 7 || found >= 3) break;
       const s = spots[i]!;
-      if (sight(c, s.x, s.y + STAND, s.z)) { T.e.set(s.x, s.y, s.z); return true; }
+      if (!sight(c, s.x, s.y + STAND, s.z)) continue;
+      found++;
+      const v = score[i]! + this.spectacle(c, s.x, s.y, s.z);
+      if (v > top) { top = v; T.e.set(s.x, s.y, s.z); }
     }
-    return false;
+    return found > 0;
   }
 }
 const ranked: number[] = [];

@@ -31,8 +31,7 @@ def build():
     tb = cloth.table(body.torso, .86, 1.525, .008, [cloth.creases(.006, 4, 20, 2, lambda a, l: .35 + .65 * np.exp(-((l - 1.12) / .07) ** 2))]); t = cloth.cloth('suit_torso', tb, 18, [0, .12, .24, .36, .5, .66, .82, .94, 1], None if False else 'spine2', suit(lambda c: M.sm(1.0, 1.04, c.P[:, 1]) * M.sm(1.24, 1.2, c.P[:, 1])), dens=.8); m.add(cloth.fit(t, cloth.TORSO, 3))
     bend = lambda l0, w, b=.25: (lambda a, l: b + (1 - b) * np.exp(-((l - l0) / w) ** 2))
     ta = cloth.table(body.arm, .165, .755, lambda a, l: .010 + .004 * np.exp(-((l - .40) / .08) ** 2), [cloth.creases(.008, 6, 22, 3, bend(.46, .07)), cloth.diamonds(.004, 5, .05, 4, bend(.45, .08, .15))]); s = cloth.cloth('suit_arm', ta, 12, [0, .1, .22, .34, .43, .50, .57, .68, .82, .94, 1], cloth.arm_w, suit(lambda c: np.exp(-((c.P[:, 0] - .466) / .035) ** 2)), dens=.85); m.both(s)
-    tl = cloth.table(body.leg, .10, .965, lambda a, l: .012 + .006 * np.exp(-((l - .60) / .1) ** 2), [cloth.creases(.010, 5, 17, 6, bend(.54, .09)), cloth.diamonds(.006, 5, .07, 7, bend(.52, .09, .15))]); s = cloth.cloth('suit_leg', tl, 13, [0, .1, .24, .38, .46, .52, .58, .66, .78, .9, 1], cloth.leg_w, suit(lambda c: np.exp(-((c.P[:, 1] - .532) / .04) ** 2)), dens=.85); m.both(s)
-    m.add(geo.solid('crotch', S.ellipsoid(.105, .052, .080).at(0, .905, -.004), [-.1, .78, -.12], [.1, .98, .11], 'hips', .006, 70, paint=suit(), dens=.6))
+    kneerib = suit(lambda c: np.exp(-((c.P[:, 1] - .532) / .04) ** 2)); m.both(cloth.trousers('suit_leg', kneerib, lambda s, y: .012 + .006 * np.exp(-((y - .60) / .1) ** 2), [cloth.creases(.010, 5, 17, 6, bend(.54, .09)), cloth.diamonds(.006, 5, .07, 7, bend(.52, .09, .15)), cloth.creases(.007, 6, 15, 4, bend(.85, .06, .0))], 1.03, y0=.10, dens=.85))
     m.add(lathe('neck', [(.066, 0), (.060, .03), (.060, .075), (.066, .11)], lambda V: cloth.limb_w(V[:, 1], [(1.44, {'spine3': 1}), (1.50, {'neck': 1}), (1.56, {'neck': .4, 'head': .6}), (1.6, {'head': 1})]), 12, K.look([0, 1, -.10], [0, 0, -1]), (0, 1.462, -.028), paint=suit(lambda c: np.ones(c.n_)), dens=.7))
     # ---------------------------------------------------------- torso armour on a faceted shell
     L = [1.00, 1.08, 1.17, 1.25, 1.33, 1.41, 1.475]; zc = [.0, .008, .014, .008, -.010, -.028, -.040]
@@ -80,7 +79,7 @@ def build():
     P = [.142, .175, .215, .265, .305]; sp = cloth.arm_facets(P, [(x, 1.440, -.067) for x in P], [(0, [.092, .108, .113, .110, .102]), (52, [.094, .109, .114, .110, .101]), (-52, [.094, .109, .114, .110, .101]), (104, [.098, .106, .108, .102, .095]), (-104, [.098, .106, .108, .102, .095]), (180, .1)], 34); fp = on(sp, 0, .22)
     po = soften(ang(fp, [(-98, .178), (-60, .150), (60, .150), (98, .178), (92, .262), (56, .292), (-56, .292), (-92, .262)]), .008, 1)
     def paul_p(c):
-        M.groove(c, M.poly(c, geo.offset_poly(geo.ccw(po), .010)), .002, .0012); d = M.rect(c, 0, .225, .052, .060, .004); M.groove(c, d, .0022, .0016); M.hexbolt(c, [(-.105, .205), (.105, .205)], .0045); M.text(c, '07', .068, .222, .034, INK, 90, 'sans', .55)
+        M.groove(c, M.poly(c, geo.offset_poly(geo.ccw(po), .010)), .002, .0012); d = M.rect(c, 0, .225, .052, .060, .004); M.groove(c, d, .0022, .0016); M.hexbolt(c, [(-.105, .205), (.105, .205)], .0045); M.text(c, '07', .072, .226, .030, INK, 180, 'sans', .5)
     m.both(unique=True, *[slab('pauldron', fp, po, 'uarm_l', lambda u, v: .003 * M.sm(.030, .027, abs(u)) * M.sm(.032, .029, abs(v - .225)), .013, .0045, (.045, .05), creases=[ang(fp, [(-28, .15), (-28, .30)]), ang(fp, [(28, .15), (28, .30)]), ang(fp, [(-78, .17), (-78, .27)]), ang(fp, [(78, .17), (78, .27)])], paint=armour(paul_p), dens=.95)])
     m.both(K.boxy('paul_lamp', .026, .026, .009, 'uarm_l', *K.on_wrap(sp, 0, .225, .001), .003, .002, [lamp], size=(.026, .026)))
     lo = soften(ang(fp, [(-84, .270), (84, .270), (76, .335), (40, .350), (-40, .350), (-76, .335)]), .007, 1); m.both(slab('paul_lame', fp, lo, 'uarm_l', lambda u, v: -.012 - .10 * np.maximum(v - .29, 0), .010, .003, (.05, .06), paint=gun(), dens=.8))
@@ -94,7 +93,7 @@ def build():
     def mod_p(c): M.groove(c, M.rect(c, 0, .010, .024, .040, .003), .0016, .0012); d = M.rect(c, 0, -.026, .020, .006, .001); M.over(c, 1 - M.sm(-.0005, .0005, d), '#ff5058', .3, 0, .6)
     m.both(K.boxy('module', .036, .080, .015, 'farm_l', *K.on_wrap(fa, -30, .612, .002), .005, .004, armour(mod_p), taper=.1))
     m.both(geo.solid('elbow', (S.chbox(.036, .040, .020, .012) & S.sphere(.048).scale(1, 1, .75)).at(.466, 1.437, -.128), [.41, 1.38, -.16], [.52, 1.49, -.09], {'uarm_l': .5, 'farm_l': .5}, .0035, 60, paint=armour(), dens=.8))
-    m.both(K.fist([M.base('#17181a', .6, 0, .1, .08), lambda c: M.over(c, M.sm(.012, .016, c.P[:, 1] - 1.4408) * M.sm(.03, .04, c.P[:, 0] - .7389), GUN, .42, .7), M.edges('#6d7178', .4, .6, .003, .5), M.grime('#0b0a0b', .5, .7)], 300, 1.06, extra=lambda f: f.add(S.chbox(.030, .006, .036, .004).at(.062, .0185, .0), .003)))
+    m.both(K.fist([M.base('#17181a', .6, 0, .1, .08), lambda c: M.over(c, M.sm(.012, .016, c.P[:, 1] - 1.4408) * M.sm(.03, .04, c.P[:, 0] - .7389), GUN, .42, .7), M.edges('#6d7178', .4, .6, .003, .5), M.grime('#0b0a0b', .5, .7)], 262, 1.06, extra=lambda f: f.add(S.chbox(.030, .006, .036, .004).at(.062, .0185, .0), .003)))
     # ---------------------------------------------------------- belt, hips, legs
     hw = cloth.facets([.93, .97, 1.01, 1.05], [(0, .93, -.004), (0, .97, -.004), (0, 1.01, 0), (0, 1.05, .004)], [(0, .128), (45, .146), (-45, .146), (90, .162), (-90, .162), (135, .146), (-135, .146), (180, .130)], 22); fh = on(hw, 0, .99)
     A_ = np.linspace(-180, 180, 21); G = np.stack([hw.P(A_, np.full(21, y), h) for y, h in ((.968, -.004), (.968, .006), (1.012, .006), (1.012, -.004))]); 
@@ -114,7 +113,7 @@ def build():
     def shin_p(c): M.groove(c, M.poly(c, geo.offset_poly(geo.ccw(so), .010)), .002, .0012); M.groove(c, np.maximum(abs(abs(c.u) - .016), abs(c.v - .33) - .10), .0018, .0014); M.hexbolt(c, [(-.055, .41), (.055, .41), (-.045, .20), (.045, .20)], .0042); M.over(c, 1 - M.sm(-.0006, .0006, M.rect(c, 0, .195, .034, .006, .001)), RED, .4, 0)
     m.both(slab('shin', fs, so, 'calf_l', .003, .012, .004, (.04, .075), creases=[ang(fs, [(-26, .14), (-26, .47)]), ang(fs, [(26, .14), (26, .47)])], paint=armour(shin_p)))
     m.both(slab('calf', on(sn, 180, .30), soften(ang(fs, [(-56, .21), (56, .21), (64, .40), (-64, .40)]), .010, 1), 'calf_l', -.012, .010, .003, (.05, .09), paint=gun(), dens=.6))
-    m.both(K.boot([M.base('#17181a', .58, 0, .1, .08), lambda c: M.over(c, M.sm(.034, .029, c.P[:, 1]), '#0b0b0c', .8, 0), lambda c: M.over(c, M.sm(.075, .08, c.P[:, 2]) * M.sm(.033, .036, c.P[:, 1]), BLACK, .45, 0), M.edges('#7d828a', .36, 1, .003, .6), M.grime('#1c1916', .6, .8, .10), M.wetfilm(.5, .15, .3)], 300, .235, extra=lambda f: f.add(S.chbox(.048, .030, .055, .014).at(.006, .046, .135) & S.half([0, .75, .55], .135), .004).groove(S.half([0, 0, 1], .078), .0016, .002)))
+    m.both(K.boot([M.base('#17181a', .58, 0, .1, .08), lambda c: M.over(c, M.sm(.034, .029, c.P[:, 1]), '#0b0b0c', .8, 0), lambda c: M.over(c, M.sm(.075, .08, c.P[:, 2]) * M.sm(.033, .036, c.P[:, 1]), BLACK, .45, 0), M.edges('#7d828a', .36, 1, .003, .6), M.grime('#1c1916', .6, .8, .10), M.wetfilm(.5, .15, .3)], 262, .235, extra=lambda f: f.add(S.chbox(.048, .030, .055, .014).at(.006, .046, .135) & S.half([0, .75, .55], .135), .004).groove(S.half([0, 0, 1], .078), .0016, .002)))
     # ---------------------------------------------------------- helmet
     m.sym(helmet())
     m.add(K.boxy('visor', .070, .070, .011, 'head', K.look([0, .02, 1]), (0, 1.694, .1215), .004, .0025, [lamp, visor_grid], size=(.070, .070), dens=1.3))
@@ -137,7 +136,7 @@ def helmet():
         P = c.P; x, y, z = P.T; q = getattr(c, 'hit', P); vis = (S.poly2(P[:, :2], S.sym2([(.044, 1.630), (.066, 1.652), (.083, 1.700), (.078, 1.752)])) < -.002) & (q[:, 2] < .1232) & (z > .08); M.over(c, vis.astype(float), '#060609', .09, 0)
         M.over(c, (abs(x) > .104) * (abs(y - 1.690) < .025) * (abs(z + .024) < .025) * 1.0, GUN, .35, .8); k = (abs(x) < .018) * (y > 1.852) * 1.0; M.over(c, k * (z > -.02) * (z < .05), RED, .4, 0)
         sd_ = c.N[:, 0] * np.sign(x); side = M.sm(.55, .75, sd_); u, v = c.u, c.v; c.u, c.v = -z * np.sign(x), y; M.over(c, M.stamp(c, M.glyphs('K-07'), 0, 1.762, .019) * side, INK, .5); c.u, c.v = u, v; M.over(c, (1 - M.sm(-.0006, .0006, abs(y - 1.8) - .0035)) * (z < .02) * (abs(x) > .05) * .9, RED, .4, 0)
-    return geo.solid('helmet', f, [-.14, 1.53, -.165], [.14, 1.88, .165], 'head', .0030, 860, sym=True, share=False, paint=armour(paint), dens=1.4, weight=lambda V: 1 + 1.2 * (V[:, 2] > .09) * (V[:, 1] > 1.6))
+    return geo.solid('helmet', f, [-.14, 1.53, -.165], [.14, 1.88, .165], 'head', .0030, 770, sym=True, share=False, paint=armour(paint), dens=1.4, weight=lambda V: 1 + 1.2 * (V[:, 2] > .09) * (V[:, 1] > 1.6))
 
 
 def kits(m, sh, hw, armour, gun, pch, rubber):

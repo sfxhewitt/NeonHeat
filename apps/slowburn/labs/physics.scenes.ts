@@ -265,6 +265,19 @@ export const scenes: Record<string, Scene> = {
       s.at(0.05, () => s.down(p, new Vector3(3, 1.5, 0)));
     },
   },
+  barrel: {
+    title: 'A barrel, two people and a stack of crates', length: 2.4, cam: { pos: [5.4, 2.3, -9.6], target: [5.4, 1.0, -4.4], fov: 66 },
+    setup(s) {
+      s.person(3.4, 0, -4.4, Math.PI);
+      s.person(6.6, 0, -5.2, -Math.PI * 0.6, { clip: 'Idle_Loop' });
+      const b = s.ph.spawnProp('barrel', gun(4.9, 0.46, -4.4), new Quaternion(), new Vector3());
+      s.bus.on('explosion', () => s.people.forEach((p) => s.down(p, new Vector3())));
+      s.at(0.12, () => {
+        s.bus.emit('shot', { owner: 'hero', weapon: 'twins', pos: gun(4, 1.5, -9.4), dir: gun(0.9, -1, 5).normalize() });
+        s.ph.hitProp(b.index, gun(4.8, 0.6, -4.7), gun(0, 0, 1), 20, 34);
+      });
+    },
+  },
   props: {
     title: 'Thrown into a stack of crates', length: 2.4, cam: { pos: [6.6, 2.0, -8.4], target: [5.4, 0.8, -3.2], fov: 62 },
     setup(s) {

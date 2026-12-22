@@ -15,7 +15,7 @@ B = CORE.index
 H = CORE.head
 
 # coat chains: angle from the front (degrees, towards the character's left) -> refined by the skirt build
-CHAIN_Y = (0.95, 0.72, 0.48)
+CHAIN_Y = (0.95, 0.785, 0.62)      # shorter sails than the first cut: tips sit just below the knee
 CHAIN_ANGLE = {'fl': 44, 'fr': -44, 'sl': 92, 'sr': -92, 'bl': 140, 'br': -140, 'bc': 180}
 CHAIN_ORDER = ['fl', 'fr', 'sl', 'sr', 'bl', 'br', 'bc']
 

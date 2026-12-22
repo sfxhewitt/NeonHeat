@@ -5,6 +5,7 @@
 import type { EventBus, HudState, LevelId } from '../core/contracts';
 import { clamp01, damp } from '../core/math';
 import type { SlowburnInput } from '../input';
+import { haptic } from '../input/haptics';
 import content from '../../content/ui.json';
 import { Call } from './call';
 import { Controls } from './controls';
@@ -91,20 +92,21 @@ export class Hud {
   constructor(parent: HTMLElement, input: SlowburnInput, bus: EventBus) {
     const chev = '<svg viewBox="0 0 18 13" aria-hidden="true"><path d="M2 11L9 3l7 8"/></svg>';
     const arrow = '<svg viewBox="-12 -10 24 20" aria-hidden="true"><path class="halo" d="M-8 5L0 -5 8 5"/><path class="core" d="M-8 5L0 -5 8 5"/></svg>';
-    this.el = html(`<div class="sb-hud" aria-hidden="true">
+    // Drawings are hidden from screen readers; the goal and the call are not.
+    this.el = html(`<div class="sb-hud">
       <i class="sb-shade"></i>
       <div class="sb-calm">
-        <div class="sb-heat">${chev.repeat(5)}</div>
-        <div class="sb-foes"><b></b></div>
-        <p class="sb-goal"></p>
+        <div class="sb-heat" aria-hidden="true">${chev.repeat(5)}</div>
+        <div class="sb-foes" aria-hidden="true"><b></b></div>
+        <p class="sb-goal" role="status"></p>
       </div>
-      <div class="sb-score"><b>0</b></div>
-      <div class="sb-combo"><b></b></div>
-      <div class="sb-body">${markSvg('diamond')}<i class="sb-body__bar"><i class="lag"></i><i class="now"></i></i></div>
-      <div class="sb-boss"><b></b><i class="sb-body__bar"><i class="lag"></i><i class="now"></i></i></div>
-      <div class="sb-round">${`<i class="sb-threat">${arrow}</i>`.repeat(6)}<i class="sb-way">${arrow}</i></div>
-      <div class="sb-snipe"><i class="a"></i><i class="b"></i></div>
-      <small class="sb-fps"></small>
+      <div class="sb-score" aria-hidden="true"><b>0</b></div>
+      <div class="sb-combo" aria-hidden="true"><b></b></div>
+      <div class="sb-body" aria-hidden="true">${markSvg('diamond')}<i class="sb-body__bar"><i class="lag"></i><i class="now"></i></i></div>
+      <div class="sb-boss" aria-hidden="true"><b></b><i class="sb-body__bar"><i class="lag"></i><i class="now"></i></i></div>
+      <div class="sb-round" aria-hidden="true">${`<i class="sb-threat">${arrow}</i>`.repeat(6)}<i class="sb-way">${arrow}</i></div>
+      <div class="sb-snipe" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
+      <small class="sb-fps" aria-hidden="true"></small>
     </div>`);
     parent.appendChild(this.el);
     const el = this.el;
@@ -154,14 +156,20 @@ export class Hud {
       if (e.zone === 'head' && e.killed) this.hits.head = true;
       if (e.killed) this.hits.kill = true;
     });
-    bus.on('enemyDown', () => void (this.hits.kill = true));
+    bus.on('enemyDown', () => {
+      this.hits.kill = true;
+      haptic(0.5);
+    });
     bus.on('style', (e) => {
       this.pops.add(e.kind, e.label, e.points, e.pos);
       // The last one down starts a slow camera; players are usually still tapping.
       if (e.kind === 'lastdown') input.muteSkip(0.8);
     });
     bus.on('story', (e) => this.call.say(e.speaker, e.text));
-    bus.on('heroHurt', () => void (this.hpCalm = 0));
+    bus.on('heroHurt', () => {
+      this.hpCalm = 0;
+      haptic(1);
+    });
     bus.on('dryFire', () => this.controls.deny());
     bus.on('pickup', (e) => void (e.kind !== 'health' && e.kind !== 'burn' && this.controls.showName()));
     bus.on('levelStart', (e) => {
@@ -255,8 +263,8 @@ export class Hud {
       this.reticle.strike(this.hits.head, this.hits.kill);
       this.hits.hit = this.hits.head = this.hits.kill = false;
     }
-    this.reticle.update(s, dt);
     this.controls.update(s, dt);
+    this.reticle.update(s, this.controls.burn, dt);
     this.call.update(dt);
     this.pops.project = this.project;
     this.pops.update(dt);

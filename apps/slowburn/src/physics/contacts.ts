@@ -11,6 +11,7 @@ import type { Rec, Registry } from './registry';
 import type { Pane } from './glass';
 import type { MoverImpl } from './mover';
 import { PARTS, tuning } from './skeleton';
+import { len2, len3 } from './vec';
 
 const G = tuning.glass, E = tuning.events, P = tuning.props, BOWL = tuning.bowl;
 const HEAVY_PARTS = new Set(PARTS.map((p, i) => (p.mass > 0.06 ? i : -1)).filter((i) => i >= 0));
@@ -66,7 +67,7 @@ export class Contacts {
     pane.pending = r;
     pane.force = speed;
     pane.project(f[at]!, f[at + 1]!, f[at + 2]!, pane.at);
-    const l = Math.hypot(vx, vy, vz) || 1;
+    const l = len3(vx, vy, vz) || 1;
     pane.dir.set(vx / l, vy / l, vz / l);
     this.panes.push(pane);
     return true;
@@ -81,14 +82,14 @@ export class Contacts {
     let vx = f[mp]!, vy = f[mp + 1]!, vz = f[mp + 2]!;
     if (r.ragdoll) {
       const v = r.ragdoll.vel;
-      if (Math.hypot(v[0]!, v[1]!, v[2]!) > Math.hypot(vx, vy, vz) * 0.6) {
+      if (len3(v[0]!, v[1]!, v[2]!) > len3(vx, vy, vz) * 0.6) {
         vx = v[0]!; vy = v[1]!; vz = v[2]!;
       }
     } else if (r.prop && r.prop.def.mass < BOWL.minMass) return false;
     const rx = vx - m.vel.x, ry = vy - m.vel.y, rz = vz - m.vel.z;
-    const dx = m.pos.x - f[at]!, dz = m.pos.z - f[at + 2]!, dl = Math.hypot(dx, dz) || 1;
+    const dx = m.pos.x - f[at]!, dz = m.pos.z - f[at + 2]!, dl = len2(dx, dz) || 1;
     const closing = (rx * dx + rz * dz) / dl;
-    if (Math.hypot(rx, ry, rz) < BOWL.speed || closing < BOWL.speed * 0.5) return false;
+    if (len3(rx, ry, rz) < BOWL.speed || closing < BOWL.speed * 0.5) return false;
     if (this.env.time < m.solidUntil) return false;
     m.struck = true;
     const s = this.strikePool.pop() ?? { mover: m, by: r, x: 0, y: 0, z: 0 };

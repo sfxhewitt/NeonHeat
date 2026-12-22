@@ -12,7 +12,7 @@ import { ABDOMEN, CHEST, HEAD, JointedBody, N, PELVIS } from './body';
 import type { Env } from './body';
 import type { Jolt } from './jolt';
 import { BONE_PART, PARTS, partIndex, tuning } from './skeleton';
-import { qmul, qrot, qrotInv, qset, smoothstep } from './vec';
+import { len2, len3, qmul, qrot, qrotInv, qset, smoothstep } from './vec';
 
 const T = tuning.body, HIT = tuning.hit, ACT = tuning.acting, STACK = tuning.stack, BLAST = tuning.blast, BOWL = tuning.bowl, WORLD = tuning.world;
 const LIMB_ENDS = ['foot_l', 'foot_r', 'farm_l', 'farm_r'].map(partIndex);
@@ -161,7 +161,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     }
     // It also spins about the point of impact.
     const k = part * 3, px = point.x - P[k]!, py = point.y - P[k + 1]!, pz = point.z - P[k + 2]!;
-    const sx = py * dz - pz * dy, sy = pz * dx - px * dz, sz = px * dy - py * dx, sl = Math.hypot(sx, sy, sz);
+    const sx = py * dz - pz * dy, sy = pz * dx - px * dz, sz = px * dy - py * dx, sl = len3(sx, sy, sz);
     if (sl > 1e-5) {
       const rate = Math.min(HIT.maxPartSpin, sl * whip * HIT.partSpin) / sl;
       W[k] = W[k]! + sx * rate;
@@ -173,13 +173,13 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     const own = 1 - burn;
 
     // Tumble about the axis the blow would really turn the body around, with a little of its own mind.
-    const rx = point.x - com[0]!, ry = point.y - com[1]!, rz = point.z - com[2]!, flat = Math.hypot(dx, dz) || 1;
+    const rx = point.x - com[0]!, ry = point.y - com[1]!, rz = point.z - com[2]!, flat = len2(dx, dz) || 1;
     let tx = ry * dz - rz * dy, ty = rz * dx - rx * dz, tz = rx * dy - ry * dx;
-    const lever = Math.hypot(tx, ty, tz), back = Math.max(0, 1 - lever / 0.22) * 0.12; // dead on the middle still topples it over
+    const lever = len3(tx, ty, tz), back = Math.max(0, 1 - lever / 0.22) * 0.12; // dead on the middle still topples it over
     tx += (dz / flat) * back + rng.range(-0.05, 0.05);
     ty += rng.range(-0.07, 0.07);
     tz += (-dx / flat) * back + rng.range(-0.05, 0.05);
-    const tl = Math.hypot(tx, ty, tz) || 1, have = Math.max(0, s0 * tx + s1 * ty + s2 * tz) / tl;
+    const tl = len3(tx, ty, tz) || 1, have = Math.max(0, s0 * tx + s1 * ty + s2 * tz) / tl;
     const turn = (o.spin * HIT.spin * Math.min(1.1, 0.45 + lever * 1.7) * Math.max(0, 1 - have / T.maxTumble) * (1 - 0.35 * burn)) / tl;
     this.bankAxis[0] = this.bankAxis[0]! + tx / tl;
     this.bankAxis[1] = this.bankAxis[1]! + (ty / tl) * 0.6;
@@ -253,13 +253,13 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       qmul(qa, 0, Q, pi * 4, act.target, i * 4);
       qset(qb, 0, -Q[i * 4]!, -Q[i * 4 + 1]!, -Q[i * 4 + 2]!, Q[i * 4 + 3]!);
       qmul(qa, 0, qa, 0, qb, 0);
-      const sg = qa[3]! < 0 ? -1 : 1, sn = Math.hypot(qa[0]!, qa[1]!, qa[2]!), angle = 2 * Math.atan2(sn, qa[3]! * sg), g = sn > 1e-5 ? (sg * Math.min(angle, 1.7) * rate) / sn : 0;
+      const sg = qa[3]! < 0 ? -1 : 1, sn = len3(qa[0]!, qa[1]!, qa[2]!), angle = 2 * Math.atan2(sn, qa[3]! * sg), g = sn > 1e-5 ? (sg * Math.min(angle, 1.7) * rate) / sn : 0;
       for (let c = 0; c < 3; c++) W[k + c] = W[k + c]! * keep + (W[n + c]! + qa[c]! * g) * mix;
       this.arms(i, a3, b3);
       if (shock) {
         // -b3 runs from the joint to the part's middle: turn about the joint so that the middle moves at `lead` along the blow.
         const f = -lead[i]! / Math.max(0.01, b3[0]! * b3[0]! + b3[1]! * b3[1]! + b3[2]! * b3[2]!);
-        const wx = (b3[1]! * dz - b3[2]! * dy) * f, wy = (b3[2]! * dx - b3[0]! * dz) * f, wz = (b3[0]! * dy - b3[1]! * dx) * f, q = Math.min(1, HIT.maxPartSpin / (Math.hypot(wx, wy, wz) || 1));
+        const wx = (b3[1]! * dz - b3[2]! * dy) * f, wy = (b3[2]! * dx - b3[0]! * dz) * f, wz = (b3[0]! * dy - b3[1]! * dx) * f, q = Math.min(1, HIT.maxPartSpin / (len3(wx, wy, wz) || 1));
         W[k] = W[k]! + wx * q;
         W[k + 1] = W[k + 1]! + wy * q;
         W[k + 2] = W[k + 2]! + wz * q;
@@ -322,7 +322,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   }
   /** Turn rate about the horizontal axis the body is tumbling around; leaves that axis in `axis`. */
   private tumble(): number {
-    const { spin } = this, r = Math.hypot(spin[0]!, spin[2]!);
+    const { spin } = this, r = len2(spin[0]!, spin[2]!);
     axis[0] = r > 1e-4 ? spin[0]! / r : 1;
     axis[2] = r > 1e-4 ? spin[2]! / r : 0;
     return r;
@@ -351,7 +351,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     }
     const { V, W, vel, spin, bankDir, bankAxis } = this, { rng } = this.env;
     // Along the average shot, but always off the ground and never straight up or down.
-    const flat = Math.hypot(bankDir[0]!, bankDir[2]!) || 1e-4, elev = Math.min(STACK.maxElevation, Math.max(STACK.minElevation, Math.atan2(bankDir[1]!, flat) + STACK.lift));
+    const flat = len2(bankDir[0]!, bankDir[2]!) || 1e-4, elev = Math.min(STACK.maxElevation, Math.max(STACK.minElevation, Math.atan2(bankDir[1]!, flat) + STACK.lift));
     const x = (bankDir[0]! / flat) * Math.cos(elev), y = Math.sin(elev), z = (bankDir[2]! / flat) * Math.cos(elev);
     const already = Math.max(0, vel[0]! * x + vel[1]! * y + vel[2]! * z), speed = Math.min(STACK.maxSpeed, STACK.base + this.stacked * STACK.gain + already * STACK.keep);
     let mean = 0;
@@ -363,7 +363,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       V[k + 2] = (V[k + 2]! - vel[2]!) * STACK.keepOwn + z * m;
       for (let c = 0; c < 3; c++) W[k + c] = W[k + c]! * 0.8;
     }
-    const ax = bankAxis[0]! + rng.range(-0.4, 0.4), ay = bankAxis[1]! + rng.range(-0.5, 0.5), az = bankAxis[2]! + rng.range(-0.4, 0.4), al = Math.hypot(ax, ay, az) || 1;
+    const ax = bankAxis[0]! + rng.range(-0.4, 0.4), ay = bankAxis[1]! + rng.range(-0.5, 0.5), az = bankAxis[2]! + rng.range(-0.4, 0.4), al = len3(ax, ay, az) || 1;
     const turn = Math.max(0, speed * STACK.spin - Math.max(0, (spin[0]! * ax + spin[1]! * ay + spin[2]! * az) / al)) / al;
     this.addSpin(ax * turn, ay * turn, az * turn);
     this.summarise();
@@ -386,14 +386,14 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     if (!this.ready()) return;
     const { P, V, com, vel, spin, mass } = this, { rng } = this.env;
     let dx = com[0]! - px, dy = com[1]! - py, dz = com[2]! - pz;
-    const d = Math.hypot(dx, dy, dz);
+    const d = len3(dx, dy, dz);
     if (d < 0.05) {
       dx = rng.range(-1, 1); dy = 0.3; dz = rng.range(-1, 1);
     }
     // Nobody leaves along a ruler: swing the direction a little per body.
-    const yaw = rng.range(-BLAST.scatter, BLAST.scatter), c = Math.cos(yaw), s = Math.sin(yaw), n = Math.hypot(dx, dy, dz) || 1;
+    const yaw = rng.range(-BLAST.scatter, BLAST.scatter), c = Math.cos(yaw), s = Math.sin(yaw), n = len3(dx, dy, dz) || 1;
     let hx = (dx * c + dz * s) / n, hy = Math.max(dy / n, 0) * 0.6 + BLAST.upBias, hz = (dz * c - dx * s) / n;
-    const hl = Math.hypot(hx, hy, hz), v = push * power * rng.range(BLAST.vary[0]!, BLAST.vary[1]!), rise = lift * power * rng.range(BLAST.vary[0]!, BLAST.vary[1]!);
+    const hl = len3(hx, hy, hz), v = push * power * rng.range(BLAST.vary[0]!, BLAST.vary[1]!), rise = lift * power * rng.range(BLAST.vary[0]!, BLAST.vary[1]!);
     hx /= hl; hy /= hl; hz /= hl;
     let mean = 0;
     for (let i = 0; i < N; i++) {
@@ -424,7 +424,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
   /** Somebody was just bowled over by this body: it loses pace and they part company instead of flying off as one bundle. */
   bowl(other: RagdollImpl): void {
     if (!this.ready() || !other.ready()) return;
-    const { rng } = this.env, v = this.vel, speed = Math.hypot(v[0]!, v[2]!) || 1;
+    const { rng } = this.env, v = this.vel, speed = len2(v[0]!, v[2]!) || 1;
     // Sideways across the line of flight, to whichever side they already are.
     const px = -v[2]! / speed, pz = v[0]! / speed, side = (other.com[0]! - this.com[0]!) * px + (other.com[2]! - this.com[2]!) * pz, sg = Math.abs(side) > 0.04 ? Math.sign(side) : rng.sign();
     const k = sg * BOWL.side * Math.min(1.4, speed / 8) * rng.range(0.7, 1.25);
@@ -470,7 +470,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       return;
     }
     act.time += dt * panic * 0.25; // faster and faster
-    if (live >= down) perform(act, this.Q, vel[0]!, vel[1]!, vel[2]!, Math.hypot(this.spin[0]!, this.spin[1]!, this.spin[2]!), this.airTime, this.airborne ? this.timeToLand(burn) : 0);
+    if (live >= down) perform(act, this.Q, vel[0]!, vel[1]!, vel[2]!, len3(this.spin[0]!, this.spin[1]!, this.spin[2]!), this.airTime, this.airborne ? this.timeToLand(burn) : 0);
     else slump(act);
     this.drive(s, 1 + (ACT.burnPower - 1) * burn, 1 + (ACT.burnPace * 0.6 - 1) * burn, panic);
     const { w } = env, t = act.target;
@@ -528,7 +528,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
       this.addVelocity(0, rise, 0);
       dirty = true;
     }
-    const rate = Math.hypot(spin[0]!, spin[1]!, spin[2]!);
+    const rate = len3(spin[0]!, spin[1]!, spin[2]!);
     if (rate > T.maxTumble) {
       const k = -((rate - T.maxTumble) / rate) * (1 - Math.exp(-14 * h));
       this.addSpin(spin[0]! * k, spin[1]! * k, spin[2]! * k);
@@ -567,13 +567,13 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     if (Math.max(chest, hips) > T.proppedUp) {
       // Roll the whole body about its own length, towards whichever side it already favours.
       let x = P[CHEST * 3]! - P[PELVIS * 3]!, z = P[CHEST * 3 + 2]! - P[PELVIS * 3 + 2]!;
-      if (Math.hypot(x, z) < 0.12) {
+      if (len2(x, z) < 0.12) {
         qrot(a3, 0, Q, PELVIS * 4, 0, 0, 1);
         x = a3[0]!;
         z = a3[2]!;
       }
       qrot(a3, 0, Q, PELVIS * 4, 1, 0, 0);
-      const s = Math.abs(a3[1]!) > 0.08 ? -Math.sign(a3[1]!) : this.act.phase > Math.PI ? 1 : -1, w = (s * a) / (Math.hypot(x, z) || 1), i = (chest >= hips ? CHEST : PELVIS) * 3;
+      const s = Math.abs(a3[1]!) > 0.08 ? -Math.sign(a3[1]!) : this.act.phase > Math.PI ? 1 : -1, w = (s * a) / (len2(x, z) || 1), i = (chest >= hips ? CHEST : PELVIS) * 3;
       this.addSpin(x * w * T.toppleRoll, 0, z * w * T.toppleRoll); // it takes a real shove: their own weight holds them there
       V[i] = V[i]! + z * w * 0.6;
       V[i + 2] = V[i + 2]! - x * w * 0.6;
@@ -582,7 +582,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     for (let e = 0; e < LIMB_ENDS.length; e++) {
       const i = LIMB_ENDS[e]! * 3;
       if (P[i + 1]! - propY < T.limbUp) continue;
-      const x = P[i]! - com[0]!, z = P[i + 2]! - com[2]!, l = Math.hypot(x, z) || 1;
+      const x = P[i]! - com[0]!, z = P[i + 2]! - com[2]!, l = len2(x, z) || 1;
       V[i] = V[i]! + (x / l) * a;
       V[i + 1] = V[i + 1]! - a * 0.6;
       V[i + 2] = V[i + 2]! + (z / l) * a;
@@ -600,7 +600,7 @@ export class RagdollImpl extends JointedBody implements Ragdoll {
     }
     this.closeGaps();
     this.summarise();
-    const speed = Math.hypot(this.vel[0]!, this.vel[1]!, this.vel[2]!);
+    const speed = len3(this.vel[0]!, this.vel[1]!, this.vel[2]!);
     if (this.touched) {
       this.airTime = 0;
       this.groundTime += h;

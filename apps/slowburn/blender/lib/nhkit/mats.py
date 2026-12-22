@@ -182,16 +182,28 @@ class _N:
         return n
 
 
-def surface_material(i):
-    """Preview material of a layer: attributes `col` (tint, wetness) and UV map `tile`, like the game's shader."""
+def surface_material(i, light=None):
+    """Material of a layer in previews: attributes `col` (tint, wetness) and UV map `tile`, with the water model of the game's shader.
+    light = (lightmap image, group image, three group colours): read the baked light instead of tracing it; only mirrors and the
+    key light are traced then."""
     m = table()[i]
-    mt, n = _tree('nh_' + m['name'])
+    mt, n = _tree(('nh_game_' if light else 'nh_') + m['name'])
     out = n.add('ShaderNodeOutputMaterial')
-    bs = n.add('ShaderNodeBsdfPrincipled')
-    n.link(bs.outputs[0], out.inputs[0])
     col = n.attr('col')
-    wet = n.math('MULTIPLY', col.outputs['Alpha'], m['wetness'])
-    rough = m['rough']
+    a = n.math('MULTIPLY', col.outputs['Alpha'], m['wetness'])
+    rough, normal = m['rough'], None
+    geo = n.add('ShaderNodeNewGeometry')
+    up = n.add('ShaderNodeSeparateXYZ')
+    n.link(geo.outputs['Normal'], up.inputs[0])
+    # where water stands: the same thresholds as wetness() in render/glsl/surface.ts
+    ns = n.add('ShaderNodeTexNoise', noise_dimensions='2D')
+    ns.inputs['Scale'].default_value, ns.inputs['Detail'].default_value = 0.75, 3.0
+    n.link(geo.outputs['Position'], ns.inputs['Vector'])
+    flat = n.math('MULTIPLY_ADD', up.outputs[2], 5.9, -4.7, clamp=True)
+    d = n.math('SUBTRACT', ns.outputs[0], n.math('MULTIPLY_ADD', a, -0.56, 1.0))
+    puddle = n.math('MULTIPLY', flat, n.math('MULTIPLY_ADD', d, 7.1, 0.07, clamp=True))
+    film = n.math('MULTIPLY', flat, n.math('MULTIPLY_ADD', d, 4.5, 0.73, clamp=True))
+    damp = n.math('MULTIPLY', a, n.math('MULTIPLY_ADD', film, 0.12, 0.88))
     if m['albedo']:
         uv = n.add('ShaderNodeUVMap', uv_map='tile').outputs[0]
         base = n.image(m['albedo'], uv).outputs[0]
@@ -205,28 +217,68 @@ def surface_material(i):
         n.link(nrm.outputs[0], cb.inputs[0]), n.link(nrm.outputs[1], cb.inputs[1]), n.link(n.math('MULTIPLY_ADD', z, 0.5, 0.5), cb.inputs[2])
         nm = n.add('ShaderNodeNormalMap', uv_map='tile')
         n.link(cb.outputs[0], nm.inputs['Color'])
-        n.put(n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.math('MULTIPLY', wet, 0.75)), m['normal']), nm.inputs['Strength'])
-        n.link(nm.outputs[0], bs.inputs['Normal'])
+        n.put(n.math('MULTIPLY', n.math('SUBTRACT', 1.0, n.math('MULTIPLY_ADD', film, 0.45, puddle), clamp=True), m['normal']), nm.inputs['Strength'])
+        normal = nm.outputs[0]
     else:
         base = (*m['mean'], 1.0)
     base = n.mix(1.0, base, col.outputs['Color'], 'MULTIPLY')
-    base = n.mix(n.math('MULTIPLY', wet, 0.45), base, (0, 0, 0))
-    n.link(base, bs.inputs['Base Color'])
-    # Puddles: broad noise decides where water stands; elsewhere wet surfaces are only shiny.
-    geo = n.add('ShaderNodeNewGeometry')
-    ns = n.add('ShaderNodeTexNoise', noise_dimensions='2D')
-    ns.inputs['Scale'].default_value, ns.inputs['Detail'].default_value = 0.55, 2.0
-    n.link(geo.outputs['Position'], ns.inputs['Vector'])
-    up = n.add('ShaderNodeSeparateXYZ')
-    n.link(geo.outputs['Normal'], up.inputs[0])
-    pud = n.math('MULTIPLY', n.math('MULTIPLY_ADD', ns.outputs[0], 6.0, -2.6, clamp=True), n.math('GREATER_THAN', up.outputs[2], 0.9))
-    smooth = n.math('MULTIPLY', wet, n.math('MULTIPLY_ADD', pud, 0.4, 0.6))
-    r = n.math('ADD', n.math('MULTIPLY', rough, n.math('SUBTRACT', 1.0, smooth)), n.math('MULTIPLY', smooth, 0.05))
-    n.link(r, bs.inputs['Roughness'])
-    bs.inputs['Metallic'].default_value = m['metal']
-    if m['surface'] == 'fabric' and 'Sheen Weight' in bs.inputs:
-        bs.inputs['Sheen Weight'].default_value = 0.35 if m['name'] == 'velvet' else 0.0
+    if m['metal'] < 0.5:
+        base = n.mix(n.math('MULTIPLY', damp, 0.5), base, (0, 0, 0))
+    base = n.mix(n.math('MULTIPLY', puddle, 0.38), base, (0, 0, 0))
+    lerp = lambda p, q, f: n.math('ADD', n.math('MULTIPLY', p, n.math('SUBTRACT', 1.0, f)), n.math('MULTIPLY', q, f))
+    rough = lerp(rough, n.math('MULTIPLY_ADD', rough, 0.22, 0.05), damp)
+    rough = lerp(lerp(rough, 0.13, film), 0.03, puddle)
+    if light is None:
+        bs = n.add('ShaderNodeBsdfPrincipled')
+        n.link(base, bs.inputs['Base Color']), n.link(rough, bs.inputs['Roughness'])
+        bs.inputs['Metallic'].default_value = m['metal']
+        if normal:
+            n.link(normal, bs.inputs['Normal'])
+        if m['name'] == 'velvet':
+            bs.inputs['Sheen Weight'].default_value = 0.35
+        n.link(bs.outputs[0], out.inputs[0])
+        return mt
+    glow, df, gl, fr = (n.add(k) for k in ('ShaderNodeEmission', 'ShaderNodeBsdfDiffuse', 'ShaderNodeBsdfGlossy', 'ShaderNodeFresnel'))
+    mu = n.add('ShaderNodeVectorMath', operation='MULTIPLY')
+    n.link(baked_light(n, *light), mu.inputs[0]), n.link(base, mu.inputs[1])
+    n.link(mu.outputs[0], glow.inputs[0]), n.link(base, df.inputs[0]), n.link(rough, gl.inputs['Roughness'])
+    fr.inputs[0].default_value = 1.45
+    if normal:
+        for k in (df, gl, fr):
+            n.link(normal, k.inputs['Normal'])
+    both = n.add('ShaderNodeAddShader')
+    n.link(glow.outputs[0], both.inputs[0]), n.link(df.outputs[0], both.inputs[1])
+    mx = n.add('ShaderNodeMixShader')
+    if m['metal'] > 0.5:
+        n.link(base, gl.inputs[0])
+        mx.inputs[0].default_value = m['metal']
+    else:
+        n.put((1, 1, 1, 1), gl.inputs[0])
+        # rough surfaces scatter most of what Fresnel would mirror
+        n.link(n.math('MULTIPLY', fr.outputs[0], n.math('MULTIPLY_ADD', rough, -0.8, 1.0)), mx.inputs[0])
+    n.link(both.outputs[0], mx.inputs[1]), n.link(gl.outputs[0], mx.inputs[2]), n.link(mx.outputs[0], out.inputs[0])
+    mt.cycles.emission_sampling = 'NONE'
     return mt
+
+
+def baked_light(n, base, groups, colors):
+    """Lightmap plus the three groups in their colours."""
+    uv = n.add('ShaderNodeUVMap', uv_map='lm').outputs[0]
+    pick = []
+    for img in (base, groups):
+        t = n.add('ShaderNodeTexImage', image=img, interpolation='Linear', extension='EXTEND')
+        n.link(uv, t.inputs[0])
+        pick.append(t.outputs[0])
+    sep = n.add('ShaderNodeSeparateColor')
+    n.link(pick[1], sep.inputs[0])
+    e = pick[0]
+    for k in range(3):
+        sc, ad = n.add('ShaderNodeVectorMath', operation='SCALE'), n.add('ShaderNodeVectorMath', operation='ADD')
+        sc.inputs[0].default_value = tuple(float(x) for x in colors[k])
+        n.link(sep.outputs[k], sc.inputs['Scale'])
+        n.link(e, ad.inputs[0]), n.link(sc.outputs[0], ad.inputs[1])
+        e = ad.outputs[0]
+    return e
 
 
 def emission_material():
@@ -370,22 +422,7 @@ def baked_material(i, base, groups, colors, plain):
     mt, n = _tree(f'nh_baked_{i}')
     out, em = n.add('ShaderNodeOutputMaterial'), n.add('ShaderNodeEmission')
     n.link(em.outputs[0], out.inputs[0])
-    uv = n.add('ShaderNodeUVMap', uv_map='lm').outputs[0]
-    pick = []
-    for img in (base, groups):
-        t = n.add('ShaderNodeTexImage', image=img, interpolation='Linear', extension='EXTEND')
-        n.link(uv, t.inputs[0])
-        pick.append(t.outputs[0])
-    sep = n.add('ShaderNodeSeparateColor')
-    n.link(pick[1], sep.inputs[0])
-    e = pick[0]
-    for k in range(3):
-        sc = n.add('ShaderNodeVectorMath', operation='SCALE')
-        sc.inputs[0].default_value = tuple(float(x) for x in colors[k])
-        n.link(sep.outputs[k], sc.inputs['Scale'])
-        ad = n.add('ShaderNodeVectorMath', operation='ADD')
-        n.link(e, ad.inputs[0]), n.link(sc.outputs[0], ad.inputs[1])
-        e = ad.outputs[0]
+    e = baked_light(n, base, groups, colors)
     if plain:
         alb = (0.5, 0.5, 0.5)
     else:

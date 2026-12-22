@@ -28,6 +28,8 @@ vec3 slowScene(vec3 c, float alpha, vec3 p, float z, float slow) {
   float hug = exp(-max(uEyeY + p.y * min(1.0, 45.0 / z) - 3.2, 0.0) * 0.14); // the air lies in the street, not in the sky
   c = c * (1.0 - uHeld.x * deep * (0.35 + 0.65 * hug)) + uAir * deep * hug;
   // A follow-spot on the Runner: whatever stands within arm's reach of their upright axis, but not the floor.
+  // It fills in a dark coat and leaves a bright one alone.
   vec3 h = p - uOrigin;
-  return c * (1.0 + uHero * slow * (1.0 - smoothstep(0.55, 1.15, length(h.xz))) * smoothstep(-1.16, -1.0, h.y));
+  float need = 1.0 - smoothstep(0.12, 0.45, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+  return c * (1.0 + uHero * need * slow * (1.0 - smoothstep(0.45, 0.85, length(h.xz))) * smoothstep(-1.16, -1.0, h.y));
 }`;

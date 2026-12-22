@@ -54,3 +54,33 @@ export class Fuse {
     this.head.fade(x > 0.004 && x < 0.998 ? 1 : 0);
   }
 }
+
+/**
+ * A fuse bent into a ring: 0..1, clockwise from the top, burning back towards it. Each half is drawn once and turned behind
+ * a window, so filling or draining it never repaints.
+ */
+export class Ring {
+  readonly el: HTMLElement;
+  private readonly r: Pen;
+  private readonly l: Pen;
+  private readonly head: Pen;
+  /** `radius` within a box that is `size` across, in the same units. */
+  constructor(cls: string, radius: number, size: number) {
+    const b = `${-size / 2} ${-size / 2} ${size} ${size}`;
+    const half = (side: 'l' | 'r'): string => {
+      const d = side === 'r' ? `M0 ${-radius}A${radius} ${radius} 0 0 1 0 ${radius}` : `M0 ${radius}A${radius} ${radius} 0 0 1 0 ${-radius}`;
+      return `<i class="sb-ring__half is-${side}"><i class="sb-ring__turn"><svg viewBox="${b}"><path class="halo" d="${d}"/><path class="core" d="${d}"/></svg></i></i>`;
+    };
+    this.el = html(`<div class="sb-ring ${cls}" style="--head:${((size / 2 - radius) / size) * 100}%"><svg class="sb-ring__track" viewBox="${b}"><circle r="${radius}"/></svg>${half('r')}${half('l')}<i class="sb-ring__arm"><i class="sb-ring__head"></i></i></div>`);
+    this.r = new Pen(q(this.el, '.is-r .sb-ring__turn'));
+    this.l = new Pen(q(this.el, '.is-l .sb-ring__turn'));
+    this.head = new Pen(q(this.el, '.sb-ring__arm'));
+  }
+  set(p: number): void {
+    this.r.move(`rotate(${n(-180 + Math.min(p, 0.5) * 360)}deg)`);
+    this.l.move(`rotate(${n(-180 + Math.max(p - 0.5, 0) * 360)}deg)`);
+    this.l.fade(p > 0.5 ? 1 : 0);
+    this.head.move(`rotate(${n(p * 360)}deg)`);
+    this.head.fade(p > 0.01 && p < 0.995 ? 1 : 0);
+  }
+}

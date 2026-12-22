@@ -266,24 +266,20 @@ class Part:
         self.C = [self.C[i] for i in keep]; self.M = [self.M[i] for i in keep]; self.K = [self.K[i] for i in keep]
         return self
 
-    def share(self, axis=0, tol=1e-4):
-        """Faces on the negative side of `axis` reuse the texels of their mirror images on the positive side."""
-        n = len(self.F)
-        cen = np.array([self.V[list(f)].mean(0) for f in self.F])
-        scale = max(np.ptp(self.V, axis=0).max(), 1e-9); t = tol * scale
-        used = set()
+    def share(self, *axes, tol=1e-4):
+        """Faces on the negative side of the given mirror planes (default x) reuse the texels of their images on the positive side."""
+        axes = list(axes) or [0]; n = len(self.F); cen = np.array([self.V[list(f)].mean(0) for f in self.F]); t = tol * max(np.ptp(self.V, axis=0).max(), 1e-9)
         for i in range(n):
-            if cen[i, axis] >= -t or self.mst[i] >= 0:
+            neg = [a for a in axes if cen[i, a] < -t]
+            if not neg or self.mst[i] >= 0:
                 continue
-            m = cen[i].copy(); m[axis] *= -1
-            d = np.abs(cen - m).max(1)
+            fl = np.ones(3); fl[neg] = -1; d = np.abs(cen - cen[i] * fl).max(1)
             for j in np.argsort(d)[:6]:
-                if d[j] > t * 20 or j == i or self.mst[j] >= 0 or len(self.F[j]) != len(self.F[i]):
+                if d[j] > t * 20 or j == i or self.mst[j] >= 0 or len(self.F[j]) != len(self.F[i]) or self.M[j] != self.M[i]:
                     continue
                 pj = self.V[list(self.F[j])]; ok = True; u = np.zeros((len(self.F[i]), 2))
                 for k, vi in enumerate(self.F[i]):
-                    q = self.V[vi].copy(); q[axis] *= -1
-                    dd = np.abs(pj - q).max(1); b = int(np.argmin(dd))
+                    dd = np.abs(pj - self.V[vi] * fl).max(1); b = int(np.argmin(dd))
                     if dd[b] > t * 20:
                         ok = False; break
                     u[k] = self.U[j][b]

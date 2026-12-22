@@ -5,7 +5,7 @@
 import tune from '../../content/anim.json';
 import { clamp, clamp01, lerp, smooth } from '../core/math';
 import { Spring, qArc, qCopy, qEuler, qExp, qFrame, qLog, qLook, qMul, qMulInvA, qMulInvB, qNlerp, qNorm, qPow, qRot, qRotInv, qSlerp, springStep, type F32 } from './quat';
-import { ARM, B, Hinge, OFF, REST, ik } from './rig';
+import { ARM, B, Hinge, OFF, REST, SIDES, ik, type Side } from './rig';
 
 const RAD = Math.PI / 180;
 export type HoldId = keyof typeof tune.holds;
@@ -38,20 +38,23 @@ export interface ArmsIn {
   elbow: number; // style, degrees outwards
   sway: number;
   reach: number;
-  recoil: number;
+  /** Style: shift and cant of an aimed long gun, and its own way of carrying one. */
+  gun: number[];
+  low: { r: number[]; pitch: number; yaw: number; roll: number; hand: number } | null;
   /** Lowest height for hands and elbows. */
   floor: number;
 }
 
 const S = new Float32Array(64);
 /** Point at `t` of the way from a to b, both seen from `o`, swinging round it instead of cutting the corner. */
-function arcLerp(out: F32, i: number, o: F32, oi: number, a: F32, ai: number, b: F32, bi: number, t: number): void {
+export function arcLerp(out: F32, i: number, o: F32, oi: number, a: F32, ai: number, b: F32, bi: number, t: number): void {
   const ax = a[ai]! - o[oi]!, ay = a[ai + 1]! - o[oi + 1]!, az = a[ai + 2]! - o[oi + 2]!, bx = b[bi]! - o[oi]!, by = b[bi + 1]! - o[oi + 1]!, bz = b[bi + 2]! - o[oi + 2]!;
   const la = Math.sqrt(ax * ax + ay * ay + az * az), lb = Math.sqrt(bx * bx + by * by + bz * bz);
   const x = lerp(ax, bx, t), y = lerp(ay, by, t), z = lerp(az, bz, t), l = Math.sqrt(x * x + y * y + z * z);
   const k = l > 1e-3 ? lerp(1, lerp(la, lb, t) / l, clamp01(l * 6)) : 1;
   out[i] = o[oi]! + x * k; out[i + 1] = o[oi + 1]! + y * k; out[i + 2] = o[oi + 2]! + z * k;
 }
+const chan = (x: Key, k: number): number => (k < 3 ? x.pos[k]! : k < 6 ? x.rot[k - 3]! : (x.w ?? 0));
 /** Keyed offsets (Catmull-Rom): position to S[at..], Euler degrees to S[at+3..], weight to S[at+6]. */
 function keyed(keys: readonly Key[], t: number, at: number, mirror: number): void {
   let i = 0;
@@ -59,9 +62,8 @@ function keyed(keys: readonly Key[], t: number, at: number, mirror: number): voi
   const a = keys[i]!, b = keys[i + 1]!, p = keys[Math.max(0, i - 1)]!, n = keys[Math.min(keys.length - 1, i + 2)]!, h = b.t - a.t, u = clamp01((t - a.t) / h), u2 = u * u, u3 = u2 * u;
   const h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
   for (let k = 0; k < 7; k++) {
-    const g = (x: Key): number => (k < 3 ? x.pos[k]! : k < 6 ? x.rot[k - 3]! : (x.w ?? 0));
-    const ma = ((g(b) - g(p)) / Math.max(1e-3, b.t - p.t)) * h, mb = ((g(n) - g(a)) / Math.max(1e-3, n.t - a.t)) * h;
-    S[at + k] = (h0 * g(a) + h1 * ma + h2 * g(b) + h3 * mb) * (k === 0 || k === 4 || k === 5 ? mirror : 1);
+    const va = chan(a, k), vb = chan(b, k), ma = ((vb - chan(p, k)) / Math.max(1e-3, b.t - p.t)) * h, mb = ((chan(n, k) - va) / Math.max(1e-3, n.t - a.t)) * h;
+    S[at + k] = (h0 * va + h1 * ma + h2 * vb + h3 * mb) * (k === 0 || k === 4 || k === 5 ? mirror : 1);
   }
 }
 const W = new Float32Array(4);
@@ -76,7 +78,7 @@ const wobble = (t: number, s: number): number => Math.sin(t * 1.13 + s * 5.1) * 
 /** Weapon axes in the hand, and the open off hand on a fore-end. Rebuilt by retune(). */
 const GRIP = new Float32Array(8), HOLDQ = new Float32Array(4);
 export function retuneArms(): void {
-  for (const s of [0, 1] as const) {
+  for (const s of SIDES) {
     const g = s ? tune.grip.r : tune.grip.l, b = g.barrel, u = g.up;
     qFrame(GRIP, s * 4, u[1]! * b[2]! - u[2]! * b[1]!, u[2]! * b[0]! - u[0]! * b[2]!, u[0]! * b[1]! - u[1]! * b[0]!, u[0]!, u[1]!, u[2]!);
   }
@@ -106,16 +108,26 @@ export class Arms {
   private cut = false;
   private fresh = true;
 
+  /** Hands knocked off course by a hit: world offset and its speed, left then right. */
+  private readonly kx = new Float32Array(6);
+  private readonly kv = new Float32Array(6);
+  private knocked = false;
+  knock(side: Side, x: number, y: number, z: number): void {
+    const w = 15 * Math.E;
+    this.kv[side * 3]! += x * w; this.kv[side * 3 + 1]! += y * w; this.kv[side * 3 + 2]! += z * w;
+    this.knocked = true;
+  }
   /** The next frame may ask for something quite different: keep the hands where they are and let them travel. */
   jump(): void {
     this.cut = true;
   }
   reset(): void {
+    this.kx.fill(0); this.kv.fill(0); this.knocked = false;
     this.op.fill(0); this.opV.fill(0); this.or.fill(0); this.orV.fill(0); this.hinge[0].reset(); this.hinge[1].reset();
     this.fresh = true;
-    for (const s of [0, 1] as const) { this.kick[s].set(0); this.rise[s].set(0); this.roll[s].set(0); this.yaw[s].set(0); }
+    for (const s of SIDES) { this.kick[s].set(0); this.rise[s].set(0); this.roll[s].set(0); this.yaw[s].set(0); }
   }
-  fire(strength: number, side: 0 | 1, jitter: number, two: boolean): void {
+  fire(strength: number, side: Side, jitter: number, two: boolean): void {
     const r = tune.recoil, w = r.handRate, k = strength * (two ? r.twoHand : 1);
     this.kick[side].kick(r.kick * k, w);
     this.rise[side].kick(r.rise * RAD * k, w * 0.8);
@@ -129,7 +141,7 @@ export class Arms {
    */
   solve(i: ArmsIn, p: F32, q: F32, l: F32): void {
     const r = tune.recoil, dt = i.dt;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       this.kick[s].step(0, r.handRate, 1, dt); this.rise[s].step(0, r.handRate * 0.8, 1, dt);
       this.roll[s].step(0, r.handRate * 0.7, 1, dt); this.yaw[s].step(0, r.handRate * 0.8, 1, dt);
     }
@@ -141,23 +153,29 @@ export class Arms {
     const gr = tune.aim.gunRoll, ux = S[0]! * gr, uy = S[1]! * gr + (1 - gr), uz = S[2]! * gr;
     qLook(S, 4, fx, fy, fz, ux, uy, uz);
     // S[0..3] free, S[4..7] = aim frame A.
-    for (const s of [0, 1] as const) { const n = s ? B.uarmR : B.uarmL, k = 8 + s * 3; qRot(S, k, q, c, REST[n * 3]! - REST[cp]!, REST[n * 3 + 1]! - REST[cp + 1]!, REST[n * 3 + 2]! - REST[cp + 2]!); S[k]! += p[cp]!; S[k + 1]! += p[cp + 1]!; S[k + 2]! += p[cp + 2]!; }
+    for (const s of SIDES) { const n = s ? B.uarmR : B.uarmL, k = 8 + s * 3; qRot(S, k, q, c, REST[n * 3]! - REST[cp]!, REST[n * 3 + 1]! - REST[cp + 1]!, REST[n * 3 + 2]! - REST[cp + 2]!); S[k]! += p[cp]!; S[k + 1]! += p[cp + 1]!; S[k + 2]! += p[cp + 2]!; }
     // S[8..10], S[11..13] = resting shoulder joints.
     // Wanted hands: positions S[14..19], rotations S[20..27]; without a grip on the weapon, where the clip has them.
     const h = i.hold, g = h ? i.grip : 0;
     if (h && g > 0.002) { if (h.kind === 'dual') this.dual(i, h, p, q); else this.long(i, h, p, q); }
-    for (const s of [0, 1] as const) if (g < 0.999) {
+    for (const s of SIDES) if (g < 0.999) {
       const o = 14 + s * 3, oq = 20 + s * 4, n = s ? B.handR : B.handL;
       if (g > 0.002) { arcLerp(S, o, S, 8 + s * 3, p, n * 3, S, o, g); qSlerp(S, oq, q, n * 4, S, oq, g); } else { for (let k = 0; k < 3; k++) S[o + k] = p[n * 3 + k]!; qCopy(S, oq, q, n * 4); }
     }
+    if (this.knocked) {
+      let most = 0;
+      for (let k = 0; k < 6; k++) { springStep(this.kx, this.kv, k, 0, 15, dt); S[14 + k]! += this.kx[k]!; most = Math.max(most, Math.abs(this.kx[k]!) + Math.abs(this.kv[k]!) * 0.02); }
+      if (h && h.kind !== 'dual') for (let k = 0; k < 3; k++) S[14 + k]! += this.kx[3 + k]!; // both hands are on the same thing
+      if (most < 1e-4) this.knocked = false;
+    }
     this.settle(p, q, dt, g);
-    if (g > 0.002 || this.busy || i.floor > -1e8) { for (const s of [0, 1] as const) this.bend(s, i, g, p, q, l); this.idle = false; } else if (!this.idle) { this.idle = true; this.hinge[0].reset(); this.hinge[1].reset(); }
+    if (g > 0.002 || this.busy || i.floor > -1e8) { for (const s of SIDES) this.bend(s, i, g, p, q, l); this.idle = false; } else if (!this.idle) { this.idle = true; this.hinge[0].reset(); this.hinge[1].reset(); }
     this.sockets(p, q);
   }
 
   private dual(i: ArmsIn, h: Hold, p: F32, q: F32): void {
     const c = B.spine3 * 4, w = h.raw, tk = tune.tucked, A = 4;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const sg = s ? -1 : 1, sh = 8 + s * 3, aim = s ? i.aimR : i.aimL, hand = s ? B.handR : B.handL;
       // Across the body the far arm gives up and tucks its gun in.
       qRot(S, 0, S, A, 0, 0, 1); qRotInv(S, 0, q, c, S[0]!, S[1]!, S[2]!);
@@ -205,14 +223,23 @@ export class Arms {
     const n1 = wobble(i.time, 1.3), n2 = wobble(i.time * 0.83, 4.7), sw = i.sway * w.sway, pivot = w.pivot ?? 0.2;
     const rise = this.rise[1].x + this.rise[0].x, kick = this.kick[1].x + this.kick[0].x;
     // Aimed: the stock sits in the shoulder and the weapon rocks about it; a hip weapon swings on the hip.
-    if (h.kind === 'hip') { qExp(S, 0, 0, i.yaw, 0); qRot(S, 28, S, 0, w.grip[0]!, w.grip[1]!, w.grip[2]! - pivot); } else qRot(S, 28, S, A, w.grip[0]!, w.grip[1]!, w.grip[2]! - pivot);
+    const gx = w.grip[0]! + i.gun[0]!, gy = w.grip[1]! + i.gun[1]!, gz = w.grip[2]! + i.gun[2]! - pivot;
+    if (h.kind === 'hip') {
+      // Beside the hip whichever way up the body is: up the spine, and across it towards the aim.
+      qRot(S, 0, q, c, 0, 1, 0); qRot(S, 44, q, c, 0, 0, 1);
+      const ux = S[0]!, uy = S[1]!, uz = S[2]!;
+      qRot(S, 0, S, A, 0, 0, 1);
+      const zx = S[0]! + S[44]! * 0.35, zy = S[1]! + S[45]! * 0.35, zz = S[2]! + S[46]! * 0.35;
+      qFrame(S, 0, uy * zz - uz * zy, uz * zx - ux * zz, ux * zy - uy * zx, ux, uy, uz);
+      qRot(S, 28, S, 0, gx, gy, gz);
+    } else qRot(S, 28, S, A, gx, gy, gz);
     const a = tune.aim.swayAngle * RAD * sw;
-    qExp(S, 0, -rise + n2 * a, this.yaw[1].x + n1 * a, this.roll[1].x + w.cant * RAD);
+    qExp(S, 0, -rise + n2 * a, this.yaw[1].x + n1 * a, this.roll[1].x + (w.cant + i.gun[3]!) * RAD);
     qMul(S, 32, S, A, S, 0);
     qRot(S, 0, S, 32, n1 * tune.aim.swayPos * sw, n2 * tune.aim.swayPos * sw, pivot - kick);
     for (let k = 0; k < 3; k++) S[28 + k]! += S[k]! + S[sh + k]!;
-    // Carried low across the body.
-    const low = w.low;
+    // Carried: low across the body, or the way this lot do it.
+    const low = i.low ?? w.low;
     qRot(S, 36, q, c, low.r[0]!, low.r[1]!, low.r[2]!);
     for (let k = 0; k < 3; k++) S[36 + k]! += S[sh + k]!;
     qEuler(S, 0, -low.pitch, low.yaw, low.roll); qMul(S, 40, q, c, S, 0);
@@ -243,14 +270,18 @@ export class Arms {
     }
     qRot(S, 0, S, 20, g.pos[0]!, g.pos[1]!, g.pos[2]!);
     for (let k = 0; k < 3; k++) S[14 + k] = S[28 + k]! + S[36 + k]! - S[k]!;
+    // Some carry it one-handed: the off arm is the clip's until the gun comes up.
+    const loose = i.low && !i.low.hand && rl < 0 ? 1 - smooth(i.aimR * 1.6) : 0;
+    if (loose > 0.001) { arcLerp(S, 14, S, 8, S, 14, p, B.handL * 3, loose); qSlerp(S, 20, S, 20, q, B.handL * 4, loose); }
     // Out of reach (the aim is far behind the left shoulder): let go and hold the arm in.
-    const d = Math.hypot(S[14]! - S[8]!, S[15]! - S[9]!, S[16]! - S[10]!), slack = smooth((d - 0.56) / 0.12);
+    const d = Math.hypot(S[14]! - S[8]!, S[15]! - S[9]!, S[16]! - S[10]!), slack = smooth((d - 0.56) / 0.12) * (1 - loose);
     if (slack > 0.001) {
       qRot(S, 36, q, c, 0.08, -0.3, 0.24);
       for (let k = 0; k < 3; k++) S[36 + k]! += S[8 + k]!;
       arcLerp(S, 14, S, 8, S, 14, S, 36, slack);
       qEuler(S, 0, 10, -70, 30); qMul(S, 0, q, c, S, 0); qSlerp(S, 20, S, 20, S, 0, slack);
     }
+    this.loose = loose;
   }
   /** World place and hand rotation of a named spot of the reload. gp, gq: weapon transform in S. */
   private spot(at: string, o: number, oq: number, gp: number, gq: number, p: F32, q: F32): void {
@@ -267,7 +298,7 @@ export class Arms {
     qMul(S, oq, S, gq, HOLDQ, 0);
   }
   /** Weapon at S[gp], S[gq] to the hand that holds it: S[hp], S[hq]. */
-  private gunToHand(s: 0 | 1, gp: number, gq: number, hp: number, hq: number): void {
+  private gunToHand(s: Side, gp: number, gq: number, hp: number, hq: number): void {
     const g = (s ? tune.grip.r : tune.grip.l).pos;
     qMulInvB(S, hq, S, gq, GRIP, s * 4);
     qRot(S, 0, S, hq, g[0]!, g[1]!, g[2]!);
@@ -277,7 +308,7 @@ export class Arms {
   /** Absorb sudden changes of plan (weapon switch, action change) in chest axes, so hands never teleport. */
   private settle(p: F32, q: F32, dt: number, g: number): void {
     const c = B.spine3 * 4, cp = B.spine3 * 3;
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const o = 14 + s * 3, oq = 20 + s * 4, i3 = s * 3, i4 = s * 4;
       qRotInv(S, 56, q, c, S[o]! - p[cp]!, S[o + 1]! - p[cp + 1]!, S[o + 2]! - p[cp + 2]!);
       qMulInvA(S, 60, q, c, S, oq);
@@ -301,13 +332,15 @@ export class Arms {
     for (let k = 0; k < 6; k++) if (Math.abs(this.op[k]!) > 0.002 || Math.abs(this.or[k]!) > 0.01) this.busy = true;
     if (this.held > 0) { this.busy = true; this.held--; }
   }
+  /** 1 = the off hand hangs free of a long gun. */
+  private loose = 0;
   /** The arms are the clip's own and were not solved last frame. */
   private idle = true;
   /** The hands are still travelling to where they were told to be. */
   private busy = false;
   private held = 0;
   /** An arm swings round its shoulder, and a wrist turns, only so fast. Wanted hand in S[56..58], S[60..63], chest axes. */
-  private limit(s: 0 | 1, i3: number, i4: number, dt: number, g: number): void {
+  private limit(s: Side, i3: number, i4: number, dt: number, g: number): void {
     const n = (s ? B.uarmR : B.uarmL) * 3, c = B.spine3 * 3, sx = REST[n]! - REST[c]!, sy = REST[n + 1]! - REST[c + 1]!, sz = REST[n + 2]! - REST[c + 2]!;
     const ax = this.hp[i3]! - sx, ay = this.hp[i3 + 1]! - sy, az = this.hp[i3 + 2]! - sz, bx = S[56]! - sx, by = S[57]! - sy, bz = S[58]! - sz;
     const la = Math.max(1e-3, Math.sqrt(ax * ax + ay * ay + az * az)), lb = Math.max(1e-3, Math.sqrt(bx * bx + by * by + bz * bz)), top = lerp(46, 17, g) * dt;
@@ -325,11 +358,14 @@ export class Arms {
   }
 
   /** Clavicle, two-bone solve, forearm twist for one arm whose hand target is in S. */
-  private bend(s: 0 | 1, i: ArmsIn, g: number, p: F32, q: F32, l: F32): void {
+  private bend(s: Side, i: ArmsIn, g: number, p: F32, q: F32, l: F32): void {
     const m = ARM[s], sg = s ? -1 : 1, c = B.spine3 * 4, cp = B.spine3 * 3, cl = s ? B.clavR : B.clavL, o = 14 + s * 3, oq = 20 + s * 4, sh = 8 + s * 3;
     const aim = s ? i.aimR : i.aimL;
     qCopy(S, 28, q, m.a * 4); qCopy(S, 32, q, m.b * 4); // the clip's own arm, for its roll
     if (S[o + 1]! < i.floor + 0.07) S[o + 1] = i.floor + 0.07;
+    // A hand pushed right up against its own shoulder has no direction: keep it a forearm's breadth in front.
+    const near = 0.18 - Math.hypot(S[o]! - S[sh]!, S[o + 1]! - S[sh + 1]!, S[o + 2]! - S[sh + 2]!);
+    if (near > 0) { qRot(S, 0, q, c, 0, 0, near * 1.6); S[o]! += S[0]!; S[o + 1]! += Math.max(0, S[1]!); S[o + 2]! += S[2]!; }
     // Which way the arm goes, chest axes.
     let x = S[o]! - S[sh]!, y = S[o + 1]! - S[sh + 1]!, z = S[o + 2]! - S[sh + 2]!;
     const n = 1 / Math.max(1e-4, Math.sqrt(x * x + y * y + z * z));
@@ -351,7 +387,7 @@ export class Arms {
     qArc(S, 0, 0, 0, 1, x, y, Math.max(z, -0.86));
     qRot(S, 52, S, 0, Math.sin(ew) * sg, -Math.cos(ew), 0);
     qRot(S, 52, q, c, S[52]!, S[53]!, S[54]!);
-    const nat = g * (!i.hold || i.hold.kind === 'dual' ? Math.max(smooth(aim), 1 - i.swing) : 1);
+    const nat = g * (!i.hold || i.hold.kind === 'dual' ? Math.max(smooth(aim), 1 - i.swing) : s ? 1 : 1 - this.loose);
     const tx = S[o]!, ty = S[o + 1]!, tz = S[o + 2]!;
     const ax = p[m.a * 3]!, ay = p[m.a * 3 + 1]!, az = p[m.a * 3 + 2]!;
     let dx = tx - ax, dy = ty - ay, dz = tz - az;
@@ -394,7 +430,7 @@ export class Arms {
     this.sockets(p, q);
   }
   private sockets(p: F32, q: F32): void {
-    for (const s of [0, 1] as const) {
+    for (const s of SIDES) {
       const n = s ? B.handR : B.handL, g = (s ? tune.grip.r : tune.grip.l).pos;
       qMul(this.gunQ, s * 4, q, n * 4, GRIP, s * 4);
       qNorm(this.gunQ, s * 4);

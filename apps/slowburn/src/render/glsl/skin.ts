@@ -153,6 +153,12 @@ float standinGlow() {
 export const SKIN_FRAGMENT = COMMON + BRDF + PROBE_UNIFORMS + PROBE_FUNCTIONS + LIGHT_UNIFORMS + LIGHT_FUNCTIONS + SKIN_IN + /* glsl */ `
 uniform vec4 uRim;    /* strength, width, floor, light wrap */
 uniform vec4 uBody;   /* environment strength, ambient lift, glint, wet coat strength */
+uniform float uStruck; /* brightest a hit makes the edge of a figure */
+/* Bright light bends over instead of clipping, so a white coat keeps its folds under the key light and next to a gun. */
+vec3 shoulder(vec3 c) {
+  float m = max3(c);
+  return m <= 0.9 ? c : c * ((0.9 + 0.8 * (1.0 - exp((0.9 - m) / 0.8))) / m);
+}
 #ifdef LAMP_COUNT
 void lampGlints(Shade s, Probe pb, inout vec3 spec) {
   for (int i = 0; i < LAMP_COUNT; i++) lampGlint(s, pb, texelFetch(tBones, ivec2(6 + i * 2, vRow), 0), texelFetch(tBones, ivec2(7 + i * 2, vRow), 0), spec);
@@ -203,7 +209,7 @@ void main() {
   e = (e + e / max(dim, 0.02) * max(uBody.y - dim, 0.0) * 0.7) * ao;
   vec3 diff = vec3(0.0), spec = vec3(0.0);
   vec3 kl;
-  vec3 ke = keyLight(vPos, kl);
+  vec3 ke = tame(keyLight(vPos, kl));
   float facing = dot(ng, kl);
   if (max3(ke) > 0.0015 && facing > -uRim.w) {
     ke *= keyShadow(vPos, ng, kl, gl_FragCoord.xy);
@@ -249,6 +255,8 @@ void main() {
   }
 #endif
 
+  col = shoulder(col);
+
   /* rim: what shines from behind the figure, caught on its edge; never quite zero */
   float edge = pow(1.0 - s.nov, uRim.y);
   vec3 back = normalize(-v + vec3(0.0, 0.35, 0.0) + ng * 0.6);
@@ -260,8 +268,9 @@ void main() {
   /* faction light: white-hot in the middle of the strip */
   float glow = mask.g * vGlow.a;
   col += (vGlow.rgb + 0.12) * glow * (0.55 + 0.6 * s.nov);
-  /* struck */
-  col += vState.x * (vec3(1.0, 0.93, 0.84) * (0.5 + 2.6 * edge) + albedo * 1.2);
+  /* struck: a flicker of the figure's own colour that gathers at its edge, a third of its light strips at the most */
+  vec3 accent = vGlow.rgb / max(max3(vGlow.rgb), 0.05);
+  col += accent * (vState.x * uStruck * (0.05 + 0.95 * pow(1.0 - s.nov, 2.2)));
   col += burnt * (vGlow.rgb * 14.0 + vec3(1.2));
   oColor = vec4(hdrEncode(col), 1.0);
 }
@@ -298,7 +307,7 @@ void main() {
   float edge = pow(1.0 - saturate(abs(dot(n, v))), uRim.y);
   vec3 col = albedo * e + e * 0.05 + bodyLight(pb, normalize(-v + n * 0.6)) * edge * uRim.x * 0.5;
   col += (vGlow.rgb + 0.1) * (mask.g * vGlow.a);
-  col += vState.x * vec3(0.9) + burnt * vGlow.rgb * 12.0;
+  col += vGlow.rgb * (vState.x * edge * 1.2 + burnt * 12.0);
   col = mix(uFog.rgb, col, exp(-uFog.a * dist));
   float t = (uRefl.x - cameraPosition.y) / max(vPos.y - cameraPosition.y, 1e-3);
   oColor = vec4(min(col, vec3(60.0)), dist * saturate(1.0 - t));

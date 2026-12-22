@@ -53,7 +53,7 @@ export const WEAPON_ORDER: readonly WeaponId[] = ['twins', 'hornet', 'loudhailer
 
 export function gunSvg(id: WeaponId, cls = ''): string {
   const g = GUNS[id];
-  return `<svg class="sb-gun__svg ${cls}" viewBox="0 0 72 32" aria-hidden="true"><path class="solid" d="${g.solid}"/>${g.front ? `<path class="gap" d="${g.front}"/><path class="solid" d="${g.front}"/>` : ''}<path class="cut" d="${g.cut}"/></svg>`;
+  return `<svg class="sb-gun__svg ${cls}" viewBox="0 0 72 32" aria-hidden="true">${g.front ? `<mask id="sbGap"><path fill="#fff" d="M-9 -9H90V50H-9Z"/><path d="${g.front}" stroke="#000" stroke-width="3.6"/></mask><path class="solid" d="${g.solid}" mask="url(#sbGap)"/><path class="solid" d="${g.front}"/>` : `<path class="solid" d="${g.solid}"/>`}<path class="cut" d="${g.cut}"/></svg>`;
 }
 
 /** What each chip does, as a small diagram. 48 x 48, lines only. Unknown ids get the plain chip. */

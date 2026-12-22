@@ -2,8 +2,7 @@
  * Doorways and other gaps too tight for two. They are found on the routes people actually take, and worked like a
  * single-track road: one direction at a time, one body behind another, everybody else waits beside the opening, not in it.
  */
-import type { Ctx, Foe } from './foe';
-import { T } from './foe';
+import { T, type Ctx, type Foe } from './foe';
 import type { NavPath } from './nav';
 
 /** Sideways room (for the middle of a body) below which two people cannot pass. */
@@ -20,6 +19,11 @@ interface Door {
   users: number[]; // enemy ids inside, oldest first
   /** How long somebody has been waiting to go each way: [against, along] a -> b. */
   wait: [number, number];
+}
+
+function who(c: Ctx, id: number): Foe | null {
+  for (let i = 0; i < c.foes.length; i++) if (c.foes[i]!.id === id) return c.foes[i]!;
+  return null;
 }
 
 export class Doors {
@@ -83,7 +87,7 @@ export class Doors {
     for (let i = 0; i < this.list.length; i++) {
       const d = this.list[i]!;
       for (let k = d.users.length - 1; k >= 0; k--) {
-        const f = c.foes.find((x) => x.id === d.users[k]);
+        const f = who(c, d.users[k]!);
         if (f && f.pass === i && f.up) {
           const mx = (d.ax + d.bx) / 2, mz = (d.az + d.bz) / 2, reach = Math.hypot(d.bx - d.ax, d.bz - d.az) / 2 + 1.9;
           if (Math.hypot(f.pos.x - mx, f.pos.z - mz) < reach) continue;
@@ -139,7 +143,7 @@ export class Doors {
     }
     if (d.flow !== dir || d.wait[dir > 0 ? 0 : 1] > 1.4) return false;
     // Follow on, a body's length behind the last one in.
-    const last = c.foes.find((x) => x.id === d.users[d.users.length - 1]);
+    const last = who(c, d.users[d.users.length - 1]!);
     const ex = dir > 0 ? d.ax : d.bx, ez = dir > 0 ? d.az : d.bz;
     return !last || Math.hypot(last.pos.x - ex, last.pos.z - ez) > 0.75;
   }

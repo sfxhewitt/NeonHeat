@@ -372,10 +372,11 @@ def boom_far(r, v):
 
 @fx('boom.shunt', 3, loud=-6, maxlen=1.75)
 def boom_shunt(r, v):
-    """Implode, then boom: 110 ms of the room being sucked into a point, a hole, and everything leaving at once."""
+    """Implode, then boom: 65 ms of the room being sucked into a point, then everything leaving at once. Short, because
+    the bodies are already flying when this starts."""
     n = N(2.5)
     p = r.uniform(0.94, 1.07)
-    d = 0.115
+    d = 0.065
     t = tt(n)
     m = N(d)
     u = np.linspace(0, 1, m)

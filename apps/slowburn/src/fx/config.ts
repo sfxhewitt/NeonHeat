@@ -74,7 +74,7 @@ export interface SolidSpec {
   life: Pair;
 }
 export interface WarpSpec {
-  shape: 'front' | 'heat' | 'pull' | 'wake';
+  shape: 'front' | 'heat' | 'pull' | 'wake' | 'wash';
   size: Pair;
   life: number;
   strength: number;
@@ -134,8 +134,9 @@ export interface LightSpec {
   power: number;
   range: number;
   life: number;
-  wait?: number;
   push?: number;
+  /** Brightest it may make the nearest surface (1 = a white wall in ordinary light). */
+  cap?: number;
 }
 export interface Recipe {
   puffs?: Layer[];

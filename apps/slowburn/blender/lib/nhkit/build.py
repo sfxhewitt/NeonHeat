@@ -118,6 +118,31 @@ class Mesh:
         alb = mean[mi] * self.g.c[:, :3] * (1 - 0.45 * wet[mi] * self.g.c[:, 3])[:, None]
         self.albedo = np.clip(alb * (1 - 0.35 * metal[mi])[:, None], 0, 0.85)
 
+    def _air(self, level, cell=0.4):
+        """Voxels of open air connected to where the player starts: the places a camera can be."""
+        lo, hi = level.bounds
+        dims = np.maximum(np.ceil((hi - lo) / cell).astype(int), 1)
+        size = (hi - lo) / dims
+        cast = self.bvh.ray_cast
+        eye = lambda s: tuple(np.clip(((s.pos + (0, 0, 1.3) - lo) / size).astype(int), 0, dims - 1))
+        full = np.zeros(dims, bool)
+        todo = [eye(s) for s in [level.start_at, *level.store.spawns] if s is not None]
+        for q in todo:
+            full[q] = True
+        steps = [(np.array(d), np.array(d) * size) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+        reach = float(size.max()) + 1e-3
+        while todo:
+            q = todo.pop()
+            p = lo + (np.array(q) + 0.5) * size
+            for d, v in steps:
+                r = (q[0] + d[0], q[1] + d[1], q[2] + d[2])
+                if min(r) < 0 or r[0] >= dims[0] or r[1] >= dims[1] or r[2] >= dims[2] or full[r]:
+                    continue
+                if cast(p, d.tolist(), min(reach, abs(float(v.sum()))))[0] is None:
+                    full[r] = True
+                    todo.append(r)
+        return full, lo, size
+
     def _cull(self, level):
         g, n = self.g, self.fn
         a, b, c = (g.v[g.t[:, i]] for i in range(3))
@@ -126,7 +151,17 @@ class Mesh:
         box = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
         away = (np.einsum('ij,kj->ik', n, box) - (n * mid).sum(1)[:, None]).max(1) < 1e-3
         cast = self.bvh.ray_cast
-        # A point is open if some ray leaves without hitting the inside of a solid.
+        air, a0, cell = self._air(level)
+        dims = np.array(air.shape)
+        along = np.array([0.06, 0.2, 0.45, 0.8, 1.3, 2.0, 3.0, 4.5, 6.5, 9.0, 13.0, 18.0])
+
+        def open_(p, v, far):
+            """Does the free stretch of this ray pass through air a camera can reach?"""
+            q = p + v * along[along < far][:, None]
+            i = np.floor((q - a0) / cell).astype(int)
+            i = i[((i >= 0) & (i < dims)).all(1)]
+            return bool(air[i[:, 0], i[:, 1], i[:, 2]].any())
+
         t1 = G.unit(np.cross(n, np.where(np.abs(n[:, 2:3]) < 0.9, (0, 0, 1.0), (1.0, 0, 0))))
         t2 = np.cross(n, t1)
         rays = [(1.0, 0.0, 0.0), *[(0.55, 0.83 * math.cos(q), 0.83 * math.sin(q)) for q in np.radians((20, 110, 200, 290))], *[(0.2, 0.98 * math.cos(q), 0.98 * math.sin(q)) for q in np.radians((65, 155, 245, 335))]]
@@ -142,9 +177,23 @@ class Mesh:
                 d = n[j] * r[0] + t1[j] * r[1] + t2[j] * r[2]
                 for i, p, v in zip(k, o[k], d):
                     h = cast(p, v)
-                    if h[0] is None or h[1].dot(v) < 0:
+                    if (h[0] is None or h[1].dot(v) < 0) and open_(p, v, h[3] if h[0] is not None else 30.0):
                         left[i] = False
             todo = todo[left]
+        # Distant things (a skyline beyond the bounds) hardly ever hit the playable air by chance: aim for it.
+        spots = np.argwhere(air)
+        if len(todo) and len(spots):
+            pick = a0 + (spots[np.linspace(0, len(spots) - 1, 60).astype(int)] + 0.5) * cell
+            seen = np.zeros(len(todo), bool)
+            for i, j in enumerate(todo):
+                v = pick - mid[j]
+                ln = np.linalg.norm(v, axis=1)
+                front = np.flatnonzero((v @ n[j]) > 0.02 * ln)
+                for q in front:
+                    if cast(mid[j] + n[j] * 0.004, v[q] / ln[q], ln[q])[0] is None:
+                        seen[i] = True
+                        break
+            todo = todo[~seen]
         out = away
         out[todo] = True
         return out
@@ -226,12 +275,25 @@ class Layout:
             T = (lo + hi) / 2 if lo else T * 0.85
         if best is None:
             raise SystemExit('the lightmap cannot hold this level: lower lm= on big or numerous parts')
-        self.density, self.wh, self.pos, self.rot, self.mpos, self.fill = best
+        self.density, self.wh, self.small, self.pos, self.rot, self.mpos, self.fill = best
+        self._no_overlap()
+
+    def _no_overlap(self):
+        """Two charts on the same texels would light one surface with another's light: refuse to go on."""
+        seen = np.zeros((self.size, self.size), bool)
+        for i in range(self.n):
+            w, h = self.wh[i][::-1] if self.rot[i] else self.wh[i]
+            x, y = self.pos[i]
+            if self.small[i]:
+                (x, y), w, h = self.mpos[i], int(self.wh[i].max()), 1
+            s = seen[y:y + h, x:x + w]
+            if s.shape != (h, w) or s.any():
+                raise SystemExit(f'nhkit bug: lightmap chart {i} overlaps another or leaves the atlas')
+            s[:] = True
 
     def _try(self, w, size, winmax):
         """Skyline packing of the real charts, then rows of small ones on top."""
         small = w.min(1) == 1
-        self.small = small
         big = np.flatnonzero(~small)
         rot = w[:, 1] > w[:, 0]
         a = np.where(rot, w[:, 1], w[:, 0])
@@ -267,7 +329,7 @@ class Layout:
             x += l + 2
         if y + 2 > size:
             return None
-        return pos, rot, mpos, (filled + (ln + 2).sum() * 3) / size ** 2
+        return small, pos, rot, mpos, (filled + (ln + 2).sum() * 3) / size ** 2
 
     def _place(self, mesh, order, start):
         """Texel coordinates per vertex: `uv` for the game, `bake` slightly wider so that edge texels are sampled just inside."""

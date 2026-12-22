@@ -1,7 +1,7 @@
 {
   "world": {
     "gravity": 9.81, "gravityScale": 1.18, "gravityBurn": 0.466, "killDepth": 30,
-    "maxBodies": 3072, "maxPairs": 8192, "maxContacts": 4096,
+    "maxBodies": 2048, "maxPairs": 4096, "maxContacts": 2048,
     "velocitySteps": 10, "positionSteps": 4, "baumgarte": 0.3, "speculative": 0.03, "slop": 0.012,
     "timeToSleep": 0.4, "sleepSpeed": 0.045, "minBounceSpeed": 1.2,
     "stepSlow": 0.016667, "stepRagdoll": 0.0084, "stepFast": 0.0042, "calmSpeed": 1.5, "fastSpeed": 9.5

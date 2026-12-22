@@ -1,4 +1,5 @@
 """Reception: nine metres of black stone and dark ribs with one warm line under the lip, and the wall behind it."""
+from nhkit import geo as G
 from .grid import *
 
 DX, DY = DESK
@@ -20,7 +21,7 @@ def ribs(L, w, h, r=0.05, **kw):
         c = -w / 2 + r + 2 * r * i
         pts += [(c + r * 0.94 * math.cos(a), r * 0.8 * math.sin(a)) for a in (math.pi, math.pi * 1.28, math.pi * 1.5, math.pi * 1.72)]
     pts += [(w / 2, 0.0), (w / 2, 0.02)]
-    return L.prism(pts, h, bevel=0.0, mat='wood_dark', uvrot=90, collide=None, **kw)
+    return L.add(G.prism(pts, h, bevel=0.0, smooth=62), mat='wood_dark', uvrot=90, **kw)
 
 
 def desk(L):
@@ -44,7 +45,6 @@ def desk(L):
             L.cover((x, 1.42, 0), (x, -9))
             L.cover((x, -0.95, 0), (x, 9))
         L.neon_tube([(-LEN / 2 + 0.62, f + 0.03, TOPZ - 0.085), (LEN / 2 - 0.62, f + 0.03, TOPZ - 0.085)], WARM, r=0.012, intensity=7, light=0.9, group=2, back=False)
-        L.text('RECEPTION', (0, f - 0.108, TOPZ - 0.052), 0.042, mat='brass', depth=0.004)
     # one thin lamp above it, as long as the desk
     with L.at((DX, DY - 0.05, 2.95)), L.chunk('desk'):
         L.box((0, 0, 0), (LEN - 0.8, 0.07, 0.1), mat='metal_painted', tint=INK, collide=None, bevel=0.01, lm=0.5)
@@ -71,7 +71,7 @@ def backdrop(L):
                 L.box((-w / 2 + w * (i + 0.5) / n, 0, z), (w / n - 0.014, 0.06, dz - 0.014), mat='marble_white', vary=0.04, uv='own', collide=None, bevel=0.01, lm=1.1)
         for s in (-1, 1):
             L.box((s * (w / 2 + 0.02), t / 2, 0), (0.05, t + 0.08, h), mat='metal_brushed', collide=None, bevel=0.01, uvrot=90, lm=0.6)
-        L.text('KUROGANE', (0, -0.07, 2.72), 0.52, mat='metal_brushed', depth=0.045, lm=0.6)
+        L.text('KUROGANE', (0, -0.028, 2.72), 0.52, mat='metal_brushed', depth=0.045, lm=0.6)
     with glow(L):                                            # light falls down the stone from under the mezzanine
         line(L, (0, BACK - 0.16, 3.79), w - 0.2, col=WARM, light=0.62, intensity=4.0, w=0.05, group=2)
 
@@ -83,5 +83,5 @@ def guards_room(L):
             for x in (-2.2, 2.2):
                 L.door((x, 0, 0), 1.1, 2.2, style='panel', tint=GRAPH, frame_tint=INK)
             L.door((9.6, 0, 0), 1.7, 2.3, style='panel', tint=GRAPH, frame_tint=INK)
-        with L.at((0, BACK + 0.44, 0), '+y'):
+        with L.at((0, BACK + 0.415, 0), '+y'):
             L.panels((0, 0, 0.1), 8.2, 2.7, cols=5, rows=1, t=0.03, mat='metal_painted', tint=MID, lm=0.5)

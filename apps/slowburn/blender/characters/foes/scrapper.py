@@ -122,8 +122,8 @@ def head(m):
 
 def kits(m, bx, hw, flap):
     # 1: hood up
-    hs = S.ellipsoid(.134, .168, .150).at(0, 1.706, -.020).add(S.ellipsoid(.125, .11, .125).at(0, 1.565, -.035), .07).add(S.ellipsoid(.045, .05, .06).at(0, 1.80, -.135), .06); rim = lambda a: 62 + 10 * np.cos(np.radians(a)) + 6 * np.cos(np.radians(a * 2))
-    ht = cloth.drape(hs, [0, 1.69, -.02], [0, 0, 1], [0, 1, 0], [1, 0, 0], rim, 176, None, [cloth.creases(.007, 6, 12, 5, lambda a, l: .4 + .6 * M.sm(.05, .25, l)), cloth.lumps(.005, 9, 2)]); m.add(cloth.cloth('hood', ht, 18, [0, .10, .26, .44, .64, .84, 1], {'head': .85, 'neck': .15}, oilskin(OIL2, lambda c: (M.groove(c, c.q[:, 1] * .3 - .018, .0016, .001, .4), M.groove(c, (abs(c.P[:, 0]) + (c.P[:, 1] < 1.7)), .0022, .0014))), hem=(.012, 0), lip=.022, kit=1))
+    hs = S.ellipsoid(.143, .163, .158).at(0, 1.716, -.002).add(S.ellipsoid(.130, .120, .118).at(0, 1.555, -.045), .05).add(S.capsule([0, 1.795, -.090], [0, 1.735, -.190], .066, .024), .07).add(S.capsule([0, 1.850, .080], [0, 1.868, -.02], .030, .030), .05); rim = lambda a: 55 + 7 * (1 - np.cos(np.radians(a))) / 2 + 3 * np.sin(np.radians(a)) ** 2
+    ht = cloth.drape(hs, [0, 1.70, -.02], [0, 0, 1], [0, 1, 0], [1, 0, 0], rim, 179.7, None, [cloth.creases(.007, 6, 12, 5, lambda a, l: .3 + .7 * M.sm(.05, .25, l)), cloth.lumps(.004, 9, 2)]); m.add(cloth.cloth('hood', ht, 18, [0, .09, .22, .38, .55, .72, .88, 1], {'head': .85, 'neck': .15}, oilskin(OIL2, lambda c: (M.groove(c, c.q[:, 1] * .3 - .018, .0016, .001, .4), M.groove(c, (abs(c.P[:, 0]) + (c.P[:, 1] < 1.7)), .0022, .0014))), hem=(.012, 0), lip=.022, kit=1))
     # 2: sou'wester
     A_ = np.linspace(0, 360, 19); qa = np.radians(A_); cx, sx = np.cos(qa), np.sin(qa); back = np.clip(-cx, 0, 1); rows = []
     for r, y in ((.0, 1.900), (.055, 1.893), (.094, 1.862), (.112, 1.815), (.118, 1.785)): rows.append(np.stack([sx * r * .93, np.full(19, y), cx * r * 1.14 - .012], 1))

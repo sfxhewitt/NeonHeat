@@ -80,10 +80,12 @@ def region(L, *names):
     return sorted(kinds)[0]
 
 
-def disc_screen(L, name, loc, r, intensity=3.0, light=20.0, group=None, col='white', tint_light=None, seg=48):
-    """Round screen: the middle square of an atlas picture on a disc, facing -y."""
+def disc_screen(L, name, loc, r, intensity=3.0, light=20.0, group=None, col='white', tint_light=None, seg=48, crop=None):
+    """Round screen: part of an atlas picture on a disc, facing -y. crop = (x, y, radius) in atlas pixels inside the picture; default its middle."""
     u0, v0, u1, v1 = L.region(name)
     cu, cv, s = (u0 + u1) / 2, (v0 + v1) / 2, min(u1 - u0, v1 - v0) / 2 * 0.985
+    if crop:
+        cu, cv, s = u0 + crop[0] / 2048, v0 + crop[1] / 2048, crop[2] / 2048
     a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     g = fan(np.c_[np.cos(a), np.sin(a)] * r).moved(loc)
     uv = np.concatenate([[(cu, cv)], np.c_[cu + np.cos(a) * s, cv - np.sin(a) * s]])
@@ -112,6 +114,23 @@ def led(L, cells, org, z, col, intensity, group, light):
     g = G.Geo(v, n, uv, t, n)
     L._emit(g, col, intensity, 'led', group, uv=uv)
     L._shine(g.moved((0, 0, 0.012)), col, light, group, float(len(cells)))
+
+
+def oval(rx, rz, n=40, cz=0.0, y=0.0):
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    return [(math.cos(t) * rx, y, cz + math.sin(t) * rz) for t in a]
+
+
+def annulus(L, outer, inner, y, cz, col, intensity, group=None, light=0.0, n=44):
+    """Flat glowing ring between two ovals (rx, rz), facing -y."""
+    o, i = np.array(oval(*outer, n, cz, y)), np.array(oval(*inner, n, cz, y))
+    k = np.arange(n)
+    j = (k + 1) % n
+    t = np.concatenate([np.stack([k + n, k, j], 1), np.stack([k + n, j, j + n], 1)])
+    g = G.Geo(np.concatenate([o, i]), np.tile((0, -1.0, 0), (2 * n, 1)), np.zeros((2 * n, 2)), t)
+    L._emit(g, col, intensity, 'steady', group, uv=np.zeros((2 * n, 2)))
+    if light:
+        L._shine(g.moved((0, -0.03, 0)), col, light, group, 0.5 * float(np.linalg.norm(g.face_normals(), axis=1).sum()))
 
 
 # ------------------------------------------------------------ shapes
@@ -241,10 +260,10 @@ def banquette(L, w, d, h=1.14, mat='plaster', tint=WINE):
 
 # ------------------------------------------------------------ bottles
 _SHAPES = {
-    'tall': [(.92, 0), (1, .03), (1, .58), (.36, .76), (.34, .97), (.4, 1), (0, 1)],
-    'square': [(1.06, 0), (1.1, .04), (1.1, .62), (.34, .7), (.34, .97), (.44, 1), (0, 1)],
-    'round': [(.7, 0), (1.25, .12), (1.3, .34), (.42, .62), (.34, .97), (.42, 1), (0, 1)],
-    'slim': [(.72, 0), (.76, .03), (.76, .66), (.3, .84), (.28, .98), (.36, 1), (0, 1)],
+    'tall': [(1, 0), (1, .58), (.36, .76), (.36, 1), (0, 1)],
+    'square': [(1.1, 0), (1.1, .62), (.36, .7), (.36, 1), (0, 1)],
+    'round': [(.75, 0), (1.3, .2), (1.25, .38), (.4, .62), (.36, 1), (0, 1)],
+    'slim': [(.76, 0), (.76, .66), (.32, .84), (.32, 1), (0, 1)],
 }
 
 

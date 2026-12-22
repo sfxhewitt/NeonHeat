@@ -15,15 +15,19 @@ from .coat import CACHE
 from .zones import Z
 
 TOP = 1.004
-NV = 14
-# name: (front edge angle, back edge angle) as (top, hem); hem height at (front edge, back edge); columns; radial lift at the top
+NV = 11
+# per blade and side: (front edge angle, back edge angle) at (top, hem); hem height at (front edge, back edge); columns; radial lift.
+# The hem sweeps from the right hip down to the left calf: left sails are longer, and every hem is cut hollow like a sail's.
 BLADES = {
-    'side': dict(a0=(27, 56), a1=(121, 106), hem=(.470, .335), nu=10, lift=.0015),
-    'back': dict(a0=(113, 129), a1=(178.6, 170.0), hem=(.350, .245), nu=9, lift=.0065),
+    'sidel': dict(a0=(25, 41), a1=(121, 114), hem=(.590, .432), nu=11, lift=(.0008, .0)),
+    'backl': dict(a0=(112, 118), a1=(179.3, 175.6), hem=(.424, .486), nu=10, lift=(.0036, .004)),
+    'sider': dict(a0=(25, 40), a1=(121, 114), hem=(.655, .556), nu=11, lift=(.0008, .0)),
+    'backr': dict(a0=(112, 118), a1=(179.3, 175.6), hem=(.548, .516), nu=10, lift=(.0036, .004)),
 }
-_wx = M.curve([(TOP, .1385), (.95, .160), (.90, .174), (.80, .193), (.60, .221), (.40, .247), (.24, .266)])
-_zf = M.curve([(TOP, .1075), (.95, .126), (.90, .138), (.80, .156), (.60, .182), (.40, .205), (.24, .220)])
-_zb = M.curve([(TOP, -.1195), (.95, -.144), (.90, -.160), (.80, -.180), (.60, -.205), (.40, -.228), (.24, -.245)])
+ORDER = ['sidel', 'backl', 'sider', 'backr']
+_wx = M.curve([(TOP, .1340), (.95, .164), (.90, .182), (.80, .214), (.70, .240), (.60, .262), (.50, .281), (.42, .294)])
+_zf = M.curve([(TOP, .1035), (.95, .130), (.90, .146), (.80, .169), (.70, .188), (.60, .205), (.50, .220), (.42, .231)])
+_zb = M.curve([(TOP, -.1150), (.95, -.150), (.90, -.170), (.80, -.205), (.70, -.232), (.60, -.255), (.50, -.275), (.42, -.289)])
 
 
 def ring_point(ang, y, lift=0.0):
@@ -36,59 +40,58 @@ def ring_point(ang, y, lift=0.0):
     return np.stack([w * s * k, y, zc + d * c * k], -1)
 
 
-def blade_grid(kind, side, nu=None, nv=NV, sub=1):
-    """Pattern grid of one blade: V (nu+1)*(nv+1), u from the front edge to the back edge, v from belt to hem."""
-    b = BLADES[kind]
-    nu = (nu or b['nu']) * sub
-    nv = nv * sub
+def blade_grid(key):
+    """Pattern grid of one blade: V (nu+1)*(nv+1), u from the front edge to the back edge, v from waist to hem."""
+    b = BLADES[key]
+    nu, nv = b['nu'], NV
     u = np.linspace(0, 1, nu + 1)
     v = np.linspace(0, 1, nv + 1)
     U, W = np.meshgrid(u, v, indexing='ij')
     e = W ** .8
     A0, A1 = b['a0'][0] + (b['a0'][1] - b['a0'][0]) * e, b['a1'][0] + (b['a1'][1] - b['a1'][0]) * e
-    # corners of the hem are eased so the point is a curve, not a spike
-    h = b['hem'][0] + (b['hem'][1] - b['hem'][0]) * U
-    h = h + .018 * np.maximum(0, 1 - U / .10) ** 2 + .018 * np.maximum(0, 1 - (1 - U) / .10) ** 2
+    h = b['hem'][0] + (b['hem'][1] - b['hem'][0]) * U + .026 * np.sin(np.pi * U) ** .8
+    h = h + .012 * np.maximum(0, 1 - U / .09) ** 2 + .012 * np.maximum(0, 1 - (1 - U) / .09) ** 2
     y = TOP + (h - TOP) * W
-    P = ring_point(A0 + (A1 - A0) * U, y, b['lift'] * (1 - M.smoothstep(0, .35, W)))
-    if side == 'r':
+    t = M.smoothstep(0, .5, W)
+    P = ring_point(A0 + (A1 - A0) * U, y, b['lift'][0] * (1 - t) + b['lift'][1] * t)
+    right = key.endswith('r')
+    if right:
         P = P * np.array([-1, 1, 1])
-    F = M.grid(nu + 1, nv + 1, flip=side == 'r')
+    F = M.grid(nu + 1, nv + 1, flip=right)
     return P.reshape(-1, 3), M.flip(F), U.ravel(), W.ravel()
 
 
 def flutes(kind, side, u, w):
-    """Outward offset of the cut: broad soft folds that open towards the hem, never the same on both sides."""
-    g = M.smoothstep(.10, .85, w)
+    """Outward offset of the cut: each sail bellies out and carries one or two broad folds, never the same on both sides."""
+    g = M.smoothstep(.08, .85, w)
     q = 1 if side == 'l' else -1
     if kind == 'back':
-        c = .47 + .05 * q - .05 * w                      # one deep flute, a shallow second near the slit
-        d = .027 * np.exp(-((u - c) / .20) ** 2) - .013 * np.exp(-((u - c - .33) / .13) ** 2) - .010 * np.exp(-((u - c + .34) / .13) ** 2)
-        d = d + .0065 * M.smoothstep(.14, 0, u) + .006 * M.smoothstep(.88, 1, u)
+        c = .50 + .06 * q - .05 * w
+        d = .030 * np.exp(-((u - c) / .22) ** 2) - .012 * np.exp(-((u - c - .34) / .12) ** 2) - .011 * np.exp(-((u - c + .35) / .12) ** 2)
+        d = d + .009 * M.smoothstep(.14, 0, u) + .008 * M.smoothstep(.88, 1, u)
     else:
-        c = .33 - .03 * q + .05 * w
-        d = .022 * np.exp(-((u - c) / .15) ** 2) - .012 * np.exp(-((u - c - .22) / .11) ** 2) + .017 * np.exp(-((u - c - .44) / .14) ** 2)
-        d = d + .008 * M.smoothstep(.12, 0, u) - .004 * M.smoothstep(.9, 1, u)
-    # little gathers where the belt bites
-    t = np.exp(-((w - .055) / .05) ** 2)
-    return g * d + t * (.0022 * np.sin(u * 31 + 2 * q) + .0016 * np.sin(u * 17 + q)) * M.smoothstep(.0, .03, w)
+        c = .30 - .04 * q + .05 * w
+        d = .024 * np.exp(-((u - c) / .15) ** 2) - .014 * np.exp(-((u - c - .23) / .11) ** 2) + .021 * np.exp(-((u - c - .46) / .15) ** 2)
+        d = d + .010 * M.smoothstep(.12, 0, u) - .004 * M.smoothstep(.9, 1, u)
+    # little gathers where the waist casing bites
+    t = np.exp(-((w - .075) / .06) ** 2)
+    return g * d + t * (.0022 * np.sin(u * 31 + 2 * q) + .0016 * np.sin(u * 17 + q)) * M.smoothstep(.0, .04, w)
 
 
 def simulate(fresh=False):
     fn = CACHE + '/tails.pkl'
     if os.path.exists(fn) and not fresh:
         return pickle.load(open(fn, 'rb'))
-    form = bd.fit_body(bd.REST, grow=.012, arms=False, head=False)
+    form = bd.fit_body(bd.REST, grow=.022, arms=False, head=False)
     body = C.GridSDF(form, (-.35, .10, -.40), (.35, 1.10, .35), .010)
     rng = np.random.default_rng(5)
     parts, low, fl = [], {}, []
-    for side in 'lr':
-        for kind in BLADES:
-            V, F, U, W = blade_grid(kind, side)
-            n = np.stack([V[:, 0], 0 * V[:, 0], V[:, 2] + .006], 1)
-            n /= np.linalg.norm(n, axis=1, keepdims=True)
-            low[kind + side] = dict(V=V, F=F, U=U, W=W)
-            parts.append((V + n * flutes(kind, side, U, W)[:, None], F))
+    for key in ORDER:
+        V, F, U, W = blade_grid(key)
+        n = np.stack([V[:, 0], 0 * V[:, 0], V[:, 2] + .006], 1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        low[key] = dict(V=V, F=F, U=U, W=W)
+        parts.append((V + n * flutes(key[:-1], key[-1], U, W)[:, None], F))
     V, F, off = M.merge(*parts)
     Q = np.concatenate([low[k]['V'] for k in low])
     lw = np.concatenate([low[k]['W'] for k in low])
@@ -103,8 +106,8 @@ def simulate(fresh=False):
         c2 = d[:, 1] ** 2
         return np.sqrt(1.012 ** 2 * c2 + 1.004 ** 2 * (1 - c2))
     cl = C.Cloth(R, F2, ease=ease, bend=.55, shear=.4, curl=1.0)
-    cl.pin(w < .035, R)
-    cl.goal(np.where(w < .14, .05, .012), R)
+    cl.pin(w < .045, R)
+    cl.goal(np.where(w < .16, .05, .012), R)
     cl.x += rng.normal(0, .0005, R.shape) * (w > .035)[:, None]
     X2 = cl.run(320, body, thickness=0, damping=5, gravity=3.0, friction=.2, self_radius=.008, report=320, ramp=.1)
     X2 = M.smooth(X2, F2, 2, .4)
@@ -143,7 +146,13 @@ def chain_points(sim):
     for c, kind in (('f', 'side'), ('s', 'side'), ('b', 'back'), ('c', 'back')):
         L, R = [], []
         for y in bd.CHAIN_Y:
-            m = (at(kind + 'l', CHAIN_S[c], y) + at(kind + 'r', CHAIN_S[c], y) * fl) / 2
+            ps = []
+            for sd, f_ in (('l', np.ones(3)), ('r', fl)):
+                try:
+                    ps.append(at(kind + sd, CHAIN_S[c], y) * f_)
+                except ValueError:       # the shorter side has no cloth at this height
+                    pass
+            m = np.mean(ps, 0)
             m[[0, 2]] *= 1 - .0025 / np.hypot(m[0], m[2])
             L.append(m)
             R.append(m * fl)
@@ -183,8 +192,9 @@ def tail_weights(Q, u, w, rig, kind, side):
         A[:, 2] += A[:, 3] * k
         A[:, 3] *= 1 - k
     y = Q[:, 1]
-    h = M.smoothstep(.905, .985, y)
-    s2, s3 = 1 - M.smoothstep(.655, .785, y), 1 - M.smoothstep(.415, .545, y)
+    h = M.smoothstep(.880, .968, y)
+    y1, y2 = bd.CHAIN_Y[1], bd.CHAIN_Y[2]
+    s2, s3 = 1 - M.smoothstep(y1 - .058, y1 + .058, y), 1 - M.smoothstep(y2 - .055, y2 + .055, y)
     seg = [(1 - h) * (1 - s2), (1 - h) * s2 * (1 - s3), (1 - h) * s2 * s3]
     W[:, B['hips']] = h
     for i, (n, _) in enumerate(ks):
@@ -204,7 +214,7 @@ def parts(rig, sim):
     for key, L in sim['low'].items():
         kind, side = key[:-1], key[-1]
         n = len(L['V'])
-        nu = BLADES[kind]['nu'] + 1
+        nu = BLADES[key]['nu'] + 1
         nv = NV + 1
         V = Vfit[off:off + n]
         F = L['F']
@@ -225,7 +235,7 @@ def parts(rig, sim):
         th = .0050
         lin = n                                    # lining vertices follow the outer ones
         U, w = L['U'], L['W']
-        inner = V - nl * (th * (1 - .55 * M.smoothstep(.06, 0, w)))[:, None]
+        inner = V - nl * (th * (1 - .55 * M.smoothstep(.08, 0, w)))[:, None]
         # rolled edge: a middle row bulging sideways out of the slab
         loop = [g(0, j) for j in range(nv)] + [g(i, nv - 1) for i in range(1, nu)] + [g(nu - 1, j) for j in range(nv - 2, -1, -1)]
         lp = np.array(loop)

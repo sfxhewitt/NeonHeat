@@ -88,6 +88,15 @@ vec3 keyLight(vec3 p, out vec3 l) {
   return uKeyColor.rgb * (cone * win * win / r2);
 }
 
+/* On bodies a light may be only so strong: past that it would wipe out the shading that shows their shape. */
+vec3 tame(vec3 e) {
+#ifdef TAME
+  float m = max(e.r, max(e.g, e.b));
+  if (m > 0.75) e *= (0.75 + 0.75 * (1.0 - exp((0.75 - m) / 0.75))) / m;
+#endif
+  return e;
+}
+
 /* One light on one surface. wrap softens the terminator (cloth, skin). */
 void lightOne(Shade s, vec3 l, vec3 e, float wrap, inout vec3 diff, inout vec3 spec) {
   float d = dot(s.n, l);
@@ -105,7 +114,7 @@ void lightDynamic(Shade s, float wrap, inout vec3 diff, inout vec3 spec) {
     float r2 = dot(d, d);
     float win = saturate(1.0 - sq(r2 * uDlPos[i].w));
     if (win <= 0.0) continue;
-    lightOne(s, d * inversesqrt(r2 + 1e-5), uDlColor[i].rgb * (win * win / (r2 + uDlColor[i].w)), wrap, diff, spec);
+    lightOne(s, d * inversesqrt(r2 + 1e-5), tame(uDlColor[i].rgb * (win * win / (r2 + uDlColor[i].w))), wrap, diff, spec);
   }
 }
 

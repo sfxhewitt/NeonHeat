@@ -56,56 +56,80 @@ def ribbon(P, N, width, thick, taper=None, closed=False, bevel=.0022):
     return V, F, u, np.repeat(d, len(sec))
 
 
-# ---------------------------------------------------------------- belt unit
+# ---------------------------------------------------------------- waist casing and hip harness
 BELT_Y = 1.016
 
 
-def belt_ring(n=44):
-    th = np.linspace(0, 360, n, endpoint=False) + 14.0
-    y = BELT_Y + .004 * np.cos(np.radians(th))
-    P = np.array([tl.ring_point(a, 1.004, .0055) for a in th])
+def _oval(th, y, lift):
+    P = np.array([tl.ring_point(a, max(h, .43), lift) for a, h in zip(th, y)])
     P[:, 1] = y
-    N = np.stack([np.sin(np.radians(th)), 0 * th, np.cos(np.radians(th))], 1)
-    # true normals of the oval
     T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    T[:, 1] = 0
     N = np.cross(T, [0, 1, 0])
     N /= np.linalg.norm(N, axis=1, keepdims=True)
     N *= np.sign(np.sum(N * (P - P.mean(0)), 1, keepdims=True))
     return P, N
 
 
-def belt_parts(rig):
-    out = []
-    P, N = belt_ring()
-    P2, N2 = np.vstack([P, P[:1]]), np.vstack([N, N[:1]])
-    V, F, u, v = ribbon(P2, N2, .046, .0062)
+def waist_parts(rig, surf):
+    """No belt: the coat is drawn in by a cord casing of its own cloth, and a thin webbing harness slung over the hips
+    carries two holsters behind."""
+    out, kit = [], []
     B = {'hips': .55, 'spine1': .45}
-    out.append(hard('belt', V, F, Z.WEB, rig, B, u=u, v=v))
-    # front buckle, set to the right of centre: frame, tongue, release bar
-    q = tl.ring_point(-11, 1.004, .0055)
-    q[1] = BELT_Y + .002
-    n = np.array([np.sin(np.radians(-9)), 0, np.cos(np.radians(-9))])
-    x = np.cross([0, 1, 0], n)
-    pieces = []
-    for half, c, r in (((.0290, .0285, .0052), (0, 0, .0088), .0024), ((.0125, .0205, .0040), (-.0040, 0, .0150), .0020), ((.0040, .0205, .0034), (.0185, 0, .0145), .0016)):
-        V, F = chamfer_box(half, r, open_back=True)
-        pieces.append(hard('b', place(V, q + x * c[0] + n * c[2], x=x, y=(0, 1, 0)), F, Z.PLASTIC, rig, B))
-    # side adjusters
-    for a in (74, -78):
-        p = tl.ring_point(a, 1.004, .0055)
-        p[1] = BELT_Y
-        nn = np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))])
-        V, F = chamfer_box((.0110, .0275, .0050), .0020, open_back=True)
-        pieces.append(hard('b', place(V, p + nn * .0080, x=np.cross([0, 1, 0], nn), y=(0, 1, 0)), F, Z.PLASTIC, rig, B))
-    # lumbar plate: a shallow winged shield that carries the holsters
-    o = np.array([(-.056, .010), (-.040, -.022), (-.012, -.031), (.012, -.031), (.040, -.022), (.056, .010), (.046, .030), (.016, .037), (-.016, .037), (-.046, .030)])
-    V, F = extrude(o, .0120, .0032)
-    V[:, 2] -= 2.4 * V[:, 0] ** 2      # wrap round the back
-    zb = tl.ring_point(180, 1.004, .0055)[2]
-    pieces.append(hard('b', place(V, (0, BELT_Y + .004, zb - .0030), x=(-1, 0, 0), y=(0, 1, 0)), F, Z.PLASTIC, rig, B))
-    V, F = extrude(np.array([(-.020, .000), (0, -.014), (.020, .000), (0, .014)]), .0045, .0014)
-    pieces.append(hard('b', place(V, (0, BELT_Y + .006, zb - .0145), x=(-1, 0, 0), y=(0, 1, 0)), F, Z.METAL, rig, B))
-    out.append(merged('beltkit', pieces))
+    n = 36
+    th = np.linspace(0, 360, n, endpoint=False) + 176.0
+    P, N = _oval(th, np.full(n, 1.0045), .0)
+    P2, N2 = np.vstack([P, P[:1]]), np.vstack([N, N[:1]])
+    # a flat casing whose top edge dives into the coat above and whose lower edge sits on the sails
+    sec = np.array([(-.0205, .0030), (-.0165, .0072), (.0150, .0066), (.0225, -.0070)])
+    V = np.stack([P2 + np.array([0, 1.0, 0]) * a + N2 * h for a, h in sec], 1).reshape(-1, 3)
+    F = M.grid(n + 1, 4)
+    if np.sum(M.face_normals(V, F) * np.repeat(N2[:-1], 3, 0)) < 0:
+        F = M.flip(F)
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P2, axis=0), axis=1))]
+    out.append(hard('waist', V, F, Z.WAIST, rig, B, u=np.tile([0, .1, .85, 1], n + 1), v=np.repeat(d, 4)))
+    # the harness dips from the small of the back towards the front
+    a = np.radians(th)
+    y = .9905 - .0185 * np.cos(a) - .004 * np.cos(2 * a)
+    P, N = _oval(th, y, 0)
+    P3, _ = _oval(th, np.minimum(y, 1.004), .0088)
+    P = P3
+    P[:, 1] = y
+    P2, N2 = np.vstack([P, P[:1]]), np.vstack([N, N[:1]])
+    V, F, u, v = ribbon(P2, N2, .0230, .0026)
+    out.append(hard('hipweb', V, F, Z.WEB, rig, {'hips': .8, 'spine1': .2}, u=u, v=v, density=.85))
+    # flat magnetic clip at the left hip bone, load bars at the sides
+    for ang, half in ((41, (.0170, .0135, .0036)), (96, (.0060, .0150, .0034)), (-52, (.0060, .0150, .0034)), (-104, (.0060, .0150, .0034))):
+        i = np.argmin(np.abs((th - ang + 180) % 360 - 180))
+        V, F = chamfer_box(half, .0018, open_back=True)
+        kit.append(hard('b', place(V, P[i] + N[i] * .0050, x=P[(i + 1) % n] - P[i - 1], y=(0, 1, 0)), F, Z.PLASTIC, rig, B))
+    # lumbar plate: a small winged shield both holsters bolt to
+    o = np.array([(-.044, .008), (-.030, -.020), (-.010, -.027), (.010, -.027), (.030, -.020), (.044, .008), (.034, .025), (.012, .031), (-.012, .031), (-.034, .025)])
+    V, F = extrude(o, .0100, .0028)
+    V[:, 2] -= 2.4 * V[:, 0] ** 2
+    zb = tl.ring_point(180, 1.004, .0080)[2]
+    kit.append(hard('b', place(V, (0, BELT_Y + .002, zb - .0045), x=(-1, 0, 0), y=(0, 1, 0)), F, Z.PLASTIC, rig, B))
+    V, F = extrude(np.array([(-.0150, 0), (0, -.0190), (.0150, 0), (0, .0190)]), .0036, .0012)
+    kit.append(hard('b', place(V, (0, BELT_Y + .003, zb - .0140), x=(-1, 0, 0), y=(0, 1, 0)), F, Z.METAL, rig, B))
+    # two risers tie the harness to the pack
+    from .pack import HY, world
+    for x in (1, -1):
+        top = world(np.array([[-x * .060, -HY + .012, .008]]))[0]
+        ys = np.linspace(1.040, 1.128, 5)
+        xs = np.interp(ys, [1.040, 1.14], [.030, .058]) * x
+        Q = ct.ray(np.c_[xs, ys, np.full(5, -.45)], (0, 0, 1))
+        P, N = surf.lift(Q, .0045)
+        P = np.vstack([[(x * .026, BELT_Y + .012, zb - .0060)], P, [top]])
+        N = np.vstack([[(0, 0, -1.0)], N, [(0, 0, -1.0)]])
+        for _ in range(3):
+            P[1:-1] += .5 * ((P[:-2] + P[2:]) / 2 - P[1:-1])
+        w = np.linspace(0, 1, len(P))[:, None]
+        w0, w1 = np.zeros((1, len(rig))), np.zeros((1, len(rig)))
+        w0[0, rig.index['hips']], w0[0, rig.index['spine1']] = .55, .45
+        w1[0, rig.index['spine3']], w1[0, rig.index['spine2']] = .72, .28
+        V, F, u, v = ribbon(P, N, .0190, .0024)
+        out.append(hard(f'riser{"l" if x > 0 else "r"}', V, F, Z.WEB, rig, np.repeat(w0 * (1 - w) + w1 * w, 4, 0), u=u, v=v, density=.8))
+    out.append(merged('hipkit', kit))
     return out
 
 
@@ -163,137 +187,11 @@ def holster_part(rig):
     z = np.array([-.42, 0, -1.0])            # follow the curve of the back
     z /= np.linalg.norm(z)
     y = y - y @ z * z
-    h.V = place(h.V, (-.0905, BELT_Y + .010, -.1405), y=y, z=z)
+    h.V = place(h.V, (-.0890, BELT_Y + .010, -.1375), y=y, z=z)
     h.N = M.normals(h.V, h.F)
     h.Q = h.V.copy()
     h.W = _rigid(h.V, rig, {'hips': .55, 'spine1': .45})
     return h
-
-
-# ---------------------------------------------------------------- courier strap
-HUB_T = None
-
-
-def strap_path(surf, n=60, h=.0012):
-    """The strap line lifted on to the finished cloth, starting at the hub on the spine and going up over the right shoulder."""
-    Q = ct.STRAP
-    # start where the loop crosses x = 0 on the back
-    back = Q[:, 2] < -.05
-    i = np.argmin(np.where(back, np.abs(Q[:, 0]), 9))
-    Q = np.roll(Q, -i, 0)
-    if Q[8, 0] > 0:
-        Q = np.roll(Q[::-1], 1, 0)
-    Q = M.resample(Q, n, closed=True)
-    P, N = surf.lift(Q, 0.0)
-    # webbing is stiffer than cloth: smooth the ride
-    for _ in range(6):
-        P = P + .5 * ((np.roll(P, 1, 0) + np.roll(P, -1, 0)) / 2 - P)
-        N = N + .5 * ((np.roll(N, 1, 0) + np.roll(N, -1, 0)) / 2 - N)
-    N /= np.linalg.norm(N, axis=1, keepdims=True)
-    # never below the cloth
-    P0, _ = surf.lift(Q, 0.0, exact=True)
-    d = np.sum((P0 - P) * N, 1)
-    d = np.convolve(np.r_[d[-3:], d, d[:3]], np.ones(7) / 7, 'valid')
-    return Q, P + N * (np.maximum(d, 0) + h)[:, None], N
-
-
-def strap_parts(rig, surf, W2):
-    Q, P, N = strap_path(surf)
-    W = surf.carry(Q, W2)
-    n = len(P)
-    # padded, wider section over the shoulder
-    y = Q[:, 1]
-    pad = M.smoothstep(1.415, 1.455, y)
-    P2, N2, W_ = np.vstack([P, P[:1]]), np.vstack([N, N[:1]]), np.vstack([W, W[:1]])
-    k = np.r_[1 + .32 * pad, 1 + .32 * pad[0]]
-    V, F, u, v = ribbon(P2, N2, .041, .0058, taper=k)
-    V += np.repeat(N2 * (np.r_[pad, pad[0]] * .0030)[:, None], 4, 0) * np.tile([0, 1, 1, 0], n + 1)[:, None]
-    out = [hard('strap', V, F, Z.WEB, rig, np.repeat(W_, 4, 0), u=u, v=v, pad=np.repeat(np.r_[pad, pad[0]], 4))]
-    T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
-    T /= np.linalg.norm(T, axis=1, keepdims=True)
-
-    def seat(i, h):
-        return P[i] + N[i] * h, T[i], N[i], W[i]
-    # hub between the shoulder blades: a dark diamond plate, square to the spine, with the light set in it
-    p, _, nn, w = seat(0, .0058)
-    nn = nn + np.array([0, 0, 0])
-    nn = np.array([0, nn[1], nn[2]])
-    nn /= np.linalg.norm(nn)
-    p = p * np.array([0, 1, 1])
-    w = w.copy()
-    kit = []
-    V, F = extrude(np.array([(0, -.052), (.0400, 0), (0, .052), (-.0400, 0)]) * 1.0, .0085, .0030)
-    V = place(V, p - nn * .0030, y=(0, 1, 0), z=nn)
-    kit.append(hard('k', V, F, Z.PLASTIC, rig, np.tile(w, (len(V), 1))))
-    out.append(('hub', p, nn, w))
-    V, F = extrude(np.array([(0, -.0300), (.0225, 0), (0, .0300), (-.0225, 0)]), .0042, .0030)
-    V = place(V, p + nn * .0053, y=(0, 1, 0), z=nn)
-    dia = hard('diamond', V, F, Z.LIGHT, rig, np.tile(w, (len(V), 1)))
-    # cam buckle on the chest, ladder lock low on the back
-    front = np.nonzero(Q[:, 2] > .06)[0]
-    i = front[np.argmin(np.abs(Q[front, 1] - 1.345))]
-    p, t, nn, w = seat(i, .0058)
-    for half, c, r in (((.0255, .0165, .0050), (0, 0, .0040), .0022), ((.0205, .0070, .0036), (0, .0035, .0105), .0018)):
-        V, F = chamfer_box(half, r, open_back=True)
-        kit.append(hard('k', place(V, p + t * c[1] + nn * c[2], y=t, z=nn), F, Z.PLASTIC, rig, np.tile(w, (len(V), 1))))
-    bk = np.nonzero((Q[:, 2] < -.05) & (Q[:, 0] > .03))[0]
-    i = bk[np.argmin(np.abs(Q[bk, 1] - 1.145))]
-    p, t, nn, w = seat(i, .0058)
-    V, F = chamfer_box((.0250, .0105, .0036), .0018, open_back=True)
-    kit.append(hard('k', place(V, p + nn * .0026, y=t, z=nn), F, Z.PLASTIC, rig, np.tile(w, (len(V), 1))))
-    out.append(merged('strapkit', kit))
-    out.append(dia)
-    # paper parcel tag, tied to the strap below the hub, hanging on the left of the back
-    i = bk[np.argmin(np.abs(Q[bk, 1] - 1.222))]
-    p, t, nn, w = seat(i, .0058)
-    out += tag_parts(rig, surf, p, nn, w)
-    # slim pouch on the front of the strap, above the left hip
-    i = front[np.argmin(np.abs(Q[front, 1] - 1.135))]
-    p, t, nn, w = seat(i, .0050)
-    out.append(pouch_part(rig, p, t, nn, w))
-    return [o for o in out if not isinstance(o, tuple)]
-
-
-def tag_parts(rig, surf, p, nn, w):
-    out = []
-    dn = np.array([.10, -1, 0.0])
-    top = p + dn / np.linalg.norm(dn) * .030
-    q, n1 = surf.lift(top[None] - nn * .006, .0085)
-    bot = q[0] + dn / np.linalg.norm(dn) * .088
-    b, n2 = surf.lift(bot[None], .0125)
-    y = q[0] - b[0]
-    y /= np.linalg.norm(y)
-    z = n1[0] + n2[0]
-    # card with clipped top corners and a slight curl
-    o = np.array([(-.0265, -.0440), (.0265, -.0440), (.0265, .0290), (.0150, .0440), (-.0150, .0440), (-.0265, .0290)])
-    V, F = extrude(o, .0014, .0004, back=False)
-    V[:, 2] += .9 * (V[:, 1] - .044) ** 2 * .55 + .004 * (V[:, 0] / .0265) * (V[:, 1] / .044 - 1) * -.25
-    V = place(V, (q[0] + b[0]) / 2, y=y, z=z)
-    W = np.tile(w, (len(V), 1))
-    n = len(o)
-    out.append(hard('tag', V, F, Z.PAPER, rig, W, density=1.9))
-    # loop of cord
-    c = M.catmull([p + np.array([-.010, .004, 0]) + nn * .003, p + np.array([-.004, -.012, 0]) + nn * .010, q[0] - y * .006 + z / np.linalg.norm(z) * .0035,
-                   p + np.array([.012, -.010, 0]) + nn * .011, p + np.array([.012, .006, 0]) + nn * .003], 9)
-    V, F = M.sweep(c, z, [(-.0012, -.0012), (.0012, -.0012), (.0012, .0012), (-.0012, .0012)])
-    out.append(hard('string', V, F, Z.CORD, rig, np.tile(w, (len(V), 1)), density=.5, isl=(np.arange(len(F)) % 4) // 2))
-    return out
-
-
-def pouch_part(rig, p, t, nn, w):
-    y = np.array([0, 1, 0]) + .35 * (t if t[1] > 0 else -t)
-    kit = []
-    V, F = drop_back(*bevel_box((.044, .058, .0140), .0085, 0), -.2)
-    V[:, 2] += -.006 * (V[:, 0] / .044) ** 2 + .003 * (V[:, 1] / .058)
-    c = p + nn * .0135
-    P0 = Part('p', place(V, c, y=y, z=nn), F, Z.POUCH, np.tile(w, (len(V), 1)), 0)
-    P0.N = M.normals(P0.V, P0.F)
-    kit.append(P0)
-    V, F = chamfer_box((.0465, .0230, .0040), .0024, open_back=True)
-    kit.append(hard('p', place(V + np.array([0, .038, .0135]), c, y=y, z=nn), F, Z.POUCH, rig, np.tile(w, (len(V), 1))))
-    V, F = chamfer_box((.0085, .0110, .0030), .0014, open_back=True)
-    kit.append(hard('p', place(V + np.array([0, .0170, .0190]), c, y=y, z=nn), F, Z.PLASTIC, rig, np.tile(w, (len(V), 1))))
-    return merged('pouch', kit)
 
 
 # ---------------------------------------------------------------- hood hardware
@@ -312,21 +210,30 @@ def hood_kit(rig, sim):
     head = _rigid(np.zeros((1, 3)), rig, 'head')[0]
     kit = []
     from .hood import CINCH
-    u = np.linspace(-CINCH[0] - .055, CINCH[0] + .055, 9)
-    P, Nn = at(u, np.full(9, CINCH[1]), .0050)
-    # pulled straight between its ends
-    s = np.linspace(-1, 1, 9)
-    Pl = P.copy()
-    Pl[:, 1] = P[:, 1].mean()
+    one = lambda V: np.tile(head, (len(V), 1))
+    # drawcord across the back, gathered by a barrel toggle with two free tails
+    u = np.linspace(-CINCH[0] - .045, CINCH[0] + .045, 9)
+    P, Nn = at(u, np.full(9, CINCH[1]), .0030)
+    P[:, 1] = P[:, 1].mean() - .004 * (1 - (u / u[-1]) ** 2)
     c = np.polynomial.polynomial.polyfit(P[:, 0], P[:, 2], 2)
-    Pl[:, 2] = np.minimum(np.polynomial.polynomial.polyval(P[:, 0], c) - .0015, P[:, 2] + .001)
-    V, F2, uu, vv = ribbon(Pl, Nn, .0165, .0030)
-    out = [hard('cinch', V, F2, Z.WEB, rig, np.tile(head, (len(V), 1)), u=uu, v=vv)]
-    m = np.array([0.012, Pl[4, 1], np.interp(.012, np.sort(Pl[:, 0]), Pl[np.argsort(Pl[:, 0]), 2])])
-    for half, c, r in (((.0120, .0125, .0040), (0, 0, -.0060), .0022), ((.0050, .0060, .0030), (0, .0125, -.0055), .0016)):
-        V, F3 = chamfer_box(half, r)
-        V, F3 = drop_back(V * np.array([1, 1, 1]), F3)
-        kit.append(hard('k', place(V, m + np.array([c[0], c[1], c[2]]), x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, np.tile(head, (len(V), 1))))
+    P[:, 2] = np.minimum(np.polynomial.polynomial.polyval(P[:, 0], c) - .0010, P[:, 2] + .001)
+    V, Fc, _, _ = ribbon(P, Nn, .0038, .0034, bevel=.0012)           # half round is enough: it lies on the cloth
+    kit.append(hard('k', V, Fc, Z.CORD, rig, one(V)))
+    for q in (0, -1):                                       # eyelet patches
+        V, F3 = chamfer_box((.0085, .0095, .0016), .0012, open_back=True)
+        kit.append(hard('k', place(V, P[q] + Nn[q] * .0004, y=(0, 1, 0), z=Nn[q]), F3, Z.PLASTIC, rig, one(V)))
+    m = P[4] + np.array([0, -.004, -.0050])
+    V, F3 = chamfer_box((.0088, .0135, .0072), .0034, open_back=True)
+    kit.append(hard('k', place(V, m, x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, one(V)))
+    V, F3 = chamfer_box((.0062, .0030, .0052), .0014, open_back=True)
+    kit.append(hard('k', place(V, m + np.array([0, .0155, 0]), x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, one(V)))
+    for x in (1, -1):
+        q = M.catmull([m + np.array([x * .003, -.010, 0]), m + np.array([x * .008, -.034, -.006]), m + np.array([x * .0065, -.062, -.004])], 5)
+        V, Fc, _, _ = ribbon(q, (0, 0, -1.0), .0034, .0030, bevel=.0011)
+        kit.append(hard('k', V, Fc, Z.CORD, rig, one(V)))
+        V, F3 = chamfer_box((.0032, .0070, .0034), .0012, open_back=True)
+        kit.append(hard('k', place(V, q[-1], x=(-1, 0, 0), y=(0, 1, 0)), F3, Z.PLASTIC, rig, one(V)))
+    out = []
     # cord ends
     for x in (1, -1):
         p, n0 = at(-x * .93, .035, .0030)
@@ -334,12 +241,12 @@ def hood_kit(rig, sim):
         a = p
         b = p + np.array([x * .004, -.052, .012])
         cpts = M.catmull([a, (a + b) / 2 + np.array([x * .003, 0, .008]), b], 6)
-        V, Fc = M.sweep(cpts, n0, [(-.0014, -.0014), (.0014, -.0014), (.0014, .0014), (-.0014, .0014)])
+        V, Fc = M.sweep(cpts, n0, [(-.0015, -.0011), (.0015, -.0011), (0, .0017)])
         nb = {'spine3': .7, 'neck': .3}
         w0, w1 = head, _rigid(np.zeros((1, 3)), rig, nb)[0]
-        t = np.repeat(np.linspace(0, 1, 6), 4)[:, None]
+        t = np.repeat(np.linspace(0, 1, 6), 3)[:, None]
         Wc = w0 * (1 - t) + w1 * t
-        kit.append(hard('k', V, Fc, Z.CORD, rig, Wc, isl=(np.arange(len(Fc)) % 4) // 2))
+        kit.append(hard('k', V, Fc, Z.CORD, rig, Wc, isl=(np.arange(len(Fc)) % 3) // 2))
         V, Ft = chamfer_box((.0058, .0110, .0050), .0022)
         fz = M.face_normals(V, Ft)[:, 2]
         kit.append(hard('k', place(V, b + np.array([0, .002, 0]), x=(1, 0, 0), y=(-x * .08, 1, -.2)), Ft, Z.PLASTIC, rig, np.tile(w1, (len(V), 1)), isl=(fz < -1e-9).astype(int)))

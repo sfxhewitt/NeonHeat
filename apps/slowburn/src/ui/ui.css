@@ -54,6 +54,9 @@
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* Phone locked to portrait: the app is drawn turned, so its left is the glass's top. */
 @media (orientation: portrait) and (pointer: coarse) {

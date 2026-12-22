@@ -44,7 +44,7 @@
   "tucked": { "about": "One-handed variant: where the idle gun goes when the aim is across the body.", "pos": [0.05, -0.12, 0.3], "pitch": 62, "yaw": 10, "from": 0.42, "to": 0.78 },
   "aim": {
     "gun": 30, "chest": 15, "head": 19, "raise": 13, "maxTwist": 78, "maxHeadYaw": 78, "maxHeadPitch": 55,
-    "pitchChest": 0.42, "clavicle": 0.24, "gunRoll": 0.52, "feed": 5,
+    "pitchChest": 0.42, "calm": 0.62, "clavicle": 0.24, "gunRoll": 0.52, "feed": 5,
     "swayAngle": 0.28, "swayPos": 0.0045
   },
   "body": {
@@ -78,8 +78,8 @@
     "crouch": { "l": [0.2, 0.33, 6, 0], "r": [-0.17, -0.26, -14, 40], "hips": [0.02, 0.5, -0.14] }
   },
   "recoil": {
-    "about": "Per unit of strength: kick back (m), muzzle rise, torso pitch and yaw, shoulder push. Spring rates in rad/s.",
-    "handRate": 24, "bodyRate": 15, "kick": 0.06, "rise": 15, "roll": 5, "torsoPitch": 4.2, "torsoYaw": 3.6, "shoulder": 0.02, "headPitch": 2.2, "twoHand": 0.62
+    "about": "Per unit of strength: kick back (m), muzzle rise and roll, torso pitch and yaw; twoHand = share of kick and rise with both hands on it. Spring rates in rad/s.",
+    "handRate": 24, "bodyRate": 14, "kick": 0.075, "rise": 19, "roll": 6, "torsoPitch": 5.6, "torsoYaw": 4.2, "twoHand": 0.5
   },
   "reload": {
     "about": "t = share of the reload. Dual: w = how far the gun has left the aim for pos, a place seen from the shoulder in chest axes (left hand; mirrored for the right), with pitch / yaw / roll. Long: weapon tilt, and the off hand's path between named spots.",
@@ -140,8 +140,8 @@
     "tilt": [1, 0.62, 0.24, 0.05, 0], "height": [0, 0.42, 0.72, 0.95, 1]
   },
   "flinch": {
-    "about": "Degrees of peak turn per unit of power for the struck bone, its parent, the spine, the counter-whip of the head, and the push on the hips (m).",
-    "bone": 24, "parent": 12, "spine": 11, "head": 14, "hips": 0.035, "drop": 0.03, "aim": 7, "rate": 13, "damp": 0.62, "max": 46
+    "about": "Degrees of peak turn per unit of power for the struck bone, its parent, the spine, the counter-whip of the head, the push on the hips and on a hand (m), and how far the aim is thrown.",
+    "bone": 26, "parent": 12, "spine": 6.5, "head": 15, "hips": 0.035, "drop": 0.028, "hand": 0.17, "aim": 7, "rate": 13, "damp": 0.6, "max": 40
   },
   "actions": {
     "about": "Clip-driven actions: which part of the clip, playing rate, blend time, whether the guns and the spine still follow the aim, whether legs come from the clip or keep walking.",
@@ -166,12 +166,12 @@
     "flutter": 2.1, "beat": 0.8, "flutterRate": 0.42, "spread": 0.45, "edge": 1.4, "open": [17, 5], "gust": 0.55, "wind": [0.35, 0, 0.2], "skin": 0.034, "friction": 0.5, "floor": 0.012, "maxSpeed": 16, "iterations": 3
   },
   "styles": {
-    "about": "Per faction or body: hunch and head counter, shoulder drop, stance width, elbow spread, sway, lean, step and turn feel, recoil and flinch received. servo > 0 = machine-like.",
-    "runner": { "walk": "walk", "hunch": 0, "head": 0, "shoulder": 0, "width": 1, "drop": 0, "elbow": 0, "sway": 1, "lean": 1, "bounce": 1, "step": 1, "turn": 1, "recoil": 1, "flinch": 0.55, "aimRate": 1, "servo": 0, "reach": 1 },
-    "scrapper": { "walk": "walk", "hunch": 13, "head": 9, "shoulder": 5, "width": 1.12, "drop": 0.035, "elbow": 14, "sway": 2.1, "lean": 1.35, "bounce": 1.25, "step": 1, "turn": 0.9, "recoil": 1.35, "flinch": 1.15, "aimRate": 0.75, "servo": 0, "reach": 0.93 },
-    "chorister": { "walk": "formal", "hunch": -4, "head": -3, "shoulder": -2, "width": 0.88, "drop": -0.004, "elbow": -6, "sway": 1.2, "lean": 1.1, "bounce": 1.05, "step": 1.05, "turn": 1.1, "recoil": 0.95, "flinch": 1.05, "aimRate": 0.95, "servo": 0, "reach": 1.02 },
-    "guard": { "walk": "formal", "hunch": 2, "head": 1, "shoulder": -1, "width": 1.05, "drop": 0.012, "elbow": -8, "sway": 0.45, "lean": 0.7, "bounce": 0.8, "step": 0.92, "turn": 1.2, "recoil": 0.7, "flinch": 0.9, "aimRate": 1.05, "servo": 0, "reach": 0.98 },
-    "heavy": { "walk": "walk", "hunch": 8, "head": 5, "shoulder": 3, "width": 1.32, "drop": 0.045, "elbow": 20, "sway": 0.8, "lean": 0.55, "bounce": 1.35, "step": 1.3, "turn": 0.6, "recoil": 0.45, "flinch": 0.35, "aimRate": 0.55, "servo": 0, "reach": 0.92 },
-    "boss": { "walk": "formal", "hunch": 5, "head": 6, "shoulder": -3, "width": 1.26, "drop": 0.03, "elbow": 12, "sway": 0.1, "lean": 0.35, "bounce": 0.6, "step": 1.15, "turn": 0.8, "recoil": 0.35, "flinch": 0.2, "aimRate": 0.7, "servo": 1, "reach": 0.95 }
+    "about": "Per faction or body. hunch / head: spine and chin forward (deg); shoulder: drop (deg); width: stance; drop: hips lower (m); elbow: spread (deg); gun: [left, up, forward] shift of an aimed long gun (m) and cant (deg); low: how a long gun is carried when not aiming (seen from the right shoulder, hand = off hand stays on it); turn, lean, bounce, step, cadence, sway: feel; recoil, flinch: how much they are thrown; servo 1 = machine: constant-speed joints that ring when they stop.",
+    "runner": { "walk": "walk", "hunch": 0, "head": 0, "shoulder": 0, "width": 1, "drop": 0, "elbow": 0, "gun": [0, 0, 0, 0], "stance": 0, "sway": 1, "lean": 1, "bounce": 1, "step": 1, "cadence": 1, "turn": 1, "recoil": 1, "flinch": 0.55, "aimRate": 1, "servo": 0, "reach": 1, "low": null },
+    "scrapper": { "walk": "walk", "hunch": 21, "head": 14, "shoulder": 7, "width": 1.2, "drop": 0.06, "elbow": 20, "gun": [0.02, -0.085, 0.02, 24], "stance": 10, "sway": 2.4, "lean": 1.4, "bounce": 1.35, "step": 0.95, "cadence": 0.94, "turn": 0.9, "recoil": 1.4, "flinch": 1.15, "aimRate": 0.75, "servo": 0, "reach": 0.93, "low": { "r": [0.02, -0.4, 0.12], "pitch": -66, "yaw": 16, "roll": 10, "hand": 0 } },
+    "chorister": { "walk": "formal", "hunch": -6, "head": -7, "shoulder": -3, "width": 0.84, "drop": -0.006, "elbow": -14, "gun": [0, 0.03, 0.05, -6], "stance": -16, "sway": 1.3, "lean": 1.15, "bounce": 1.1, "step": 1.05, "cadence": 1.03, "turn": 1.1, "recoil": 1, "flinch": 1.05, "aimRate": 0.95, "servo": 0, "reach": 1.02, "low": { "r": [-0.03, -0.17, 0.2], "pitch": 74, "yaw": -16, "roll": -8, "hand": 0 } },
+    "guard": { "walk": "formal", "hunch": 1, "head": 0, "shoulder": -2, "width": 1.02, "drop": 0.012, "elbow": -10, "gun": [0, 0.012, 0, 0], "stance": 0, "sway": 0.4, "lean": 0.65, "bounce": 0.75, "step": 0.9, "cadence": 0.97, "turn": 1.25, "recoil": 0.7, "flinch": 0.9, "aimRate": 1.1, "servo": 0, "reach": 0.98, "low": { "r": [0.13, -0.24, 0.2], "pitch": 36, "yaw": 52, "roll": 0, "hand": 1 } },
+    "heavy": { "walk": "walk", "hunch": 12, "head": 9, "shoulder": 5, "width": 1.42, "drop": 0.06, "elbow": 22, "gun": [0.02, -0.02, 0, 0], "stance": 8, "sway": 0.8, "lean": 0.5, "bounce": 1.5, "step": 1.35, "cadence": 1.18, "turn": 0.55, "recoil": 0.45, "flinch": 0.35, "aimRate": 0.5, "servo": 0, "reach": 0.92, "low": { "r": [0.05, -0.34, 0.2], "pitch": -16, "yaw": 40, "roll": 0, "hand": 1 } },
+    "boss": { "walk": "formal", "hunch": 6, "head": 10, "shoulder": -4, "width": 1.34, "drop": 0.03, "elbow": 14, "gun": [0, 0, 0, 0], "stance": 12, "sway": 0.08, "lean": 0.2, "bounce": 0.45, "step": 1.2, "cadence": 1.12, "turn": 0.7, "recoil": 0.3, "flinch": 0.2, "aimRate": 0.7, "servo": 1, "reach": 0.95, "low": { "r": [0.02, -0.36, 0.16], "pitch": 0, "yaw": 14, "roll": 0, "hand": 1 } }
   }
 }

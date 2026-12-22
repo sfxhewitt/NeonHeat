@@ -85,13 +85,13 @@ def clean_tris(v, t):
     return t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
 
 
-def add_lights(level, groups=None, key='full', sky=True, proxies_visible=False):
+def add_lights(level, groups=None, key='full', sky=True, only_key=False):
     """Real light sources. groups: None = everything as it looks at full brightness; -1 = steady only; 'rgb' = the three groups in R, G, B.
     key: 'full', 'bounce' (indirect only) or None."""
     import bpy
     sc = bpy.context.scene
     buckets = {}
-    for i, e in enumerate(level.store.emitters):
+    for e in () if only_key else level.store.emitters:
         if groups == -1 and e.group >= 0:
             continue
         if groups == 'rgb':
@@ -114,8 +114,7 @@ def add_lights(level, groups=None, key='full', sky=True, proxies_visible=False):
     for (r, g_, b, s), geos in buckets.items():
         g = G.Geo.join(geos)
         ob = mesh_object('nh_glow', g.v, None, clean_tris(g.v, g.t), materials=[mats.light_material((r, g_, b), s)])
-        ob.visible_camera = proxies_visible
-        ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = ob.visible_volume_scatter = False
+        ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = ob.visible_volume_scatter = False
     if key and level.key:
         k = level.key
         ob = lamp(sc, 'spot' if k['type'] == 'spot' else 'sun', k['pos'], G.unit(k['target'] - k['pos']), k['color'], k['intensity'], k['angle'] * 2, 0.06)
@@ -220,11 +219,12 @@ def hero_geos():
 
 
 # ---------------------------------------------------------------- the whole level
-def populate(level, hero=None, plain=False):
-    """Everything the player would see, with preview materials. plain = no materials, colours baked into the vertices (Workbench)."""
+def populate(level, hero=None, plain=False, loose=False):
+    """Everything the player would see, with preview materials. plain = no materials, colours baked into the vertices (Workbench).
+    loose = only what is not in the lightmap; those things are lit by the nearest light probe."""
     import bpy
     st = level.store
-    solid = [p for p in st.parts if p.kind == 'static' or p.kind.startswith('gate_')]
+    solid = [p for p in st.parts if (p.kind == 'static' and not loose) or p.kind.startswith('gate_')]
     used = sorted({p.mat for p in solid})
     groups = [(p.geo, p.mat, tile_uv(p)) for p in solid]
     extra = []
