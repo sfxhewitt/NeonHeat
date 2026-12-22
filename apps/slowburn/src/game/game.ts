@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import feel from '../../content/feel.json';
 import type {
-  AiApi, AiDeps, Animator, AudioApi, EventBus, FxApi, HudState, InputApi, InputFrame, LevelData, LevelId, LoadedLevel, ModelId, PhysicsApi, PropDef,
+  AiApi, AiDeps, Animator, AudioApi, EventBus, FrameLook, FxApi, HudState, InputApi, InputFrame, LevelData, LevelId, LoadedLevel, ModelId, PhysicsApi, PropDef,
   RenderApi, ScreenId, Settings, UiAction, UiApi, WeaponId, WeaponView,
 } from '../core/contracts';
 import { Rng, clamp, clamp01, damp } from '../core/math';
@@ -131,11 +131,12 @@ export class Game {
     (this.d.fx as FxApi & { hero?: Vector3 }).hero = this.runner.chest;
     this.heroView = await render.createCharacter('runner');
     this.heroView.setGlow(RUNNER_LIGHT, 5);
+    // The Slowburn picture is centred on the Runner.
+    (render.look as FrameLook & { hero?: Vector3 }).hero = this.runner.chest;
     input.pick = (x, y) => this.mode === 'play' && this.aim.pickAt(this.ai, x, y, this.slow.time.burn);
     this.slow.onSnap = () => {
       physics.releaseStacks();
       bus.emit('slowburn', { on: false, dive: false, pos: this.runner.chest });
-      this.shock(this.runner.chest, 0.6, 9);
       this.rig.shake(0.35);
     };
     this.wire();
@@ -325,6 +326,7 @@ export class Game {
     }
     this.apply();
     this.runner.spawn(_v.fromArray(l.playerStart.pos), l.playerStart.yaw);
+    this.safe.copy(this.runner.pos);
     this.aim.reset(l.playerStart.yaw);
     this.rig.snap(this.runner);
     this.slow.reset(1);
@@ -488,6 +490,7 @@ export class Game {
     this.d.fx.clear();
     this.d.fx.loadLevel(this.level!);
     this.runner.spawn(_v.fromArray(at.pos), at.yaw);
+    this.safe.copy(this.runner.pos);
     this.apply();
     this.runner.hp = this.runner.maxHp;
     this.aim.reset(at.yaw);
@@ -642,6 +645,7 @@ export class Game {
     }
     g.update(time);
     this.collect(dt);
+    this.rescue();
     this.score.setDiving(r.state === 'dive');
 
     if (this.exitOpen && !this.heatwave && this.levelId !== 'helipad' && this.level) {
@@ -666,10 +670,31 @@ export class Game {
       return;
     }
     this.slow.start();
-    this.shock(r.chest, 1, 12);
     if (wantsDive) r.dive(mx, mz);
     bus.emit('slowburn', { on: true, dive: wantsDive, pos: r.chest });
   }
+
+  /** Over the edge (a dive off a roof): back to the last safe footing, a little worse for it. */
+  private rescue(): void {
+    const r = this.runner;
+    if (r.mover.grounded && r.state === 'move') {
+      this.safeT += this.slow.time.heroDt;
+      if (this.safeT > 0.5) {
+        this.safeT = 0;
+        this.safe.copy(r.pos);
+      }
+      return;
+    }
+    if (r.pos.y > this.safe.y - 7 && r.pos.y > (this.level?.bounds.min[1] ?? 0) - 2.5) return;
+    const hp = r.hp;
+    if (this.slow.on) this.slow.stop();
+    r.spawn(this.safe, r.yaw);
+    r.hp = Math.max(1, hp - 18);
+    r.hurt = 0.8;
+    this.rig.snap(r);
+  }
+  private readonly safe = new Vector3();
+  private safeT = 0;
 
   private collect(dt: number): void {
     for (const p of this.pickups) {

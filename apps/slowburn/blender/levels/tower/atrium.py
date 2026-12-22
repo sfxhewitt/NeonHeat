@@ -164,7 +164,7 @@ def facade(L):
     fins = [-W + 2.0 * k for k in range(14)]
     top = 4.75
     with L.chunk('south'):
-        o = dict(mat='metal_painted', tint=GRAPH, collide=None, lm=0.5)
+        o = dict(mat='metal_painted', tint=MID, collide=None, lm=0.5)
         for x in fins:
             z = 0.0 if abs(x) > VW + 0.01 else top
             xx = min(max(x, -W + 0.04), W - 0.04)
