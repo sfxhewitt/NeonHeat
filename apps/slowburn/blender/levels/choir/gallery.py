@@ -12,10 +12,10 @@ def decks(L):
         areas = [((-LX, 0), (-GX, LY)), ((GX, 0), (LX, LY)), ((-GX, 0), (GX, GY)), ((-GX, STY1), (-ST0, LY)), ((ST0, STY1), (GX, LY))]
         for lo, hi in areas:
             L.floor(lo, hi, GZ, 0.1, mat='marble_black', wet=0.55, lm=0.4)
-            L.slab(lo, hi, GZ - 0.1, GT - 0.1, mat='plaster', tint=PLUM, lm=0.7)
+            L.slab(lo, hi, GZ - 0.1, GT - 0.1, **WALL, lm=0.7)
         # carpet runners along the walls
         for lo, hi in (((-LX + 0.25, 0.5), (-LX + 2.35, LY - 0.3)), ((LX - 2.35, 0.5), (LX - 0.25, LY - 0.3)), ((-LX + 2.35, 0.5), (LX - 2.35, 1.9))):
-            L.slab(lo, hi, GZ + 0.006, 0.012, mat='plaster', tint='#a3527f', collide=None, bevel=0, lm=0.6)
+            L.slab(lo, hi, GZ + 0.006, 0.012, **CARPET, collide=None, bevel=0, lm=0.6)
         # fascias facing the void
         runs = [((-GX, STY1), (-GX, GY)), ((GX, GY), (GX, STY1)), ((-GX, GY), (GX, GY)), ((-ST0, LY), (-ST0, STY1)), ((ST0, STY1), (ST0, LY))]
         for a, b in runs:
@@ -50,7 +50,7 @@ def rails(L):
             for y in (4.25, 13.4, 15.4):
                 L.cover((s * (GX + 0.55), y, GZ), (0, y))
             for q in (5.4, 7.6):
-                L.cover((s * q, GY - 0.6, GZ), (s * q, 20))
+                L.cover((s * q, GY - 0.47, GZ), (s * q, 20))
         glass_rail(L, (-4.35, GY - 0.05, GZ), (4.35, GY - 0.05, GZ), 2, h=1.13)
         for a, b in (((-GX + 0.1, GY - 0.17), (GX - 0.1, GY - 0.17)), ((-GX - 0.17, GY + 0.2), (-GX - 0.17, STY1 - 0.1)), ((GX + 0.17, GY + 0.2), (GX + 0.17, STY1 - 0.1))):
             floor_line(L, (*a, GZ), (*b, GZ), 0.03, GOLD, 0.34, 2, 5)
@@ -68,10 +68,10 @@ def stairs(L):
             slat_rail(L, (s * (ST0 + 0.05), STY0 + 0.05, STR), (s * (ST0 + 0.05), STY1, GZ), h=1.0)
             L.tube([(s * (ST1 - 0.09), STY0 + 0.1, 1.0 + STR), (s * (ST1 - 0.09), STY1 - 1.0, 1.0 + GZ - 1.0 / STG * STR)], 0.024, 8, mat='brass', lm=0.4)
             # wall between stair and crew passage, and the passage's own doorway
-            L.wall((s * (GX + 0.03), STY0 - 0.15), (s * (GX + 0.03), LY), UNDER, 0.14, mat='plaster', tint=PLUM, lm=0.8)
+            L.wall((s * (GX + 0.03), STY0 - 0.15), (s * (GX + 0.03), LY), UNDER, 0.14, **WALL, lm=0.8)
             L.box((s * (GX + 0.03), STY0 - 0.17, 0), (0.24, 0.1, UNDER), mat='brass', bevel=0.02, collide=None, lm=0.5)
             a, b = sorted((s * GX, s * LX))
-            w = L.wall((a, CREW), (b, CREW), UNDER, 0.16, openings=[(11.0 - GX if s > 0 else LX - 11.0, 1.8, 2.5)], mat='plaster', tint=PLUM, lm=0.8)
+            w = L.wall((a, CREW), (b, CREW), UNDER, 0.16, openings=[(11.0 - GX if s > 0 else LX - 11.0, 1.8, 2.5)], **WALL, lm=0.8)
             with L.at(w.hole(0)):
                 for q in (-1, 1):
                     L.box((q * 0.942, 0, 0), (0.1, 0.24, 2.55), mat='brass', bevel=0.014, collide=None, lm=0.4)
@@ -124,9 +124,9 @@ def dressing(L):
 def vip(L):
     with L.chunk('vip'), L.at((0, 0, GZ)):
         L.floor((-VX - 0.3, VY - 0.3), (VX + 0.3, -0.002), 0.004, 0.3, mat='marble_black', wet=0.5, lm=0.6)
-        L.slab((-VX, VY), (VX, -1.35), 0.008, 0.02, mat='plaster', tint='#a3527f', collide=None, bevel=0, lm=0.7)
-        L.room((-VX, VY), (VX, -T), VH + 0.05, 0.25, sides='-x+x-y', mat='plaster', tint=WINE, lm=0.8)
-        L.slab((-VX - 0.3, VY - 0.3), (VX + 0.3, -0.03), VH + 0.29, 0.3, mat='plaster', tint=DUSK, lm=0.6)
+        L.slab((-VX, VY), (VX, -1.35), 0.008, 0.02, **CARPET, collide=None, bevel=0, lm=0.7)
+        L.room((-VX, VY), (VX, -T), VH + 0.05, 0.25, sides='-x+x-y', **VELVET, lm=0.8)
+        L.slab((-VX - 0.3, VY - 0.3), (VX + 0.3, -0.03), VH + 0.29, 0.3, **CEILING, lm=0.6)
         # front: brass frames, two big panes, the middle open between drapes
         for x in (-6.75, -5.35, -1.75, 1.75, 5.35, 6.75):
             L.box((x, -T / 2, 0), (0.1, T + 0.06, VH), mat='brass', bevel=0.014, collide='box', lm=0.5)

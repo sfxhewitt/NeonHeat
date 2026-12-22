@@ -175,18 +175,21 @@ class _N:
 
     def image(self, path, uv, data=False, ext='REPEAT', interp='Linear'):
         import bpy
-        img = bpy.data.images.load(path, check_existing=True)
-        img.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
+        img = path
+        if isinstance(path, str):
+            img = bpy.data.images.load(path, check_existing=True)
+            img.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
         n = self.add('ShaderNodeTexImage', image=img, extension=ext, interpolation=interp)
         self.link(uv, n.inputs['Vector'])
         return n
 
 
-def surface_material(i, light=None):
+def surface_material(i, light=None, packed=None):
     """Material of a layer in previews: attributes `col` (tint, wetness) and UV map `tile`, with the water model of the game's shader.
     light = (lightmap image, group image, three group colours): read the baked light instead of tracing it; only mirrors and the
-    key light are traced then. light = 'probes': the same for loose things, whose light sits in the vertex colour `lit`."""
-    m = table()[i]
+    key light are traced then. light = 'probes': the same for loose things, whose light sits in the vertex colour `lit`.
+    packed = {albedo, nrm}: use these pictures instead of the files in the cache."""
+    m = {**table()[i], **({'albedo': packed.get('albedo'), 'nrm': packed.get('nrm')} if packed is not None else {})}
     mt, n = _tree(('nh_game_' if light else 'nh_') + m['name'])
     out = n.add('ShaderNodeOutputMaterial')
     col = n.attr('col')
@@ -294,15 +297,15 @@ def emission_material():
     return mt
 
 
-def screen_material(cutout=False):
+def screen_material(cutout=False, picture=None):
     """Signage atlas pictures: glowing (screens, light boxes) or as lit decals with transparency."""
-    path = atlas()[1]
+    path = picture or atlas()[1]
     mt, n = _tree('nh_decal' if cutout else 'nh_screen')
     out = n.add('ShaderNodeOutputMaterial')
     col = n.attr('col')
     uv = n.add('ShaderNodeUVMap', uv_map='tile').outputs[0]
     if path:
-        im = n.image(_atlas_png(path), uv, ext='EXTEND')
+        im = n.image(picture or _atlas_png(path), uv, ext='EXTEND')
         pic, alpha = im.outputs[0], im.outputs[1]
     else:
         ck = n.add('ShaderNodeTexChecker')

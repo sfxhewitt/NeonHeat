@@ -1,6 +1,9 @@
 """The authoring API. Blender axes (Z up, fronts face -Y), metres, degrees. See ../README.md."""
+import functools
 import math
+import os
 import random
+import sys
 from contextlib import contextmanager
 import numpy as np
 from . import geo as G
@@ -154,6 +157,7 @@ class Level(Fixtures):
         self.views = {}
         self.sight = []
         self._built = None
+        self._who, self._calls = None, 0
 
     # ------------------------------------------------------------ where and how
     @contextmanager
@@ -232,6 +236,8 @@ class Level(Fixtures):
                         ids[r.neon], self._neon = self._neon, self._neon + 1
                     o.neon = ids[r.neon]
                 if k == 'parts':
+                    if o.who:
+                        o.who = (*o.who, self._kits)  # each placement is a thing of its own
                     if tint is not None and o.kind == 'static':
                         o.geo.c[:, :3] = np.clip(o.geo.c[:, :3] * color(tint), 0, 1)
                     if chunk:
@@ -286,7 +292,7 @@ class Level(Fixtures):
             g.c[:, :3] *= (1 - grime * f)[:, None] * (1 - grime * 0.25 * f[:, None] * np.array([0, 0.35, 1.0]))
         g.c[:, 3] *= np.array([wet(*p) for p in g.v]) if callable(wet) else wet
         g.c = np.clip(g.c, 0, 1)
-        p = Part(geo=g, kind='static', mat=mi, chunk=pick(chunk, 'chunk'), shadow=pick(shadow, 'shadow'), lm=pick(lm, 'lm'), uvrot=uvrot, uvoff=off, upright=None, neon=-1, fx=0, grp=-1)
+        p = Part(who=self._who, geo=g, kind='static', mat=mi, chunk=pick(chunk, 'chunk'), shadow=pick(shadow, 'shadow'), lm=pick(lm, 'lm'), uvrot=uvrot, uvoff=off, upright=None, neon=-1, fx=0, grp=-1)
         self._cur.parts.append(p)
         return p
 
@@ -436,7 +442,7 @@ class Level(Fixtures):
             g.uv = np.asarray(uv, float)
         g.c[:, :3] *= np.clip(color(col), 0, 1)
         g.c[:, 3] = intensity / 32
-        p = Part(geo=g, kind='emit', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=upright, neon=neon, fx=FX.get(fx, fx), grp=-1 if group is None else group)
+        p = Part(who=self._who, geo=g, kind='emit', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=upright, neon=neon, fx=FX.get(fx, fx), grp=-1 if group is None else group)
         self._cur.parts.append(p)
         return p
 
@@ -665,7 +671,7 @@ class Level(Fixtures):
                 g = g.transformed(self._m)
                 g.uv = uv
                 g.c[:, :3], g.c[:, 3] = np.clip(color(tint), 0, 1), alpha
-                self._cur.parts.append(Part(geo=g, kind='decal', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=self._m.copy(), neon=-1, fx=0, grp=-1))
+                self._cur.parts.append(Part(who=self._who, geo=g, kind='decal', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=self._m.copy(), neon=-1, fx=0, grp=-1))
 
     # ------------------------------------------------------------ glass and props
     def glass(self, loc, w, h, rot=None, kind='window', t=0.012, tint=(0.72, 0.95, 1.0), id=None):
@@ -679,7 +685,7 @@ class Level(Fixtures):
         with self.at(loc, rot):
             g = G.box((w, t, h), 0).moved((0, 0, h / 2)).transformed(self._m)
             g.c[:, :3], g.c[:, 3] = np.clip(color(tint), 0, 1), 0.25
-            self._cur.parts.append(Part(geo=g, kind='glass', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=None, neon=-1, fx=0, grp=-1))
+            self._cur.parts.append(Part(who=self._who, geo=g, kind='glass', mat=0, chunk=self._style['chunk'], shadow=False, lm=0, uvrot=0, uvoff=None, upright=None, neon=-1, fx=0, grp=-1))
             if collide:
                 self._box((0, 0, h / 2), (w / 2, t / 2, h / 2), self._m, 'glass')
 
@@ -791,7 +797,7 @@ class Level(Fixtures):
         return build.run(self, preset, out)
 
     def main(self):
-        """Command line for level scripts: plan | look <name>... | view <name>... | walk | none | draft | mid | final."""
+        """Command line for level scripts: plan | look <name>... | view <name>... | walk | none | draft | mid | final | blend [file.blend]."""
         import sys
         a = sys.argv[1:] or ['plan']
         while a:
@@ -823,10 +829,36 @@ class Level(Fixtures):
                     names.append(a.pop(0))
                 for n in names or list(self.views):
                     print(preview.baked(self, n, f'/tmp/nh/{self.id}/{n}_{c}.png', plain=c == 'light'))
+            elif c == 'blend':
+                from . import blendfile
+                blendfile.level_file(self, a.pop(0) if a and a[0].endswith('.blend') else None)
             elif c in ('none', 'draft', 'mid', 'final'):
                 self.build(c)
             else:
-                raise SystemExit(f'{c}? use: plan | clay | look | view | game | baked | light [{" ".join(self.views)}] | walk | none | draft | mid | final')
+                raise SystemExit(f'{c}? use: plan | clay | look | view | game | baked | light [{" ".join(self.views)}] | walk | none | draft | mid | final | blend')
+
+
+def _remember(cls, names):
+    """Label parts with the call in the level script that made them: (number, method, the script's own function)."""
+    def wrap(name, fn):
+        @functools.wraps(fn)
+        def call(self, *a, **k):
+            if self._who:  # a fixture building itself out of simpler calls
+                return fn(self, *a, **k)
+            f = sys._getframe(1)
+            while f and os.path.dirname(os.path.abspath(f.f_code.co_filename)) == os.path.dirname(os.path.abspath(__file__)):
+                f = f.f_back
+            home = f.f_code.co_name if f else ''
+            self._calls += 1
+            self._who = (self._calls, name, '' if home.startswith('<') else home)
+            try:
+                return fn(self, *a, **k)
+            finally:
+                self._who = None
+        return call
+
+    for n in names:
+        setattr(cls, n, wrap(n, getattr(cls, n)))
 
 
 def _quad(w, h):
@@ -878,3 +910,7 @@ def _tile_rect(w, h, holes):
                     out.append((x0, x1, z, a))
             z = max(z, b)
     return out
+
+
+_remember(Level, [n for n in ('add box span slab floor wall prism lathe cylinder sphere sweep tube sheet mesh text neon_tube neon_text glow_text neon_shape screen sign_box '
+                              'glow_panel led_floor equaliser decal glass_fixed').split()] + [n for n, f in vars(Fixtures).items() if callable(f) and not n.startswith('_')])

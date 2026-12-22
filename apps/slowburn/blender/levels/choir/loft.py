@@ -18,15 +18,15 @@ def shell(L):
     slots = [('+y', LX + s * x, 0.2, 3.3, 1.35) for x in SLOTS for s in (-1, 1)]
     doors = [('-y', LX, TW, TH, 0, 'arch'), ('-y', LX, 2 * VX - 0.4, VH, GZ), *slots,
              ('+y', LX - CREW_X, 1.9, 2.5), ('+y', LX + CREW_X, 1.9, 2.5), ('+y', LX + CREW_X, 1.5, 2.3, GZ)]
-    with L.chunk('hall'), L.style(mat='plaster', tint=PLUM, grime=0.0):
+    with L.chunk('hall'), L.style(**WALL, grime=0.0):
         walls = L.room((-LX, 0), (LX, LY), LH, T, doors=doors, lm=0.85)
         hole = [(ROSE[0] + math.cos(a) * ROSE_R, ROSE[1] + math.sin(a) * ROSE_R) for a in np.linspace(0, math.tau, 40, endpoint=False)]
-        L.prism([(-LX - T, -T), (LX + T, -T), (LX + T, LY + T), (-LX - T, LY + T)], 0.3, (0, 0, LH), holes=[hole], bevel=0.01, tint=DUSK, lm=0.42, collide='box')
+        L.prism([(-LX - T, -T), (LX + T, -T), (LX + T, LY + T), (-LX - T, LY + T)], 0.3, (0, 0, LH), holes=[hole], bevel=0.01, **CEILING, lm=0.42, collide='box')
         # ribs springing from the walls, pale so that they take every colour
         for y in COLS[1:]:
             for s in (-1, 1):
                 arc = [(s * (LX - 4.6 * (1 - math.cos(t))), y, 4.75 + 3.1 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 9)]
-                L.sweep([(-0.15, -0.14), (0.15, -0.14), (0.15, 0.14), (-0.15, 0.14)], [(s * LX, y, GZ), *arc], 0.02, mat='plaster', tint=BONE, smooth=30, up=(0, 1, 0), lm=0.8)
+                L.sweep([(-0.15, -0.14), (0.15, -0.14), (0.15, 0.14), (-0.15, 0.14)], [(s * LX, y, GZ), *arc], 0.02, mat='marble_white', tint=BONE, smooth=30, up=(0, 1, 0), lm=0.8)
         for s in (-1, 1):
             L.beam((s * 8.4, 0, LH), (s * 8.4, LY, LH), 0.3, 0.26, tint=INK, style='box')
         for x in (-4.4, 0, 4.4):
@@ -48,7 +48,7 @@ def lancet(L, w=2.3, h=2.95, spring=1.45):
     """Pointed window of light with three lights and a ring in its head."""
     o = gothic(w, h, spring, 6)
     path = [(x, -0.05, z) for x, z in o]
-    L.sweep([(-0.07, -0.09), (0.09, -0.09), (0.09, 0.07), (-0.07, 0.07)], path, 0.012, closed=True, mat='plaster', tint=BONE, smooth=30, up=(0, 1, 0), lm=0.8)
+    L.sweep([(-0.07, -0.09), (0.09, -0.09), (0.09, 0.07), (-0.07, 0.07)], path, 0.012, closed=True, mat='marble_white', tint=BONE, smooth=30, up=(0, 1, 0), lm=0.8)
     pane_of_light(L, gothic(w - 0.1, h - 0.07, spring, 6), VIO, 1.7, 6.0, 1, loc=(0, -0.025, 0.03))
     dark = dict(mat='metal_painted', tint=INK, lm=0.3)
     for x in (-w / 6, w / 6):
@@ -56,7 +56,7 @@ def lancet(L, w=2.3, h=2.95, spring=1.45):
     for x in (-w / 3, 0, w / 3):
         L.tube([(x + a, -0.07, b + spring - 0.12) for a, b in gothic(w / 3 - 0.02, 0.62, 0.06, 4)[1:]] + [(x - w / 6 + 0.01, -0.07, spring - 0.12)], 0.022, 4, **dark)
     L.tube([(a, -0.07, spring + 0.78 + b) for a, b, _ in ring(0.36, 14)], 0.026, 4, closed=True, **dark)
-    L.box((0, -0.13, -0.09), (w + 0.34, 0.26, 0.09), mat='plaster', tint=BONE, collide=None, bevel=0.02)
+    L.box((0, -0.13, -0.09), (w + 0.34, 0.26, 0.09), mat='marble_white', tint=BONE, collide=None, bevel=0.02)
 
 
 def floors(L):

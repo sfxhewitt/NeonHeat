@@ -5,6 +5,7 @@ from nhkit import geo as G
 from dims import *
 from parts import *
 from lobby import coat
+from loft import SLOTS, CREW_X
 
 LAND_Y = KY0 + 1.85                             # depth of the upper landing and the back stair
 FOOT = 3.4                                      # x where the back stair meets the floor
@@ -17,8 +18,11 @@ def shell(L):
         with L.style(mat='brick', tint='#c9bfd0', grime=0.4):
             L.room((-LX, KY0), (LX, KY1), KH, 0.3, sides='-x+x+y', doors=[('-x', DOCK_Y - KY0, DOCK_W, DOCK_H)], lm=0.8)
         L.slab((-LX - 0.3, LY + T), (LX + 0.3, KY1 + 0.3), KH + 0.25, 0.25, mat='corrugated', tint='#8a8594', lm=0.5)
+        # its own skin of old plaster on the back of the hall's marble wall
+        o = [(LX + s * x, 0.2, 3.3, 1.35) for x in SLOTS for s in (-1, 1)] + [(LX - CREW_X, 1.9, 2.5), (LX + CREW_X, 1.9, 2.5), (LX + CREW_X, 1.5, 2.3, GZ)]
+        L.wall((-LX, KY0), (LX, KY0), KH, 0.05, openings=o, align='left', bevel=0, mat='plaster', tint=PLUM, grime=0.4, collide=False)
         for x, w in ((-8.35, 3.1), (0, 5.9), (8.35, 3.1)):
-            L.box((x, KY0 + 0.012, 0), (w, 0.024, 2.1), mat='plaster', tint='#5b5268', bevel=0.004, collide=None, grime=0.5)
+            L.box((x, KY0 + 0.062, 0), (w, 0.024, 2.1), mat='plaster', tint='#5b5268', bevel=0.004, collide=None, grime=0.5)
         # black paint to head height, scuffed, with a white line somebody measured badly
         for (x, y), rot, w in (((3.0, KY1), '-y', 19.9), ((LX, (KY0 + KY1) / 2), '-x', KY1 - KY0), ((-LX, (KY0 + DOCK_Y - DOCK_W / 2) / 2), '+x', DOCK_Y - DOCK_W / 2 - KY0 - 0.2)):
             with L.at((x, y, 0), rot):

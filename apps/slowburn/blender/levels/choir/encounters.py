@@ -9,10 +9,8 @@ def build(L):
 
     # ---------------- 1 door
     L.spawn('d1', (-6.85, -14.5, 0), face=(0, -17))
-    L.spawn('d2', (3.7, -11.9, 0), face=(0, -18))
+    L.spawn('d2', (3.3, -12.1, 0), face=(0, -18))
     L.spawn('d3', (-0.5, -8.9, 0), face=(0, -18))
-    L.cover((2.42, BY1 - 0.98, 0), (2.0, -20), 'high')
-    L.cover((-2.42, BY1 - 0.98, 0), (-2.0, -20), 'high')
     L.encounter('door', 'Get past the doormen', ((-BX, -16.7), (BX, BY1)), [(0, 0, 'gunner@d1 d2, shotgunner@d3')], checkpoint=(0, -18.0, 0, 180))
 
     # ---------------- 2 floor
@@ -40,8 +38,8 @@ def build(L):
     ], gates=['throat'], checkpoint=(0, -2.6, 0, 180))
 
     # ---------------- 3 gallery: the tower's people now
-    L.spawn('s1', (-6.9, 1.9, GZ), face=(-3, 20))           # long rifles on the south side, across the void from either stair
-    L.spawn('s2', (6.9, 1.9, GZ), face=(3, 20))
+    L.spawn('s1', (-7.7, 2.2, GZ), face=(-3, 20))           # long rifles on the south side, across the void from either stair
+    L.spawn('s2', (7.7, 2.2, GZ), face=(3, 20))
     L.spawn('k1', (-11.0, 10.2, GZ), face=(-9, 22))
     L.spawn('k2', (11.0, 10.2, GZ), face=(9, 22))
     L.encounter('gallery', 'Silence the gallery', ((-GX, 0.1, GZ - 0.4), (GX, GY - 0.05, GZ + 2.9)), [

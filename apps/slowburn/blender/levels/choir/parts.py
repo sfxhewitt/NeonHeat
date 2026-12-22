@@ -9,7 +9,13 @@ MAG, VIO, GOLD = 'magenta', '#6c54ff', '#ffb347'
 # Steady light.
 WARM, AQUA, KEY, STEEL_BLUE = '#ffae6b', '#35dcff', '#cbb8ff', '#7ea2ff'
 # Tints. Big surfaces are pale on purpose: they are the canvas the light groups paint.
-PLUM, DUSK, BONE, LACQUER, INK, WINE, NIGHT = '#ded3e8', '#b1a4c8', '#e9e2ee', '#2a2634', '#131218', '#cb7a9f', '#6c638d'
+BONE, LACQUER, INK, NIGHT = '#e9e2ee', '#2a2634', '#131218', '#6c638d'
+# Front of house is marble and velvet; bare plaster is kept for backstage. (mat, tint) pairs, used as **WALL.
+WALL = dict(mat='marble_white', tint='#ab9fc4')
+VELVET = dict(mat='velvet', tint='#ff86bd')
+CEILING = dict(mat='velvet', tint='#f0e6ff')
+CARPET = dict(mat='carpet', tint='#ff9ad0')
+PLUM = '#ded3e8'                                # old plaster behind the scenes
 
 
 # ------------------------------------------------------------ light
@@ -43,13 +49,13 @@ def uplight(L, loc, target, col, light, group, angle=52):
     L.spot_light((x, y, z + 0.03), target, col, light, angle, group, 0.05, glow=False)
 
 
-def drape(L, loc, w, h, folds=6, depth=0.07, tint=WINE, rot=None):
+def drape(L, loc, w, h, folds=6, depth=0.07, tint=VELVET['tint'], rot=None):
     """Hanging cloth with straight folds, one sheet, seen from the front."""
     n = folds * 5
     ph = [L.rng.uniform(-0.5, 0.5) for _ in range(folds + 1)]
     p = [((i / n - 0.5) * w, -depth * math.sin(i / n * folds * 2 * math.pi + np.interp(i / n * folds, range(folds + 1), ph))) for i in range(n + 1)]
     with L.at(loc, rot):
-        L.sweep(p[::-1], [(0, 0, h), (0, 0, 0)], closed_shape=False, caps=False, smooth=80, up=(0, -1, 0), mat='plaster', tint=tint, lm=0.8)
+        L.sweep(p[::-1], [(0, 0, h), (0, 0, 0)], closed_shape=False, caps=False, smooth=80, up=(0, -1, 0), mat='velvet', tint=tint, lm=0.8)
         L.tube([(-w / 2 - 0.06, 0, h + 0.02), (w / 2 + 0.06, 0, h + 0.02)], 0.018, 6, mat='brass', lm=0.2)
 
 
@@ -249,7 +255,7 @@ def ledge(L, loc, w, rot=None, h=1.08, col=MAG, group=0, light=0.5, mat='metal_p
         for s in (-1, 1):
             for i in range(n):  # upholstered panels
                 x = -w / 2 + 0.06 + (w - 0.12) * (i + 0.5) / n
-                L.box((x, s * (d / 2 - 0.035), 0.16), ((w - 0.12) / n - 0.03, 0.03, h - 0.34), mat='plaster', tint=WINE, vary=0.08, bevel=0.012, collide=None, lm=0.7)
+                L.box((x, s * (d / 2 - 0.035), 0.16), ((w - 0.12) / n - 0.03, 0.03, h - 0.34), **VELVET, vary=0.08, bevel=0.012, collide=None, lm=0.7)
             line(L, [(-w / 2 + 0.05, s * (d / 2 + 0.005), h - 0.065), (w / 2 - 0.05, s * (d / 2 + 0.005), h - 0.065)], col, light, group, 7, 0.008)
             L.tube([(-w / 2 + 0.03, s * (d / 2 + 0.02), 0.2), (w / 2 - 0.03, s * (d / 2 + 0.02), 0.2)], 0.016, 6, mat='brass', lm=0.3)
         L.collider((0, 0, 0), (w, d, h), surface='wood')
@@ -273,7 +279,7 @@ def podium(L, loc, r=0.52, h=1.05, col=VIO, group=1, light=0.9):
         L.collider((0, 0, 0), (r * 1.75, r * 1.75, h), surface='metal')
 
 
-def banquette(L, w, d, h=1.14, mat='plaster', tint=WINE):
+def banquette(L, w, d, h=1.14, mat='velvet', tint=VELVET['tint']):
     """U-shaped seat open towards -y, its back on the line y = 0."""
     p = G.fillet([(-w / 2 + 0.3, -d, 0), (-w / 2 + 0.3, -0.3, 0), (w / 2 - 0.3, -0.3, 0), (w / 2 - 0.3, -d, 0)], 0.42, 5)
     seat = [(-0.12, 0.1), (0.27, 0.1), (0.31, 0.38), (0.27, 0.46), (-0.12, 0.45)]

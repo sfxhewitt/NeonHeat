@@ -11,9 +11,9 @@ def build(L):
         for i, y in enumerate(YS):
             with L.at((-LX, y, 0), '+x'):
                 # backdrop: ribbed plaster shell with a halo
-                L.box((0, -0.05, 0), (PITCH - 0.16, 0.1, UNDER), mat='plaster', tint=WINE, bevel=0.012, collide=None)
+                L.box((0, -0.05, 0), (PITCH - 0.16, 0.1, UNDER), **VELVET, bevel=0.012, collide=None)
                 for k in range(9):
-                    L.box((-1.08 + k * 0.27, -0.12, 1.1), (0.05, 0.05, UNDER - 1.22), mat='plaster', tint=WINE, bevel=0.018, collide=None, lm=0.5)
+                    L.box((-1.08 + k * 0.27, -0.12, 1.1), (0.05, 0.05, UNDER - 1.22), **VELVET, bevel=0.018, collide=None, lm=0.5)
                 L.lathe([(0.74, 0), (0.74, 0.03), (0.7, 0.045), (0.36, 0.045), (0.34, 0.02), (0, 0.02)], (0, -0.13, 2.16), (90, 0, 0), seg=26, bevel=0, mat='brass', lm=0.6)
                 tube(L, [(a, -0.24, 2.16 + b) for a, b, _ in ring(0.52, 28)], MAG, 0.9, 0, 11, 0.018, closed=True, bend=0)
             with L.at((-LX + 0.12, y, 0), '+x'):
@@ -36,7 +36,7 @@ def build(L):
         for s in (-1, 1):
             with L.at((s * 7.4, 0, 0), '+y'):
                 L.box((0, -0.23, 0), (11.1, 0.06, 1.0), mat='wood_dark', tint='#ffd9c0', bevel=0.01, collide=None)
-                L.box((0, -0.22, 1.0), (11.1, 0.05, UNDER - 1.0), mat='plaster', tint=WINE, bevel=0.01, collide=None)
+                L.box((0, -0.22, 1.0), (11.1, 0.05, UNDER - 1.0), **VELVET, bevel=0.01, collide=None)
                 L.box((0, -0.25, 1.0), (11.1, 0.08, 0.04), mat='brass', bevel=0.01, collide=None, lm=0.4)
                 L.box((0, -0.24, UNDER - 0.16), (11.1, 0.08, 0.05), mat='brass', bevel=0.01, collide=None, lm=0.4)
                 L.box((0, -0.26, 0), (11.1, 0.08, 0.14), mat='metal_painted', tint=INK, bevel=0.01, collide=None, lm=0.4)
@@ -56,7 +56,9 @@ def build(L):
                 for d in (-0.65, 0.65):
                     L.cover((s * 7.12, y + d, 0), (0, y + d))
                     L.cover((s * 6.0, y + d, -0.17), (s * 12, y + d))
-            ledge(L, (s * 3.75, 4.42, 0), 2.3, 0, col=VIO, group=1)
+            ledge(L, (s * 3.75, 4.42, 0), 2.3, 0, col=VIO, group=1, cover=False)
+            L.cover((s * 3.75, 3.85, 0), (s * 3.75, 12))
+            L.cover((s * 3.75, 5.0, -0.17), (s * 3.75, -3))
             podium(L, (s * 6.75, 4.35, 0), col=VIO, group=1)
             for dx, dy in ((0, -0.95), (0, 0.95)):
                 L.cover((s * 6.75, 4.35 + dy, 0), (s * 6.75, 4.35 - dy * 9))

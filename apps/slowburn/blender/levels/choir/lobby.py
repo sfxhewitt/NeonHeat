@@ -15,9 +15,9 @@ def build(L):
         L.floor((-BX, BY0), (BX, BY1), mat='marble_black', wet=0.7, lm=0.6)
         L.floor((-1.7, BY0 - PORCH), (1.7, BY0), mat='marble_black', wet=0.9, lm=0.6)
         L.slab((-BX - 2.6, -17.5), (-BX, -12.9), 0.0, 0.2, mat='carpet', tint='#c08ab0', lm=0.5)
-        L.slab((-BX - 2.6, BY0 - PORCH - 0.3), (BX + 0.3, BY1 + 0.3), BH + 0.25, 0.25, mat='plaster', tint=PLUM, lm=0.6)
+        L.slab((-BX - 2.6, BY0 - PORCH - 0.3), (BX + 0.3, BY1 + 0.3), BH + 0.25, 0.25, **WALL, lm=0.6)
         # shell
-        with L.style(mat='plaster', tint=PLUM):
+        with L.style(**WALL):
             walls = L.room((-BX, BY0), (BX, BY1), BH, 0.3, doors=[('-y', BX, 3.4, 2.95), ('+y', BX, TW, TH, 0, 'arch'), ('-x', 4.4, 4.2, 2.55)])
             L.wall((-BX - 2.6, -17.5), (-BX - 2.6, -12.9), BH, 0.2, align='left')
             L.wall((-BX - 2.6, -17.5), (-BX - 0.3, -17.5), BH, 0.2, align='right')
@@ -25,7 +25,7 @@ def build(L):
             for x, al in ((-1.7, 'left'), (1.7, 'right')):
                 L.wall((x, BY0 - PORCH), (x, BY0 - 0.3), 2.95, 0.2, align=al)
             L.wall((-1.9, BY0 - PORCH), (1.9, BY0 - PORCH), 2.95, 0.2, align='right', mat='metal_painted', tint=NIGHT)
-            L.slab((-1.9, BY0 - PORCH - 0.2), (1.9, BY0 - 0.02), 3.144, 0.2, mat='plaster', tint=NIGHT, lm=0.5)
+            L.slab((-1.9, BY0 - PORCH - 0.2), (1.9, BY0 - 0.02), 3.144, 0.2, **CEILING, lm=0.5)
 
         # ---------------- street doors, blue with the night outside
         with L.at((0, BY0 - PORCH, 0), '+y'):
@@ -47,7 +47,7 @@ def build(L):
                 L.box((0, -0.02, 0), (w - 0.02, 0.04, 0.95), mat='wood_dark', tint='#ffd9c0', collide=None, bevel=0.008)
                 L.box((0, -0.035, 0), (w - 0.02, 0.07, 0.14), mat='metal_painted', tint=INK, collide=None, bevel=0.01, lm=0.5)
                 L.box((0, -0.03, 0.95), (w - 0.02, 0.06, 0.035), mat='brass', collide=None, bevel=0.008, lm=0.4)
-        L.trim([(-BX, BY1, BH - 0.17), (BX, BY1, BH - 0.17), (BX, BY0, BH - 0.17), (-BX, BY0, BH - 0.17)], 'cornice', 1.1, mat='plaster', tint=BONE, closed=True)
+        L.trim([(-BX, BY1, BH - 0.17), (BX, BY1, BH - 0.17), (BX, BY0, BH - 0.17), (-BX, BY0, BH - 0.17)], 'cornice', 1.1, mat='marble_white', tint=BONE, closed=True)
         for s in (-1, 1):
             column(L, (s * 2.42, BY1 - 0.32, 0), BH, 0.36)
 
@@ -62,7 +62,7 @@ def build(L):
                     line(L, [(s * (w / 2 + 0.115), -0.05, 0.34), (s * (w / 2 + 0.115), -0.05, 2.98)], GOLD, 0.8, 2, 7)
                 L.glass((0, -0.085, 0.31), w - 0.02, 2.7, kind='mirror', tint=(0.94, 0.9, 1.0))
         with L.at((BX, cx - 0.2, 0), '-x'):  # bench between the mirrors
-            L.box((0, -0.27, 0.12), (1.3, 0.46, 0.3), mat='plaster', tint=WINE, bevel=0.045, collide=None)
+            L.box((0, -0.27, 0.12), (1.3, 0.46, 0.3), **VELVET, bevel=0.045, collide=None)
             L.box((0, -0.27, 0), (1.2, 0.38, 0.12), mat='brass', bevel=0.01, collide=None, lm=0.4)
             L.collider((0, -0.27, 0), (1.3, 0.46, 0.42), surface='fabric')
             L.screen(region(L, 'screen_face'), (0, -0.03, 1.95), 1.15, 1.56, intensity=2.2, light=0.9, frame=0.05, tint_light='#ffb0b8')
@@ -105,6 +105,10 @@ def build(L):
             L.decal(region(L, 'crest_choir'), (0, 0, 0), 2.4, 2.4, floor=True)
         for s in (-1, 1):
             floor_line(L, (s * 1.36, BY0 + 0.2, 0), (s * 1.36, BY1, 0), 0.035, VIO, 0.12, 1)
+
+        # two troughs of black reeds: the only cover in here, and the first thing anybody is thrown over
+        planter(L, (3.3, -13.1, 0), 1.7, col=GOLD, group=2)
+        planter(L, (-3.1, -12.7, 0), 1.7, col=GOLD, group=2)
 
         # ---------------- over the arch
         with L.at((0, BY1, 0), '-y'):

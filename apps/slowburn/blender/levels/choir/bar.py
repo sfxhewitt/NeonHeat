@@ -75,7 +75,7 @@ def build(L):
     with L.chunk('bar'), L.at((GX - 0.1, MID, GZ - 0.22), '-x'):  # over the counter, on the edge of the gallery
         L.sign_box(region(L, 'sign_bar'), (0, 0, 0), 2.5, 0.876, depth=0.16, intensity=3.4, light=3.0, tint_light='#ffc27a')
     # loose things on and at the counter (world axes)
-    for y in (5.4, 6.7, 9.7, 10.9, 12.1, 14.5):
+    for y in (5.4, 6.7, 8.0, 9.3, 12.2, 13.5):
         L.prop('stool', (9.28, y, 0), y * 37)
     for x, y in ((9.95, 5.6), (9.92, 9.75), (10.0, 10.9), (9.92, 12.2)):
         L.prop('glass_tumbler', (x, y, 1.1), y * 20)

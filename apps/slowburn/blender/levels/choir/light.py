@@ -18,7 +18,9 @@ GAIN = {-1: 1.35, 0: 1.2, 1: 1.5, 2: 1.5}
 
 def setup(L):
     L.group(0, MAG, 'beat', speed=1.0, min=0.2, max=1.0)
-    L.group(1, VIO, 'sweep', speed=0.6, min=0.35, max=1.0)
+    # 'sweep' turns the hue all the way round. At speed 1 violet-blue is magenta or green most of the time and the room loses its
+    # second colour, so it drifts very slowly, backwards: violet at the door, azure by the time the drum room is won.
+    L.group(1, VIO, 'sweep', speed=-0.014, min=0.35, max=1.0)
     L.group(2, GOLD, 'pulse', speed=0.2, min=0.35, max=1.0)
     L.fog('#1a1038', density=0.026, falloff=0.08)
     # through the rose, down on to the floor a little north-west of its middle
