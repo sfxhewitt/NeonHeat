@@ -74,7 +74,6 @@ void main() {
   let next = 0;
   const pack = (a: Texture, b: Texture, pick: number, size: number, mips: boolean): Texture => {
     const rt = (targets[next++] ??= new WebGLRenderTarget(size, size, { depthBuffer: false, type: UnsignedByteType, format: RGBAFormat, colorSpace: NoColorSpace, generateMipmaps: mips, minFilter: mips ? LinearMipmapLinearFilter : LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping }));
-    rt.dispose(); // painting over: whatever stood in for it since the loss goes first
     mat.uniforms.a!.value = a;
     mat.uniforms.b!.value = b;
     mat.uniforms.uPick!.value = pick;
