@@ -1,0 +1,22 @@
+{
+  "name": "@neonheat/slowburn",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@recast-navigation/core": "^0.44.0",
+    "@recast-navigation/generators": "^0.44.0",
+    "jolt-physics": "^1.1.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "vite": "^7.1.0"
+  }
+}
