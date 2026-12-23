@@ -223,7 +223,10 @@ h.exact = S.n >= 16 && boom < 0 ? S.v3([S.can.pos.x, S.can.pos.y + 0.12, S.can.p
       S.act = (t, i) => {
         h.move = [0, 1];
         if (S.n === 9) { i.slowburn = true; i.jump = true; }
-        S.slowScale = t < 0.16 ? 1 : S.n > SNAP + 5 ? lerp(0.34, 1, ease((S.n - SNAP - 45) / 40)) : lerp(1, 0.3, ease((t - 0.16) / 0.35));
+if (S.n === SNAP + 6) S.ramp = true;
+        // Time lands at full speed, catches its breath as the glass goes, and lets go again.
+        const u = S.n - SNAP;
+        S.slowScale = t < 0.16 ? 1 : u > 5 ? (u < 17 ? 1 : u < 25 ? lerp(1, 0.16, ease((u - 17) / 8)) : u < 62 ? 0.16 : lerp(0.16, 1, ease((u - 62) / 12))) : lerp(1, 0.3, ease((t - 0.16) / 0.35));
         const f = S.f[t < 0.2 ? 4 : t < 1.15 ? 0 : t < 1.8 ? 1 : t < 2.7 ? 2 : t < 3.4 ? 3 : 4];
         h.lookSpeed = 9;
         h.lookAt = () => S.bone(f);
@@ -235,9 +238,13 @@ h.exact = S.n >= 16 && boom < 0 ? S.v3([S.can.pos.x, S.can.pos.y + 0.12, S.can.p
         if (t < 3.7) {
           const k = ease(t / 3.7) * 0.7 + (t / 3.7) * 0.3, a = lerp(1.25, -1.35, k), r = lerp(2.75, 2.4, k);
           S.look(new V(c.x + Math.sin(a) * r, lerp(0.72, 0.5, k), c.z - Math.cos(a) * r), new V(c.x, c.y + 0.02, c.z), 42);
-        } else {
+        } else if (S.n < SNAP + 16) {
           const k = ease((t - 3.7) / 2.6);
           S.look(new V(0.3, lerp(0.55, 0.7, k), lerp(-1.5, -1.9, k)), new V(0.05, 1.3, -9), 56);
+        } else {
+          // The far side of the glass.
+          const k = ease((S.n - SNAP - 16) / 70);
+          S.look(new V(lerp(10.3, 10.0, k), lerp(0.75, 0.62, k), lerp(-6.5, -6.75, k)), new V(6.2, lerp(1.35, 1.2, k), -8.05), 50);
         }
       };
     },

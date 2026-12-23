@@ -2,7 +2,7 @@ name: SLOWBURN trailer
 
 # Films the trailer of NEON HEAT: SLOWBURN frame by frame on GitHub's runners: tools/trailer/edit.json says which shots and
 # which frames, plan.mjs cuts them into slices, film.mjs draws them. Push to slowburn-trailer with [film] in the commit
-# message (or [film row,still] for some shots only), then download the artifacts and cut with tools/trailer/cut.py.
+# message (or [film row,still:176] for some shots only, still from frame 176), then download the artifacts and cut with tools/trailer/cut.py.
 on:
   push:
     branches: [slowburn-trailer]
@@ -25,7 +25,7 @@ jobs:
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
-          only=$(printf '%s' "$MSG" | grep -oE '\[film [a-z,]+\]' | head -1 | sed 's/\[film //; s/\]//')
+          only=$(printf '%s' "$MSG" | grep -oE '\[film [a-z0-9:,]+\]' | head -1 | sed 's/\[film //; s/\]//')
           echo "matrix=$(node apps/slowburn/tools/trailer/plan.mjs 10 "$only")" >> "$GITHUB_OUTPUT"
   # On Macs, because they have a real graphics chip that Chrome will use without a screen: 2.4 s a frame at 2880 x 1620,
   # against half a minute in software on Linux.

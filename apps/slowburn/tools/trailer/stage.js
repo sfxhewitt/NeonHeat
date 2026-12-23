@@ -80,8 +80,13 @@
   };
   // Slower than the game's own Slowburn when a shot asks for it (the last-one-down camera does the same).
   const slowUpdate = g.slow.update.bind(g.slow);
+  // S.ramp: the shot's own factor is laid over the game's clock instead of feeding back into it.
+  S.ramp = false;
+  let held = 1;
   g.slow.update = (dt, frozen) => {
+    if (S.ramp) g.slow.time.scale = held;
     slowUpdate(dt, frozen);
+    held = g.slow.time.scale;
     if (S.slowScale !== 1) {
       const t = g.slow.time;
       t.world -= t.worldDt * (1 - S.slowScale);

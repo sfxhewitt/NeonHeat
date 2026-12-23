@@ -15,7 +15,7 @@ const revive = (o: Record<string, unknown>): Record<string, unknown> => {
   return r;
 };
 
-async function render(o: { cuts: Cut[]; mode: 'sfx' | 'music'; track?: LevelId | 'title'; fromBar?: number; tail?: number }): Promise<{ pcm: string; frames: number }> {
+async function render(o: { cuts: Cut[]; mode: 'sfx' | 'music'; heart?: boolean; track?: LevelId | 'title'; fromBar?: number; tail?: number }): Promise<{ pcm: string; frames: number }> {
   const frames = o.cuts.reduce((n, c) => n + c.rows.length, 0) + Math.round((o.tail ?? 1) * 60);
   const ctx = new OfflineAudioContext(2, Math.round((frames / 60) * RATE), RATE);
   const audio = createAudio(BASE, { context: ctx });
@@ -39,12 +39,14 @@ async function render(o: { cuts: Cut[]; mode: 'sfx' | 'music'; track?: LevelId |
   }
   const time: TimeState = { real: 0, realDt: 1 / 60, world: 0, worldDt: 0, heroDt: 0, scale: 1, burn: 0 };
   const cam = new Vector3(), fwd = new Vector3(0, 0, 1);
-  const flat: { c: Cut; r: Row; first: boolean; k: number; after: boolean }[] = [];
+  const flat: { c: Cut; r: Row; first: boolean; k: number; after: boolean; snap: boolean }[] = [];
   for (const c of o.cuts) {
     let after = false;
     c.rows.forEach((r, k) => {
       if (r.e.some((e) => e[0] === 'slowburn' && !(e[1] as { on: boolean }).on)) after = true;
-      flat.push({ c, r, first: k === 0, k, after });
+      // The held breath belongs to the last few frames before time comes back, however slow a shot runs before that.
+      const snap = c.rows.slice(k, k + 5).some((x) => x.e.some((e) => e[0] === 'slowburn' && !(e[1] as { on: boolean }).on));
+      flat.push({ c, r, first: k === 0, k, after, snap });
     });
   }
   let i = 0;
@@ -53,13 +55,13 @@ async function render(o: { cuts: Cut[]; mode: 'sfx' | 'music'; track?: LevelId |
     if (!f) { audio.update(time, cam, fwd); return; }
     const { c, r } = f;
     if (o.mode === 'sfx' && f.first) { void inner.describe(c.level); inner.enter(c.level); }
-    const slow = o.mode === 'sfx' || !!c.music?.slow;
+    const slow = (o.mode === 'sfx' && !o.heart) || !!c.music?.slow;
     time.real += 1 / 60;
-    time.scale = slow && !f.after ? r.s : 1;
+    time.scale = slow && !f.after ? (f.snap ? r.s : Math.max(0.12, r.s)) : 1;
     time.burn = slow && !f.after ? r.b : 0;
     time.worldDt = r.d; time.world += r.d; time.heroDt = r.h;
     cam.fromArray(r.p); fwd.fromArray(r.f);
-    for (const [n, e] of r.e) if (o.mode === 'sfx' ? n !== 'levelStart' : n === 'slowburn' && slow) bus.emit(n as EventName, revive(e) as unknown as GameEvents[EventName]);
+    for (const [n, e] of r.e) if (o.heart ? n === 'slowburn' && !!c.music?.slow : o.mode === 'sfx' ? n !== 'levelStart' : n === 'slowburn' && slow) bus.emit(n as EventName, revive(e) as unknown as GameEvents[EventName]);
     if (o.mode === 'music') {
       const l = c.music?.level ?? [0.8, 0.8];
       audio.music(o.track!, l[0]! + ((l[1]! - l[0]!) * f.k) / Math.max(1, c.rows.length - 1));

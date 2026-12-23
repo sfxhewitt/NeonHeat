@@ -24,6 +24,7 @@ const save = async (name, o) => {
 };
 const n = cuts.findIndex((c, i) => edit.shots[i].shot === 'end');
 await save('sfx', { cuts, mode: 'sfx', tail: 1 });
+await save('heart', { cuts, mode: 'sfx', heart: true, tail: 1 });
 await save('music', { cuts: n < 0 ? cuts : cuts.slice(0, n), mode: 'music', track: 'lantern', fromBar: edit.fromBar ?? 28.86, tail: 3 });
 if (n >= 0) await save('title', { cuts: cuts.slice(n).map((c) => ({ ...c, music: { level: [0.62, 0.62] } })), mode: 'music', track: 'title', fromBar: edit.titleBar ?? 0, tail: 2 });
 await b.close();
