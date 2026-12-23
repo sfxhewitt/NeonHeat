@@ -27,6 +27,8 @@ const browser = await chromium.launch({ args: [...gpu, '--disable-dev-shm-usage'
 const t0 = Date.now();
 try {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(o.ss) });
+  // The live soundtrack is mixed in the background while frames are drawn, and fills a small machine's memory. The film has its own sound.
+  await ctx.addInitScript(() => { const W = window.Worker; window.Worker = function (url, opt) { return opt?.name === 'slowburn-mixer' ? { postMessage() {}, terminate() {} } : new W(url, opt); }; });
   const page = await ctx.newPage();
   page.setDefaultTimeout(1_200_000);
   page.on('console', (m) => { if (m.type() === 'error') console.info('[error]', m.text().slice(0, 500)); });
@@ -44,7 +46,12 @@ try {
   const ff = o.png ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(Number(o.fps) / every), '-c:v', 'png', '-i', '-', '-vf', `scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv,format=yuv444p`, '-c:v', 'libx264', '-profile:v', 'high444', '-preset', 'medium', '-crf', o.crf ?? '6', '-g', '30', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   if (o.hud) await page.evaluate(() => { for (let i = 0; i < 120; i++) window.__an(); });
   const skip = Math.max(0, from - Number(o.warm));
-  await page.evaluate((n) => { for (let i = 0; i < n; i++) { S.tick(); window.__an?.(); } }, skip);
+  // Undrawn frames still send work to the graphics driver. Drain it as we go, or a long skip fills the machine's memory.
+  for (let n = 0; n < skip; n += 4) await page.evaluate((k) => {
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    for (let i = 0; i < k; i++) { S.tick(); window.__an?.(); gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+    window.gc?.();
+  }, Math.min(4, skip - n));
   const t1 = Date.now();
   let drawn = 0;
   for (let f = skip; f < to; f++) {
