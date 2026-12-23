@@ -162,15 +162,26 @@ def materials():
     m.use(U.MATUSAGE_NANITE)
     m.done()
 
-    # Posters, stickers, stains.
-    m = Mat('M_Decal', blend_mode=B.BLEND_MASKED, two_sided=False, dither_opacity_mask=True)
+    # Posters, stickers, stains: laid into the wall behind them, so their edges are soft and the wall's own bumps show through.
+    m = Mat('M_Decal', material_domain=ue.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=B.BLEND_TRANSLUCENT)
     vc = m.node(ue.MaterialExpressionVertexColor)
-    c = m.custom('float4 a = Texture2DSample(TA, TASampler, UV); Alpha = a.a * VCA; Rough = 0.55; return a.rgb * pow(max(VC, 0.0001), 2.2);',
+    c = m.custom('float4 a = Texture2DSample(TA, TASampler, UV); float w = max(fwidth(a.a), 0.02); Alpha = saturate((a.a - 0.45) / w * 0.5 + 0.5) * VCA * 0.94; Rough = 0.5; return a.rgb * pow(max(VC, 0.0001), 2.2);',
                  {'UV': m.uv(), 'VC': (vc, ''), 'VCA': (vc, 'A'), 'TA': m.texture('A', T('T_signage_A'))}, more=[('Alpha', F1), ('Rough', F1)])
     m.to(c, 'return', P.MP_BASE_COLOR)
-    m.to(c, 'Alpha', P.MP_OPACITY_MASK)
+    m.to(c, 'Alpha', P.MP_OPACITY)
     m.to(c, 'Rough', P.MP_ROUGHNESS)
-    m.use(U.MATUSAGE_NANITE)
+    m.done()
+
+    # A drop of rain, big enough to see: nearly clear, picking up whatever neon is nearest.
+    m = Mat('M_Drop', blend_mode=B.BLEND_TRANSLUCENT, translucency_lighting_mode=ue.TranslucencyLightingMode.TLM_SURFACE)
+    c = m.custom('float f = 1 - saturate(dot(normalize(NW), normalize(Cam))); Alpha = lerp(0.10, 0.75, f * f); return float3(0.75, 0.85, 1.0);',
+                 {'NW': m.node(ue.MaterialExpressionVertexNormalWS), 'Cam': m.node(ue.MaterialExpressionCameraVectorWS)}, more=[('Alpha', F1)])
+    m.to(c, 'return', P.MP_BASE_COLOR)
+    m.to(c, 'Alpha', P.MP_OPACITY)
+    m.to(m.scalar('Rough', 0.08), '', P.MP_ROUGHNESS)
+    m.to(m.scalar('Shine', 1), '', P.MP_SPECULAR)
+    m.to(m.vector('Glint', (0.010, 0.014, 0.022, 1)), '', P.MP_EMISSIVE_COLOR)
+    m.use(U.MATUSAGE_INSTANCED_STATIC_MESHES)
     m.done()
 
     # Panes: nearly nothing head on, a mirror at a slant, beaded with rain.
@@ -313,7 +324,7 @@ def meshes():
             if isinstance(a, ue.StaticMesh):
                 n = a.get_name()
                 dress(a, look)
-                nanite(a, on=not n.startswith(('glass', 'shard')))
+                nanite(a, on=not n.startswith(('glass', 'shard', 'decal')))
                 b = a.get_editor_property('body_setup')
                 if b:
                     put(b, 'collision_trace_flag', ue.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE if folder == 'Level' else ue.CollisionTraceFlag.CTF_USE_SIMPLE_AND_COMPLEX)
@@ -422,7 +433,7 @@ def build_map():
         c.set_mobility(ue.ComponentMobility.MOVABLE)
         put(c, 'intensity_units', ue.LightUnits.CANDELAS)
         c.set_intensity(l['intensity'] * k)
-        c.set_light_color(ue.LinearColor(*l['color'], 1), False)
+        c.set_light_color(ue.LinearColor(*l['color'], 1), True)   # the level's colours are linear: let Unreal store them so
         c.set_attenuation_radius(l['range'] * 1.2)
         put(c, 'source_radius', 2.5)
         if spot:
@@ -445,7 +456,7 @@ def build_map():
     c.set_mobility(ue.ComponentMobility.MOVABLE)
     put(c, 'intensity_units', ue.LightUnits.CANDELAS)
     c.set_intensity(key['intensity'] * k)
-    c.set_light_color(ue.LinearColor(*key['color'], 1), False)
+    c.set_light_color(ue.LinearColor(*key['color'], 1), True)
     c.set_attenuation_radius(key['range'] * 1.6)
     c.set_outer_cone_angle(key['angle'])
     c.set_inner_cone_angle(key['angle'] * 0.7)
@@ -459,13 +470,13 @@ def build_map():
     c.set_mobility(ue.ComponentMobility.MOVABLE)
     put(c, 'source_type', ue.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
     put(c, 'cubemap', ue.load_asset('/Engine/EngineResources/GrayTextureCube'))
-    c.set_light_color(ue.LinearColor(0.16, 0.22, 0.55, 1))
-    c.set_intensity(0.05)
+    c.set_light_color(ue.LinearColor(0.20, 0.27, 0.62, 1))
+    c.set_intensity(0.22)
 
     f = LEVEL['fog']
     a = spawn(ue.ExponentialHeightFog, (0, -2500, 0), name='Haze', folder='Air')
     c = a.component
-    c.set_fog_density(0.035)
+    c.set_fog_density(0.045)
     c.set_fog_height_falloff(0.04)
     put(c, 'fog_inscattering_luminance', ue.LinearColor(*[x * 0.5 for x in f['color']], 1))
     c.set_volumetric_fog(True)

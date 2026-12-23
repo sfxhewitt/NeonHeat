@@ -2,7 +2,8 @@
 
   python look.py            unpack, build every asset and the map, take pictures
   python look.py shots      only the pictures
-  python look.py unpack content:meshes,map shots
+  python look.py unpack content:meshes,map shots:03,05,dive
+  python look.py film:0-211            the recorded dive, frame by frame, into Shots/film
 
 Everything it does is written to Saved/Look/look.log. It starts Unreal once per step, waits for it, and leaves nothing running.
 """
@@ -61,8 +62,15 @@ def content(only=''):
         run(f'content_{step}', 'UnrealEditor-Cmd.exe', ['-run=pythonscript', f'-script={(ROOT / "Scripts/build_content.py").as_posix()}', '-unattended', '-nosplash', '-nop4', '-stdout', '-FullStdOutLogOutput'], 40, {'SB_STEPS': step})
 
 
-def shots():
-    run('shots', 'UnrealEditor-Cmd.exe', ['/Game/Maps/LanternRow', f'-ExecutePythonScript={(ROOT / "Scripts/shots.py").as_posix()}', '-RenderOffscreen', '-ResX=2560', '-ResY=1440', '-unattended', '-nosplash', '-nop4', '-nosound', '-stdout', '-FullStdOutLogOutput'], 30)
+def shots(views='', film=''):
+    env = {'SB_VIEWS': views} if views else {}
+    if film:
+        env['SB_FILM'] = film
+    run('film' if film else 'shots', 'UnrealEditor-Cmd.exe', ['/Game/Maps/LanternRow', f'-ExecutePythonScript={(ROOT / "Scripts/shots.py").as_posix()}', '-RenderOffscreen', '-ResX=2560', '-ResY=1440', '-unattended', '-nosplash', '-nop4', '-nosound', '-stdout', '-FullStdOutLogOutput'], 60 if film else 30, env)
+
+
+def film(frames='0-211'):
+    shots(film=frames)
 
 
 if __name__ == '__main__':
@@ -70,5 +78,5 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        {'unpack': unpack, 'content': content, 'shots': shots}[name](*([rest] if rest else []))
-    say('finished; pictures:', len(list((ROOT / 'Shots').glob('look_*.png'))) if (ROOT / 'Shots').exists() else 0)
+        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film}[name](*([rest] if rest else []))
+    say('finished; pictures:', len(list((ROOT / 'Shots').rglob('*.png'))) if (ROOT / 'Shots').exists() else 0)

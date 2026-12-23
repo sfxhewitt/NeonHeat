@@ -1,85 +1,91 @@
-"""Photographs the map from the level's own camera spots, from inside the editor, with nothing on screen, and then closes it.
+"""Photographs the map, and moments of a dive through it, from inside the editor with nothing on screen, and then closes it.
 
   UnrealEditor.exe Look.uproject /Game/Maps/LanternRow -ExecutePythonScript="<path>/shots.py" -RenderOffscreen -unattended -nosplash
+
+SB_VIEWS=03,05,dive picks spots.  SB_FILM=0-211 films the dive frame by frame instead, into Shots/film.
 """
 import json
-import math
+import os
+import sys
 import time
+import traceback
 from pathlib import Path
 
 import unreal as ue
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'Scripts'))
+import sbset                                            # noqa: E402
+
 OUT = ROOT / 'Shots'
 OUT.mkdir(exist_ok=True)
 VIEWS = json.loads((ROOT / 'Content/Data/views.json').read_text())
-PICK = ['01', '03', '05', '06', '08', '10', '12', '15', '17']
-views = [(k, v) for k, v in sorted(VIEWS.items()) if k[:2] in PICK] or sorted(VIEWS.items())[:9]
-FIRST, EACH, WIDE, HIGH = 240.0, 14.0, 2560, 1440      # seconds: shaders arriving, then light settling at each spot
+PICK = os.environ.get('SB_VIEWS', '01,03,05,06,08,10,12,15,dive').split(',')
+FILM = os.environ.get('SB_FILM', '')
+FIRST = float(os.environ.get('SB_WARM', '150'))
 log = []
-state = {'i': -1, 't': time.time(), 'snap': False, 'busy': False}
-
-
-def alive(on):
-    # Without this the editor closes as soon as the script's last line has run.
-    try:
-        ue.EditorPythonScripting.set_keep_python_script_alive(on)
-    except Exception as e:                              # noqa: BLE001
-        note(f'keep alive: {e}')
 
 
 def note(s):
     log.append(f'{time.strftime("%H:%M:%S")} {s}')
-    (OUT / 'look.txt').write_text('\n'.join(log))
+    (OUT / 'look.txt').write_text('\n'.join(log), encoding='utf-8')
 
 
-def go(v):
-    a, b = ue.Vector(*v['cam']), ue.Vector(*v['at'])
-    r = ue.MathLibrary.find_look_at_rotation(a, b)
-    ue.get_editor_subsystem(ue.UnrealEditorSubsystem).set_level_viewport_camera_info(a, r)
+def stills(eye, rain, dive):
+    for k, v in sorted(VIEWS.items()):
+        if k[:2] not in PICK:
+            continue
+
+        def go(v=v):
+            eye.aim(ue.Vector(*v['cam']), ue.Vector(*v['at']), v['fov'])
+            eye.mood(0)
+            rain.at(0, 1)
+        note(k)
+        yield f'look_{k}', go, 260
+    if 'dive' in PICK:
+        for i, cam, to, fov in ((30, None, None, 0), (46, None, None, 0), (46, (2.1, 0.9, -3.0), 'chest', 42), (66, (-2.7, 0.75, -6.4), 'chest', 46), (92, None, None, 0), (120, (1.9, 0.5, -8.6), 'chest', 48), (178, None, None, 0)):
+            def go(i=i, cam=cam, fov=fov):
+                f = dive.show(i)
+                rain.at(dive.clock[i], f['scale'])
+                chest = f['hero']['p'][9:12]
+                if cam:
+                    eye.aim(sbset.P(cam), sbset.P(chest), fov)
+                else:
+                    eye.core(f['cam'])
+                at = eye.a.get_actor_location()
+                eye.mood(f['burn'], (sbset.P(chest) - at).length(), 2.0 if cam else 4.0)
+            note(f'dive {i}')
+            yield f'dive_{i:03d}{"_side" if cam else ""}', go, 200
 
 
-def tick(_):
-    if state['busy']:
-        return
-    state['busy'] = True
-    try:
-        now = time.time() - state['t']
-        i = state['i']
-        if i < 0:
-            if now > FIRST:
-                state.update(i=0, t=time.time(), snap=False)
-                go(views[0][1])
-        elif i >= len(views):
-            if now > 6:
-                note('done')
-                ue.unregister_slate_post_tick_callback(handle)
-                alive(False)
-        elif not state['snap'] and now > EACH:
-            name = views[i][0]
-            ue.AutomationLibrary.take_high_res_screenshot(WIDE, HIGH, str(OUT / f'look_{name}.png'))
-            note(f'{name} at {views[i][1]["cam"]}')
-            state.update(snap=True, t=time.time())
-        elif state['snap'] and now > 5:
-            state.update(i=i + 1, t=time.time(), snap=False)
-            if i + 1 < len(views):
-                go(views[i + 1][1])
-    except Exception as e:                              # noqa: BLE001
-        note(f'stopped: {e}')
-        ue.unregister_slate_post_tick_callback(handle)
-        alive(False)
-    finally:
-        state['busy'] = False
+def film(eye, rain, dive):
+    a, b = (int(x) for x in FILM.split('-'))
+    for i in range(a, b + 1):
+        def go(i=i):
+            f = dive.show(i)
+            rain.at(dive.clock[i], f['scale'])
+            eye.core(f['cam'])
+            chest = sbset.P(f['hero']['p'][9:12])
+            eye.mood(f['burn'], (chest - eye.a.get_actor_location()).length(), 4.0)
+        if i % 20 == 0:
+            note(f'frame {i}')
+        yield f'dive_{i:04d}', go, 200 if i == a else 3
 
 
-alive(True)
-ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level('/Game/Maps/LanternRow')
-for c in ('ShowFlag.Game 1', 'r.ScreenPercentage 100', 'r.EditorViewportGameView 1', 'viewmode lit', 'r.RayTracing.ForceAllRayTracingEffects -1'):
-    ue.SystemLibrary.execute_console_command(None, c)
 try:
-    ue.get_editor_subsystem(ue.LevelEditorSubsystem).editor_set_game_view(True)
-except Exception as e:                                  # noqa: BLE001
-    note(f'game view: {e}')
-note(f'{len(views)} views, waiting {FIRST:.0f} s for shaders')
-go(views[0][1])
-handle = ue.register_slate_post_tick_callback(tick)
+    ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level('/Game/Maps/LanternRow')
+    sbset.dress()
+    rain = sbset.Rain((-9, -14, 0.0), (7, 3, 9.0))
+    dive = sbset.Dive() if FILM or 'dive' in PICK else None
+    eye = sbset.Eye()
+    if FILM:
+        (OUT / 'film').mkdir(exist_ok=True)
+        plan = film(eye, rain, dive)
+    else:
+        plan = stills(eye, rain, dive)
+    v = VIEWS['03_mouth']
+    eye.aim(ue.Vector(*v['cam']), ue.Vector(*v['at']), v['fov'])
+    note(f'set dressed; waiting {FIRST:.0f} s for shaders')
+    taking = sbset.Camera(OUT / 'film' if FILM else OUT, plan, *((1920, 1080) if FILM else (2560, 1440)), eye, note, FIRST, 20 if FILM else 40)
+except Exception:                                       # noqa: BLE001
+    note('STOPPED\n' + traceback.format_exc())
