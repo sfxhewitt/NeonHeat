@@ -113,6 +113,14 @@ def exe(_=''):
     say('exe ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
 
 
+def shortcut(_=''):
+    # One icon on the desktop that starts the finished game.
+    game = ROOT / 'Build/Windows/Slowburn.exe'
+    ps = f"$d=[Environment]::GetFolderPath('Desktop'); $l=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'SLOWBURN Unreal.lnk')); $l.TargetPath='{game}'; $l.WorkingDirectory='{game.parent}'; $l.Description='NEON HEAT: SLOWBURN, the Unreal version'; $l.Save(); $d"
+    r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True)
+    say('shortcut', r.returncode, r.stdout.strip(), r.stderr.strip()[:200])
+
+
 def film(frames='0-211'):
     shots(film=frames)
 
@@ -122,7 +130,7 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        code = {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build, 'exe': exe}[name](*([rest] if rest else []))
+        code = {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build, 'exe': exe, 'shortcut': shortcut}[name](*([rest] if rest else []))
         if name == 'build' and code:
             say('stopped there: the build needs fixing first')
             break

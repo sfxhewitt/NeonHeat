@@ -63,14 +63,19 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 		if (!IsValid(F)) continue;
 		// In slow motion keep going at whoever is already in the air: that is the point of the game.
 		const double Away = FVector::Dist(F->GetTargetLocation(), R->GetActorLocation()) + (F->IsUp() ? 0.0 : F->IsAirborne() && C->GetBurn() > 0.4f ? -400.0 : 1e8);
-		if (Away < Close) { Close = Away; Best = F; }
+		// Whoever can be seen comes first.
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(SbPilot), true, R);
+		Q.AddIgnoredActor(F);
+		const double Cost = Away + (GetWorld()->LineTraceSingleByChannel(Hit, R->Camera->GetComponentLocation(), F->GetTargetLocation(), Sb::BulletChannel, Q) ? 2500.0 : 0.0);
+		if (Cost < Close) { Close = Cost; Best = F; }
 	}
 	const bool bFoe = Best && Close < 1e7;
 	const FVector From = R->Camera->GetComponentLocation();
 	const FRotator Want = bFoe ? (Best->GetTargetLocation() - From).Rotation() : Way(R->GetActorLocation(), D), Now = R->GetAim();
 	const float Rate = FMath::Min(1.f, Dt * (bFoe ? 9.f : 3.f));
 	R->Look(FMath::FindDeltaAngleDegrees(Now.Yaw, Want.Yaw) * Rate, FMath::FindDeltaAngleDegrees(Now.Pitch, Want.Pitch) * Rate);
-	R->WantMove = bFoe ? FVector2D(FMath::Sin(T * 0.9f) * 0.9, Close > 650.0 ? 0.6 : 0.0) : FVector2D(0, 1);
+	R->WantMove = bFoe ? FVector2D(FMath::Sin(T * 0.9f) * 0.9, Close > 650.0 ? (Close > 2500.0 ? 1.0 : 0.6) : 0.0) : FVector2D(0, 1);
 	R->bWantFire = bFoe && FMath::Abs(FMath::FindDeltaAngleDegrees(Now.Yaw, Want.Yaw)) < 4.f;
 
 	if (bFoe && T > NextBurn && C->CanStart() && C->Meter > 0.6f)
@@ -101,12 +106,13 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 		NextNote = T + 2.5f;
 		const FVector P = R->GetActorLocation();
 		Log.Add(FString::Printf(TEXT("%6.2f  at %.0f %.0f %.0f, health %.0f, %d points, %s, %s"), T, P.X, P.Y, P.Z, R->HealthShare() * 100.f, D->Points, *D->State(), bPath ? TEXT("path") : TEXT("no path")));
+		if (FMath::FloorToInt(T / 2.5f) % 4 == 0) for (const ASbFoe* F : D->Foes()) if (IsValid(F) && F->IsUp()) Log.Add(TEXT("          ") + F->State());
 	}
 
 	if (At(2.5f)) Snap(TEXT("start"));
 	if (At(5.f)) Snap(TEXT("alley"));
-	if (C->GetBurn() > 0.7f && T > NextShot && Taken < 44) { Snap(R->IsDiving() ? TEXT("dive") : TEXT("slow")); NextShot = T + 1.1f; }
-	else if (T > 8.f && T > NextShot + 2.8f && Taken < 44) { Snap(TEXT("play")); NextShot = T; }
+	if (C->GetBurn() > 0.7f && T > NextShot && Taken < 40) { Snap(R->IsDiving() ? TEXT("dive") : TEXT("slow")); NextShot = T + 1.1f; }
+	else if (T > 8.f && T > NextShot + (T > 60.f ? 7.f : 2.8f) && Taken < 60) { Snap(TEXT("play")); NextShot = T; }
 	if (D->bFinished && Over <= 0.f) { Over = T + 2.f; Snap(TEXT("cleared")); }
 	if (T > 200.f || (Over > 0.f && T > Over)) Finish();
 }

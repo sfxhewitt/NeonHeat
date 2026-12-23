@@ -123,8 +123,18 @@ bool ASbFoe::Sees() const
 	const ASbRunner* R = Director ? Director->Hero() : nullptr;
 	if (!R || !R->IsUp()) return false;
 	FHitResult Hit;
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(SbSee), false, this);
-	return !GetWorld()->LineTraceSingleByObjectType(Hit, Anim.Bone(TEXT("head")), R->Chest(), FCollisionObjectQueryParams(ECC_WorldStatic), Q);
+	// By what a bullet would meet, not by the plain blocks people walk against: those stand proud of the real walls. Windows do not count.
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(SbSee), true, this);
+	Q.AddIgnoredActor(R);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Anim.Bone(TEXT("head")), R->Chest(), Sb::BulletChannel, Q)) return true;
+	return Cast<ASbGlass>(Hit.GetActor()) || Cast<ASbFoe>(Hit.GetActor());
+}
+
+FString ASbFoe::State() const
+{
+	static const TCHAR* Names[] = {TEXT("spawn"), TEXT("move"), TEXT("hide"), TEXT("windup"), TEXT("fire"), TEXT("rest"), TEXT("stalk"), TEXT("swing"), TEXT("stagger"), TEXT("down")};
+	const FVector P = GetActorLocation();
+	return FString::Printf(TEXT("%s %s %.1fs at %.0f %.0f %.0f goal %.0f %.0f speed %.0f%s%s"), *Type.ToString(), Names[static_cast<int32>(Act)], ActT, P.X, P.Y, P.Z, Goal.X, Goal.Y, GetVelocity().Size2D(), Sees() ? TEXT(" sees") : TEXT(""), bToken ? TEXT(" token") : TEXT(""));
 }
 
 void ASbFoe::Go(const FVector& To, float Speed)

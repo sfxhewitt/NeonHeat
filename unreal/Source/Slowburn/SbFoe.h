@@ -42,6 +42,7 @@ public:
 	float DownFor() const { return IsUp() ? 0.f : ActT; }
 	const FSbFoeDef& GetDef() const { return Def; }
 	FVector Feet() const;
+	FString State() const;
 
 	FSbAnimDriver Anim;
 	/** Set by the director: only a few may shoot at once. */
