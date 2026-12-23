@@ -353,9 +353,12 @@ def people():
             who = a.get_name().replace('SK_', '')
             mats = a.get_editor_property('materials')
             mi = load(f'{G}/Materials/MI_{who}')
-            for s in mats:
+            new = []
+            for i in range(len(mats)):                  # each one read is a copy: collect the changed copies
+                s = mats[i]
                 s.set_editor_property('material_interface', mi)
-            a.set_editor_property('materials', mats)
+                new.append(s)
+            a.set_editor_property('materials', new)
             EAL.save_loaded_asset(a)
     for path in EAL.list_assets(f'{G}/Characters'):
         a = EAL.load_asset(path)

@@ -69,6 +69,29 @@ def shots(views='', film=''):
     run('film' if film else 'shots', 'UnrealEditor-Cmd.exe', ['/Game/Maps/LanternRow', f'-ExecutePythonScript={(ROOT / "Scripts/shots.py").as_posix()}', '-RenderOffscreen', '-ResX=2560', '-ResY=1440', '-unattended', '-nosplash', '-nop4', '-nosound', '-stdout', '-FullStdOutLogOutput'], 60 if film else 30, env)
 
 
+def probe(_=''):
+    run('probe', 'UnrealEditor-Cmd.exe', ['-run=pythonscript', f'-script={(ROOT / "Scripts/probe.py").as_posix()}', '-unattended', '-nosplash', '-nop4', '-stdout', '-FullStdOutLogOutput'], 10)
+
+
+def trailer(shots=''):
+    # The browser game's trailer, drawn by this PC's graphics card: one node script, one windowless browser, then done.
+    parts = sorted(ROOT.glob('Kit.zip.*'))
+    kit = ROOT / 'kit'
+    if parts and not (kit / 'dist').exists():
+        whole = LOGS / 'Kit.zip'
+        whole.write_bytes(b''.join(p.read_bytes() for p in parts))
+        with zipfile.ZipFile(whole) as z:
+            z.extractall(ROOT)
+        whole.unlink()
+    t = time.time()
+    with open(LOGS / 'trailer.log', 'wb') as log:
+        try:
+            code = subprocess.run(['node', str(kit / 'film.mjs'), *([shots] if shots else [])], cwd=kit, stdout=log, stderr=subprocess.STDOUT, timeout=5400).returncode
+        except subprocess.TimeoutExpired:
+            code = 'too slow, stopped'
+    say('trailer ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
+
+
 def film(frames='0-211'):
     shots(film=frames)
 
@@ -78,5 +101,5 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film}[name](*([rest] if rest else []))
+        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer}[name](*([rest] if rest else []))
     say('finished; pictures:', len(list((ROOT / 'Shots').rglob('*.png'))) if (ROOT / 'Shots').exists() else 0)

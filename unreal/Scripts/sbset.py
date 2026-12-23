@@ -42,18 +42,13 @@ def spawn(cls, at=ue.Vector(0, 0, 0), rot=None):
 
 
 def part(actor, cls):
-    """Adds a component to an actor that is already in the level."""
-    try:
-        c = actor.call_method('AddComponentByClass', args=(cls, False, ue.Transform(), False))
-        if c:
-            return c
-    except Exception as e:                              # noqa: BLE001
-        ue.log_warning(f'slowburn: AddComponentByClass: {e}')
+    """Adds a component to an actor that is already in the level, the way the editor's own Add button does. (Components
+    added the way a game adds them are thrown away the moment the editor moves their actor.)"""
     sub = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)
+    lib = ue.SubobjectDataBlueprintFunctionLibrary
     root = sub.k2_gather_subobject_data_for_instance(actor)[0]
-    params = ue.AddNewSubobjectParams(parent_handle=root, new_class=cls)
-    handle, why = sub.add_new_subobject(params)
-    c = ue.SubobjectDataBlueprintFunctionLibrary.get_object(ue.SubobjectDataBlueprintFunctionLibrary.get_data(handle))
+    handle, why = sub.add_new_subobject(ue.AddNewSubobjectParams(parent_handle=root, new_class=cls))
+    c = lib.get_object(lib.get_data(handle))
     if not c:
         raise RuntimeError(f'no {cls}: {why}')
     return c
@@ -108,6 +103,10 @@ class Many:
 
 def dress():
     """What the game puts on the street when it starts."""
+    for path in ue.EditorAssetLibrary.list_assets(f'{G}/Textures'):
+        t = ue.load_asset(path)
+        if isinstance(t, ue.Texture2D):                 # a picture cannot wait for the sharp version to stream in
+            t.set_force_mip_levels_to_be_resident(3600, 0)
     kinds = json.loads((DATA / 'props.json').read_text())
     for p in LEVEL['props']:
         k = kinds.get(p['type'])
@@ -156,6 +155,8 @@ class Body:
         mesh = ue.load_asset(f'{G}/Characters/SK_{who}')
         self.c.set_skinned_asset_and_update(mesh) if hasattr(self.c, 'set_skinned_asset_and_update') else self.c.set_skinned_asset(mesh)
         self.c.set_editor_property('bounds_scale', 4.0)
+        for i in range(len(mesh.get_editor_property('materials'))):
+            self.c.set_material(i, ue.load_asset(f'{G}/Materials/MI_{who}'))
         self.bones = [ue.Name(b) for b in bones]
         if kit is not None:
             for i, m in enumerate(mesh.get_editor_property('materials')):
@@ -172,6 +173,43 @@ class Body:
                 break
             t = ue.Transform(P(p[i * 3:i * 3 + 3]), Q(q[i * 4:i * 4 + 4]).rotator(), one)
             self.c.set_bone_transform_by_name(b, t, ue.BoneSpaces.WORLD_SPACE)
+        self.settle(P(p[15:18]))
+
+    how = None
+
+    def settle(self, head):
+        """In a still editor nothing ticks, so the new pose never reaches the picture by itself. Putting the component back
+        into the world makes it look at its joints again; which nudge does that depends on the engine version."""
+        mesh = self.c.get_skinned_asset()
+        self.n = getattr(self, 'n', 0) + 1
+
+        def swap():
+            self.c.set_skinned_asset_and_update(None, False)
+            self.c.set_skinned_asset_and_update(mesh, False)
+        nudges = {
+            'property': lambda: self.c.set_editor_property('bounds_scale', 4.0 + (self.n % 2) * 0.01),
+            'same': lambda: self.c.set_skinned_asset_and_update(mesh, False),
+            'lod': lambda: self.c.set_forced_lod(1 if self.n % 2 else 0) if hasattr(self.c, 'set_forced_lod') else None,
+            'actor': lambda: self.a.set_editor_property('custom_time_dilation', 1.0 + (self.n % 2) * 0.001),
+            'swap': swap,
+        }
+
+        def right():
+            at = self.c.get_socket_transform('head', ue.RelativeTransformSpace.RTS_WORLD).translation
+            return (at - head).length() < 1.0
+        if Body.how:
+            nudges[Body.how]()
+            return
+        for k, f in nudges.items():
+            try:
+                f()
+            except Exception as e:                      # noqa: BLE001
+                ue.log_warning(f'slowburn: nudge {k}: {e}')
+            if right():
+                Body.how = k
+                return
+        Body.how = 'property'
+        Body.failed = True
 
     def hold(self, gun, hands):
         for k, h in enumerate(hands):
@@ -320,7 +358,7 @@ class Eye:
         put('color_saturation', ue.Vector4(sat, sat, sat, 1))
         put('color_contrast', ue.Vector4(con, con, con, 1))
         put('vignette_intensity', 0.45 + 0.3 * slow)
-        put('scene_fringe_intensity', 0.25 + 0.9 * slow)
+        put('scene_fringe_intensity', 0.2 + 0.5 * slow)
         if focus:
             put('depth_of_field_fstop', fstop)
             put('depth_of_field_focal_distance', focus)
@@ -336,13 +374,16 @@ class Camera:
         self.now, self.t, self.state, self.wait, self.task, self.busy = time.time, time.time(), 'warm', 0, None, False
         self.first = first
         self.file = None
-        for c in (f'r.HighResScreenshotDelay {linger}', 'r.ScreenPercentage 100', 'viewmode lit', 'r.EditorViewport.OverridePIEScreenPercentage 1', 't.MaxFPS 0', 'r.TextureStreaming 0', 'r.Streaming.PoolSize 8000'):
+        for c in (f'r.HighResScreenshotDelay {linger}', 'viewmode lit', 't.MaxFPS 0',
+                  # The editor quietly draws its own view smaller than the picture unless told otherwise.
+                  'r.Editor.Viewport.ScreenPercentageMode.RealTime 0', 'r.Editor.Viewport.ScreenPercentageMode.NonRealTime 0', 'r.Editor.Viewport.MinRenderingResolution 0',
+                  'r.Editor.Viewport.MaxRenderingResolution 8640', 'r.ScreenPercentage.Default 100', 'r.ScreenPercentage 100'):
             ue.SystemLibrary.execute_console_command(None, c)
         try:
             ue.EditorPythonScripting.set_keep_python_script_alive(True)
         except Exception as e:                          # noqa: BLE001
             note(f'keep alive: {e}')
-        for f in (lambda: eye.levels.pilot_level_actor(eye.a), lambda: eye.levels.editor_set_game_view(True), lambda: eye.levels.editor_set_viewport_realtime(True)):
+        for f in (lambda: eye.levels.pilot_level_actor(eye.a), lambda: eye.levels.editor_set_game_view(True)):
             try:
                 f()
             except Exception as e:                      # noqa: BLE001

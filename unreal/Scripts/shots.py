@@ -41,7 +41,7 @@ def stills(eye, rain, dive):
             eye.mood(0)
             rain.at(0, 1)
         note(k)
-        yield f'look_{k}', go, 260
+        yield f'look_{k}', go, 60
     if 'dive' in PICK:
         for i, cam, to, fov in ((30, None, None, 0), (46, None, None, 0), (46, (2.1, 0.9, -3.0), 'chest', 42), (66, (-2.7, 0.75, -6.4), 'chest', 46), (92, None, None, 0), (120, (1.9, 0.5, -8.6), 'chest', 48), (178, None, None, 0)):
             def go(i=i, cam=cam, fov=fov):
@@ -55,7 +55,7 @@ def stills(eye, rain, dive):
                 at = eye.a.get_actor_location()
                 eye.mood(f['burn'], (sbset.P(chest) - at).length(), 2.0 if cam else 4.0)
             note(f'dive {i}')
-            yield f'dive_{i:03d}{"_side" if cam else ""}', go, 200
+            yield f'dive_{i:03d}{"_side" if cam else ""}', go, 60
 
 
 def film(eye, rain, dive):
@@ -86,6 +86,6 @@ try:
     v = VIEWS['03_mouth']
     eye.aim(ue.Vector(*v['cam']), ue.Vector(*v['at']), v['fov'])
     note(f'set dressed; waiting {FIRST:.0f} s for shaders')
-    taking = sbset.Camera(OUT / 'film' if FILM else OUT, plan, *((1920, 1080) if FILM else (2560, 1440)), eye, note, FIRST, 20 if FILM else 40)
+    taking = sbset.Camera(OUT / 'film' if FILM else OUT, plan, *((1920, 1080) if FILM else (2560, 1440)), eye, note, FIRST, 24 if FILM else 160)
 except Exception:                                       # noqa: BLE001
     note('STOPPED\n' + traceback.format_exc())
