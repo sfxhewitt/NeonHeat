@@ -283,7 +283,7 @@ void ASbDirector::Tick(float DeltaSeconds)
 	{
 		const FVector P = R->GetActorLocation();
 		for (int32 I = 0; I < Fights.Num(); I++) if (!Fights[I].bDone && Fights[I].Trigger.IsInsideXY(P)) { Begin(I); break; }
-		if (!bFinished && Fights.Num() && Fights.Last().bDone && FVector::Dist2D(P, Exit) < ExitR) { bFinished = true; Say(TEXT("Lantern Row, cleared"), FString::Printf(TEXT("%d points"), Points)); }
+		if (!bFinished && Fights.Num() && Fights.Last().bDone && FVector::Dist2D(P, Exit) < ExitR) { bFinished = true; Say(TEXT("Lantern Row, cleared"), FString::Printf(TEXT("%d points. Esc to stop here."), Points)); }
 		return;
 	}
 	FFight& F = Fights[Now];

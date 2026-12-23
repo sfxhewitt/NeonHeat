@@ -45,6 +45,8 @@ private:
 	void NextGun();
 	void PreviousGun();
 	void Retry();
+	void Stop();
+	void Leave();
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY() TMap<FName, TObjectPtr<UInputAction>> Acts;

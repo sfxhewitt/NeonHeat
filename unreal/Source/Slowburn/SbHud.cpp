@@ -4,6 +4,7 @@
 #include "SbDirector.h"
 #include "SbGuns.h"
 #include "SbRunner.h"
+#include "Engine/World.h"
 #include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Misc/Paths.h"
@@ -149,6 +150,28 @@ int32 USbHud::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, con
 		const float V = FMath::Clamp(D->BannerAge * 2.5f, 0.f, 1.f) * FMath::Clamp((3.6f - D->BannerAge) * 1.6f, 0.f, 1.f);
 		P.Text(D->Banner.ToUpper(), FVector2f(Mid.X, P.Size.Y * 0.24f), 46.f, White.CopyWithNewOpacity(V), 0.5f, TEXT("Bold"), FMath::RoundToInt(180.f + 60.f * D->BannerAge));
 		P.Text(D->Under, FVector2f(Mid.X, P.Size.Y * 0.24f + 52.f), 18.f, White.CopyWithNewOpacity(V * 0.7f), 0.5f, TEXT("Regular"), 160);
+	}
+	// How to play, for the first half minute and whenever the game is paused.
+	const bool bPaused = GetWorld()->IsPaused();
+	const float Early = FMath::Clamp((26.f - Real) * 0.8f, 0.f, 1.f) * FMath::Clamp((Real - 1.5f) * 1.2f, 0.f, 1.f), Help = bPaused ? 1.f : Early * A;
+	if (bPaused)
+	{
+		P.Fill(FVector2f(0, 0), P.Size, FLinearColor(0.f, 0.f, 0.01f, 0.72f));
+		P.Layer += 2;
+		P.Text(TEXT("PAUSED"), FVector2f(Mid.X, P.Size.Y * 0.2f), 54.f, White, 0.5f, TEXT("Bold"), 420);
+	}
+	if (Help > 0.02f)
+	{
+		struct FHint { const TCHAR* Key; const TCHAR* What; };
+		static const FHint Hints[] = {{TEXT("WASD"), TEXT("move")}, {TEXT("Left click"), TEXT("shoot")}, {TEXT("Right click"), TEXT("slow time")}, {TEXT("Space"), TEXT("jump, or dive in slow time")}, {TEXT("R"), TEXT("reload")},
+			{TEXT("E"), TEXT("next gun")}, {TEXT("Esc"), TEXT("pause")}, {TEXT("Backspace"), TEXT("last checkpoint")}, {TEXT("F10"), TEXT("quit")}};
+		const int32 N = bPaused ? 9 : 7;
+		const float Gap = bPaused ? 46.f : 30.f, Top = bPaused ? P.Size.Y * 0.34f : P.Size.Y - 130.f - 7 * Gap, X = bPaused ? Mid.X : 214.f, Big = bPaused ? 21.f : 14.f;
+		for (int32 I = 0; I < N; I++)
+		{
+			P.Text(Hints[I].Key, FVector2f(X - 12.f, Top + I * Gap), Big, White.CopyWithNewOpacity(Help), 1.f);
+			P.Text(Hints[I].What, FVector2f(X + 12.f, Top + I * Gap), Big, White.CopyWithNewOpacity(0.7f * Help), 0.f, TEXT("Regular"));
+		}
 	}
 	if (!R->IsUp()) P.Text(TEXT("DOWN"), FVector2f(Mid.X, P.Size.Y * 0.42f), 60.f, Red.CopyWithNewOpacity(0.9f), 0.5f, TEXT("Bold"), 500);
 	return Layer + 3;

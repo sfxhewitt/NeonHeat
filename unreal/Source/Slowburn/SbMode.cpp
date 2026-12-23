@@ -48,6 +48,11 @@ void ASbController::BeginPlay()
 	Super::BeginPlay();
 	SetInputMode(FInputModeGameOnly());
 	if (UGameUserSettings* S = UGameUserSettings::GetGameUserSettings()) S->ApplySettings(false);
+	if (GEngine) GEngine->bEnableOnScreenDebugMessages = false;
+	// Never draw more than about 1440 lines before the upscaler: on a 4K screen the difference cannot be seen, and it doubles the frame rate.
+	int32 Wide = 0, High = 0;
+	GetViewportSize(Wide, High);
+	if (High > 1500) if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) C->Set(144000.f / High, ECVF_SetByCode);
 	Hud = CreateWidget<USbHud>(this, USbHud::StaticClass());
 	if (Hud) Hud->AddToViewport();
 }
@@ -67,6 +72,8 @@ void ASbController::SetupInputComponent()
 	UInputAction* AMove = Make(TEXT("Move"), true), *AMouse = Make(TEXT("Mouse"), true), *APad = Make(TEXT("Pad"), true);
 	UInputAction* AFire = Make(TEXT("Fire"), false), *ABurn = Make(TEXT("Burn"), false), *AJump = Make(TEXT("Jump"), false), *AReload = Make(TEXT("Reload"), false);
 	UInputAction* ANext = Make(TEXT("Next"), false), *APrev = Make(TEXT("Previous"), false), *ARetry = Make(TEXT("Retry"), false);
+	UInputAction* AStop = Make(TEXT("Stop"), false), *ALeave = Make(TEXT("Leave"), false);
+	AStop->bTriggerWhenPaused = ALeave->bTriggerWhenPaused = ARetry->bTriggerWhenPaused = true;
 	const auto Key = [this](UInputAction* A, FKey K, bool bUp = false, bool bMinus = false)
 	{
 		FEnhancedActionKeyMapping& M = Keys->MapKey(A, K);
@@ -98,6 +105,9 @@ void ASbController::SetupInputComponent()
 	Key(APrev, EKeys::Q);
 	Key(APrev, EKeys::MouseScrollUp);
 	Key(ARetry, EKeys::BackSpace);
+	Key(AStop, EKeys::Escape);
+	Key(AStop, EKeys::Gamepad_Special_Right);
+	Key(ALeave, EKeys::F10);
 
 	UEnhancedInputComponent* I = CastChecked<UEnhancedInputComponent>(InputComponent);
 	I->BindAction(AMove, ETriggerEvent::Triggered, this, &ASbController::Move);
@@ -111,6 +121,8 @@ void ASbController::SetupInputComponent()
 	I->BindAction(ANext, ETriggerEvent::Started, this, &ASbController::NextGun);
 	I->BindAction(APrev, ETriggerEvent::Started, this, &ASbController::PreviousGun);
 	I->BindAction(ARetry, ETriggerEvent::Started, this, &ASbController::Retry);
+	I->BindAction(AStop, ETriggerEvent::Started, this, &ASbController::Stop);
+	I->BindAction(ALeave, ETriggerEvent::Started, this, &ASbController::Leave);
 	if (const ULocalPlayer* LP = GetLocalPlayer())
 		if (UEnhancedInputLocalPlayerSubsystem* S = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>()) S->AddMappingContext(Keys, 0);
 }
@@ -129,7 +141,17 @@ void ASbController::JumpPressed() { if (ASbRunner* R = GetPawn<ASbRunner>()) R->
 void ASbController::Reload() { if (ASbRunner* R = GetPawn<ASbRunner>()) R->Guns->Reload(); }
 void ASbController::NextGun() { if (ASbRunner* R = GetPawn<ASbRunner>()) R->Guns->Next(1); }
 void ASbController::PreviousGun() { if (ASbRunner* R = GetPawn<ASbRunner>()) R->Guns->Next(-1); }
-void ASbController::Retry() { if (ASbDirector* D = ASbDirector::Of(this)) D->Retry(); }
+void ASbController::Retry()
+{
+	SetPause(false);
+	if (ASbDirector* D = ASbDirector::Of(this)) D->Retry();
+}
+void ASbController::Stop()
+{
+	SetPause(!IsPaused());
+	if (ASbRunner* R = GetPawn<ASbRunner>()) R->bWantFire = false;
+}
+void ASbController::Leave() { if (IsPaused()) ConsoleCommand(TEXT("quit")); }
 
 void ASbController::PlayerTick(float DeltaTime)
 {

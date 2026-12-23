@@ -1,4 +1,7 @@
 #include "SbFx.h"
+#include "TextureResource.h"
+#include "Engine/Texture2D.h"
+#include "Async/ParallelFor.h"
 #include "SbClock.h"
 #include "SbData.h"
 #include "SbGuns.h"
@@ -85,11 +88,47 @@ UInstancedStaticMeshComponent* ASbFx::Kind(FPool& Pool, const FString& Mesh, con
 	return C;
 }
 
+/** How high the town stands above every spot, so that it rains in the street and not in the noodle bar. */
+void ASbFx::Shelter()
+{
+	FBox Town(ForceInit);
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+		if (It->ActorHasTag(TEXT("static")))
+			if (const FBox B = It->GetComponentsBoundingBox(true); B.GetSize().GetMax() < 14000.0) Town += B;
+	UMaterialInstanceDynamic* Look = Rain->CreateDynamicMaterialInstance(0);
+	if (!Town.IsValid || !Look) return;
+	constexpr int32 N = 384;
+	const FVector Size = Town.GetSize();
+	TArray<float> High;
+	High.SetNumUninitialized(N * N);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(SbRoof), true);
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	ParallelFor(N, [&](int32 Y)
+	{
+		for (int32 X = 0; X < N; X++)
+		{
+			const FVector At(Town.Min.X + (X + 0.5) / N * Size.X, Town.Min.Y + (Y + 0.5) / N * Size.Y, Town.Max.Z + 100.0);
+			FHitResult Hit;
+			High[Y * N + X] = GetWorld()->LineTraceSingleByObjectType(Hit, At, FVector(At.X, At.Y, Town.Min.Z - 100.0), Solid, Q) ? static_cast<float>(Hit.ImpactPoint.Z) : -1000.f;
+		}
+	});
+	UTexture2D* Map = UTexture2D::CreateTransient(N, N, PF_R32_FLOAT);
+	Map->SRGB = false;
+	Map->Filter = TF_Nearest;
+	Map->AddressX = Map->AddressY = TA_Clamp;
+	FTexture2DMipMap& Mip = Map->GetPlatformData()->Mips[0];
+	FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), High.GetData(), High.Num() * sizeof(float));
+	Mip.BulkData.Unlock();
+	Map->UpdateResource();
+	Look->SetTextureParameterValue(TEXT("Roof"), Map);
+	Look->SetVectorParameterValue(TEXT("RoofAt"), FLinearColor(Town.Min.X, Town.Min.Y, Size.X, Size.Y));
+}
+
 void ASbFx::BeginPlay()
 {
 	Super::BeginPlay();
 	const FString Cube = TEXT("/Engine/BasicShapes/Cube"), Ball = TEXT("/Engine/BasicShapes/Sphere"), Can = TEXT("/Engine/BasicShapes/Cylinder");
-	Kind(Hot, Cube, TEXT("M_Hot"), 420, 4, false);
+	Kind(Hot, Ball, TEXT("M_Hot"), 420, 4, false);
 	Kind(Brass, Can, TEXT("M_Brass"), 160, 0, true);
 	Kind(Puffs, Ball, TEXT("M_Smoke"), 110, 2, false);
 	for (int32 I = 0; I < 8; I++) Kind(Glass[I], FString::Printf(TEXT("/Game/Slowburn/Fx/shard_%d"), I), nullptr, 90, 1, false);
@@ -101,7 +140,7 @@ void ASbFx::BeginPlay()
 		for (int32 I = 0; I < K.Value.Num(); I++) Kind(Broken.Add(FName(*FString::Printf(TEXT("%s%d"), K.Key, I))), FString(TEXT("/Game/Slowburn/Props/")) + K.Value[I], nullptr, 36, 0, true);
 
 	FPool Tmp;
-	Trails = Kind(Tmp, Cube, TEXT("M_Hot"), 256, 4, false);
+	Trails = Kind(Tmp, Ball, TEXT("M_Hot"), 256, 4, false);
 
 	for (int32 I = 0; I < 12; I++)
 	{
@@ -166,8 +205,9 @@ void ASbFx::BeginPlay()
 		Rain->ClearInstances();
 		Rain->SetUsingAbsoluteLocation(true);
 		TArray<FTransform> Drops;
-		for (int32 I = 0; I < FMath::RoundToInt(7000 * Amount); I++) Drops.Add(FTransform(FQuat::Identity, FVector::ZeroVector, FVector(0.0035, 0.0035, Rng.FRandRange(0.16f, 0.4f))));
+		for (int32 I = 0; I < FMath::RoundToInt(7000 * Amount); I++) Drops.Add(FTransform(FQuat::Identity, FVector::ZeroVector, FVector(0.0055, 0.0055, Rng.FRandRange(0.16f, 0.4f))));
 		Rain->AddInstances(Drops, false);
+		Shelter();
 	}
 }
 

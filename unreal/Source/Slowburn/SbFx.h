@@ -70,6 +70,7 @@ private:
 	struct FSign { FVector At, Half; FLinearColor C; int32 Hits = 0; bool bOut = false; };
 
 	FBit& Take(FPool& Pool);
+	void Shelter();
 	UInstancedStaticMeshComponent* Kind(FPool& Pool, const FString& Mesh, const TCHAR* Material, int32 Count, int32 Data, bool bShadow);
 	void Run(FPool& Pool, float Dt, bool bCollide);
 	void Lamp(const FVector& At, const FLinearColor& Colour, float Candela, float Life, float Radius);

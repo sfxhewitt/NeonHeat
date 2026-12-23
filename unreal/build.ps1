@@ -111,6 +111,8 @@ function Step-compile {
   $fixed = $json -replace '"EngineAssociation":\s*"[^"]*"', "`"EngineAssociation`": `"$mm`""
   if ($fixed -ne $json) { Set-Content -Path $Project -Value $fixed -Encoding UTF8 -NoNewline }
   Invoke-Quiet 'compile' (Join-Path $ue 'Engine\Build\BatchFiles\Build.bat') @('SlowburnEditor', 'Win64', 'Development', "-Project=`"$Project`"", '-WaitMutex', '-NoHotReloadFromIDE', '-NoUBA')
+  # The game on its own as well: it has no editor to lean on, and finds different mistakes.
+  Invoke-Quiet 'compile-game' (Join-Path $ue 'Engine\Build\BatchFiles\Build.bat') @('Slowburn', 'Win64', 'Development', "-Project=`"$Project`"", '-WaitMutex', '-NoHotReloadFromIDE', '-NoUBA')
 }
 function Step-content {
   Wait-Idle
@@ -130,7 +132,7 @@ function Step-test {
 }
 function Step-package {
   $ue = Find-Engine
-  Invoke-Quiet 'package' (Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat') @('BuildCookRun', "-project=`"$Project`"", '-noP4', '-platform=Win64', '-clientconfig=Development', '-cook', '-build', '-stage', '-pak', '-iostore', '-archive', "-archivedirectory=`"$(Join-Path $Root 'Build')`"", '-unattended', '-utf8output')
+  Invoke-Quiet 'package' (Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat') @('BuildCookRun', "-project=`"$Project`"", '-noP4', '-platform=Win64', '-clientconfig=Development', '-cook', '-build', '-stage', '-pak', '-iostore', '-archive', "-archivedirectory=`"$(Join-Path $Root 'Build')`"", '-unattended', '-utf8output', '-ubtargs=-NoUBA')
 }
 
 $Allowed = 'check', 'unpack', 'compile', 'content', 'test', 'package'

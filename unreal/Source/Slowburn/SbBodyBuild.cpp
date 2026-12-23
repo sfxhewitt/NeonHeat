@@ -144,7 +144,7 @@ UPhysicsAsset* SbBodyBuild::Make(UObject* Outer, USkeletalMesh* Mesh)
 					C.ProfileInstance.ProjectionLinearAlpha = 0.6f;
 					C.ProfileInstance.ProjectionAngularAlpha = 0.3f;
 					C.SetAngularDriveMode(EAngularDriveMode::SLERP);
-					T->SetDefaultProfile(C);
+					T->DefaultInstance = C;
 					PA->ConstraintSetup.Add(T);
 				}
 			}

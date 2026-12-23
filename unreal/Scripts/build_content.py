@@ -263,10 +263,11 @@ def materials():
     cam = m.node(ue.MaterialExpressionTruncateLWC, x=-600)
     LIB.connect_material_expressions(m.node(ue.MaterialExpressionCameraPositionWS), '', cam, '')
     c = m.custom(hl.RAIN_WPO, {'OP': op, 'Cam': cam, 'T': m.node(ue.MaterialExpressionTime), 'Rnd': m.node(ue.MaterialExpressionPerInstanceRandom),
-                               'Wind': m.vector('Wind', (LEVEL['weather']['wind'][0], LEVEL['weather']['wind'][1], 0, 0)), 'Half': m.vector('Half', (900, 900, 600, 0))})
+                               'Wind': m.vector('Wind', (LEVEL['weather']['wind'][0], LEVEL['weather']['wind'][1], 0, 0)), 'Half': m.vector('Half', (900, 900, 600, 0)),
+                               'TR': m.texture('Roof', ue.load_asset('/Engine/EngineResources/Black')), 'At': m.vector('RoofAt', (-1e7, -1e7, 2e7, 2e7))})
     m.to(c, '', P.MP_WORLD_POSITION_OFFSET)
     m.to(m.vector('Colour', (0.55, 0.68, 0.9, 1)), '', P.MP_EMISSIVE_COLOR)
-    m.to(m.scalar('Alpha', 0.24), '', P.MP_OPACITY)
+    m.to(m.scalar('Alpha', 0.17), '', P.MP_OPACITY)
     m.use(U.MATUSAGE_INSTANCED_STATIC_MESHES)
     m.done()
 
