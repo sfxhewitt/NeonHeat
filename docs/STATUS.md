@@ -1,5 +1,13 @@
 # Status
 
+## SLOWBURN in Unreal: Lantern Row (23 Dec 2026)
+
+A test of the first level in Unreal Engine 5.6, on branch `slowburn-unreal` in `unreal/` ([README](../unreal/README.md)). The browser game is unchanged and stays the main version.
+
+- **Done.** The whole level plays: four fights, checkpoints, slow motion, dives, ragdolls, breakables, score, pause. It has real-time ray-traced light, and runs as a normal Windows program.
+- **Tested** by playing itself on the owner's PC, not yet by a person.
+- **Next.** The owner's verdict: carry on in Unreal (menu, sound mix, the other three levels), or stay with the browser version.
+
 ## NEON HEAT: SLOWBURN, the 3D game (22 Dec 2026)
 
 The owner asked for a 3D, third-person take on NEON HEAT for his phone, with slow motion, over-the-top ragdolls, Blender models and standout lighting. It is a separate app, `apps/slowburn` ([README](../apps/slowburn/README.md), [SPEC](../apps/slowburn/SPEC.md)), so the top-down game is untouched. It deploys to `/slowburn/` beside the original.
