@@ -312,9 +312,9 @@ void Arms::limit(int side, Grasp& h, Real dt, Real care) {
     held_ = 3;
   }
   const Quat turn = turnFrom(asked_[side].q, h.q);
-  const Real far = 2.0 * std::acos(clamp(std::fabs(turn.w), 0.0, 1.0)), most = lerp(50.0, 21.0, care) * dt;
-  if (far > most) {
-    h.q = normalised(power(turn, most / far) * asked_[side].q);
+  const Real turned = 2.0 * std::acos(clamp(std::fabs(turn.w), 0.0, 1.0)), most = lerp(50.0, 21.0, care) * dt;
+  if (turned > most) {
+    h.q = normalised(power(turn, most / turned) * asked_[side].q);
     held_ = 3;
   }
 }

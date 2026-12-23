@@ -58,7 +58,7 @@ void Animator::update(const AnimInput& in) { body_->update(in); }
 void Animator::play(Action action, Real speed, Facing facing) { body_->play(action, speed, facing); }
 void Animator::recoil(Real strength, Hands hands) { body_->recoil(strength, hands); }
 void Animator::startReload(Real seconds) { body_->startReload(seconds); }
-void Animator::flinch(int bone, const Vec3d& dir, Real power) { body_->flinch(bone, dir, power); }
+void Animator::flinch(int bone, const Vec3d& dir, Real force) { body_->flinch(bone, dir, force); }
 void Animator::fromRagdoll(const Vec3* p, const Quat* q, bool faceUp) { body_->fromRagdoll(p, q, faceUp); }
 void Animator::updateExtras(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind) { body_->updateExtras(p, q, dt, wind); }
 void Animator::setSupport(const Vec3d* local) { body_->setSupport(local); }
@@ -86,6 +86,15 @@ void Animator::localPose(Vec3& hips, Quat* out, int count, const Vec3d& origin, 
   const Quat facing = yawTurn(yaw);
   hips = unrotate(facing, hips - origin);
   if (count > 0) out[0] = relativeTo(facing, out[0]);
+}
+
+void Animator::localTransforms(Vec3* p, Quat* out, int count, const Vec3d& origin, Real yaw) const {
+  if (count <= 0) return;
+  localPose(p[0], out, count, origin, yaw);
+  for (int b = 1; b < std::min(count, boneCount()); ++b) {
+    const std::size_t up = static_cast<std::size_t>(boneParent(b));
+    p[b] = unrotate(body_->q()[up], body_->p()[static_cast<std::size_t>(b)] - body_->p()[up]);
+  }
 }
 
 void Animator::weaponSocket(Side side, Vec3& p, Quat& q) const {

@@ -3,7 +3,10 @@
  * every input of every frame, every order given, and every few frames the world pose of every bone. parity.cpp replays the
  * file through the C++ port and compares.
  *
- *   tsx generate.ts <out file>
+ *   tsx generate.ts <out file> [--plain-roots]
+ *
+ * --plain-roots: Math.hypot as the plain square root of a sum of squares, which is what the port computes. V8's own is a
+ * compensated sum and now and then differs in the last of 53 bits. The code under test is the same either way.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -11,6 +14,8 @@ import type { Quaternion, Vector3 } from 'three';
 import { createAnimator, parseClips, type BodyAnimator, type ExtraBones, type HoldId, type StyleId } from '../../../apps/slowburn/src/anim';
 import type { AnimAction, AnimInput, WeaponId, WorldPose } from '../../../apps/slowburn/src/core/contracts';
 import { Rng, TAU, angleDelta } from '../../../apps/slowburn/src/core/math';
+
+if (process.argv.includes('--plain-roots')) Math.hypot = (...v: number[]): number => Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
 
 const assets = new URL('../../../apps/slowburn/public/assets/', import.meta.url).pathname;
 const bank = parseClips(JSON.parse(readFileSync(`${assets}anim/clips.json`, 'utf8')), readFileSync(`${assets}anim/clips.bin`));
@@ -51,8 +56,7 @@ class Puppet {
   readonly i: AnimInput = { dt: 1 / 60, pos: vec(), yaw: 0, vel: vec(), grounded: true, aiming: 1, aimYaw: 0, aimPitch: 0, weapon: 'twins', crouch: 0, diveDir: vec(0, 0, 1), diveT: 0 };
   frames = 0;
   private falls = 0;
-  constructor(style: StyleId, private readonly every: number) {
-    const extra = JSON.parse(readFileSync(`${assets}characters/${style}.json`, 'utf8')) as ExtraBones;
+  constructor(style: StyleId, extra: ExtraBones, private readonly every: number) {
     this.a = createAnimator(bank, { style, extra });
     this.a.onStep = (side) => { this.falls |= side === 'l' ? 1 : 2; };
     if (style !== 'runner') this.i.weapon = 'hornet';
@@ -142,8 +146,8 @@ class Puppet {
 
 /* ---- scenes */
 let scenes = 0;
-const list: [string, StyleId, number, (d: Puppet) => void][] = [];
-const scene = (name: string, style: StyleId, every: number, act: (d: Puppet) => void): void => { list.push([name, style, every, act]); };
+const list: [string, StyleId, number, (d: Puppet) => void, ExtraBones | undefined][] = [];
+const scene = (name: string, style: StyleId, every: number, act: (d: Puppet) => void, extra?: ExtraBones): void => { list.push([name, style, every, act, extra]); };
 
 scene('stand and aim', 'runner', 3, (d) => {
   d.i.aiming = 0; d.run(1.5); d.i.aiming = 1; d.run(1.5); d.i.crouch = 1; d.run(1); d.i.crouch = 0; d.i.aiming = 0; d.run(1); d.i.weapon = null; d.run(1.5); d.i.weapon = 'twins'; d.i.aiming = 1; d.run(1);
@@ -221,6 +225,18 @@ scene('ragdoll there and back', 'runner', 2, (d) => {
 scene('ragdoll of a foe', 'heavy', 2, (d) => {
   for (const up of [false, true]) { d.run(0.4).play('knockdown', { faceUp: up }).run(1); const rag = d.body(); d.i.pos.set(rag.p[0]! - 0.2, 0, rag.p[2]! + 0.3); d.fromRagdoll(rag, up); d.i.crouch = 1; d.run(1); d.i.crouch = 0; d.run(1.2); }
 });
+scene('ragdoll picked up off a rail, head over hips', 'guard', 2, (d) => {
+  d.run(0.4);
+  for (const up of [true, false]) { const rag = d.body(); d.i.pos.x += 0.2; d.fromRagdoll(rag, up).run(1.8); }
+});
+/** Bones no real model has yet: a lone tail, a chain of one, a bone that hangs stiffly, parents by number. */
+scene('odd extra bones', 'guard', 2, (d) => { d.wind(3, 0, 1).run(0.6).move(0.7, 5).run(1).move(0, 0).run(0.6).play('knockdown').run(1).play('getup').run(1.4); }, {
+  extraBones: [
+    { name: 'tail_1', parent: 0, head: [0, 0.98, -0.14] }, { name: 'tail_2', parent: 'tail_1', head: [0, 0.8, -0.17] },
+    { name: 'strap', parent: 'spine3', head: [0.1, 1.3, -0.15] }, { name: 'badge', parent: 'head', head: [0, 1.75, 0.1] }, { name: 'pin', parent: 25, head: [0, 1.78, 0.12] },
+  ],
+  chains: [['tail_1', 'tail_2'], ['strap'], ['nobody']],
+});
 
 /** Orders at random, as in tests/unit/slowburn/anim.test.ts: whatever the scenes above forgot. */
 const thrash = (style: StyleId, seed: number, frames: number): void => scene(`anything at all, ${style}`, style, 4, (d) => {
@@ -256,15 +272,16 @@ const thrash = (style: StyleId, seed: number, frames: number): void => scene(`an
 for (const [style, seed] of [['runner', 11], ['scrapper', 12], ['chorister', 15], ['guard', 13], ['heavy', 16], ['boss', 14]] as const) thrash(style, seed, 1500);
 
 /* ---- write */
-out.str('sb-anim-parity-1');
+out.str('sb-anim-parity-2');
 const seeds = [1, 7, 20261222, 0xffffffff];
 out.u32(seeds.length);
 for (const s of seeds) { const r = new Rng(s); out.u32(s); out.u32(500); for (let k = 0; k < 500; k++) out.f64(r.next()); }
 out.u32(list.length);
 let total = 0;
-for (const [name, style, every, act] of list) {
-  out.str(name); out.str(style);
-  const d = new Puppet(style, every);
+for (const [name, style, every, act, own] of list) {
+  const model = own ? JSON.stringify(own) : readFileSync(`${assets}characters/${style}.json`, 'utf8');
+  out.str(name); out.str(style); out.str(model);
+  const d = new Puppet(style, JSON.parse(model) as ExtraBones, every);
   act(d);
   out.u8(Op.End);
   scenes++; total += d.frames;

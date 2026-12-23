@@ -305,16 +305,16 @@ bool Tuning::load(const Json& json, const ClipBank& bank, std::string& error) {
     const Reader k = dv.in(kTableNames[t]);
     std::vector<Shape>& keys = dive.keys[t];
     keys.assign(times.size(), Shape{});
-    const auto channel = [&](const std::string& name, int at) {
+    const auto channel = [&](const std::string& name, std::size_t at) {
       const std::vector<double> v = k.list(name.c_str(), times.size());
-      for (std::size_t n = 0; n < times.size(); ++n) keys[n][static_cast<std::size_t>(at)] = static_cast<float>(v[n]);
+      for (std::size_t n = 0; n < times.size(); ++n) keys[n][at] = static_cast<float>(v[n]);
     };
     channel("pelvis", kPelvis);
     channel("chest", kChest);
     channel("height", kHeight);
     channel("twist", kTwist);
     for (int s = 0; s < 2; ++s)
-      for (int c = 0; c < 5; ++c) channel(std::string(kSideNames[s]) + "." + kLegNames[c], (s ? kLegR : kLegL) + c);
+      for (std::size_t c = 0; c < 5; ++c) channel(std::string(kSideNames[s]) + "." + kLegNames[c], (s ? kLegR : kLegL) + c);
 
     const Reader ld = file.in("land").in(kTableNames[t]);
     Shape& lying = land.shape[t];
@@ -325,7 +325,7 @@ bool Tuning::load(const Json& json, const ClipBank& bank, std::string& error) {
     for (int s = 0; s < 2; ++s) {
       Real leg[5] = {};
       ld.row(kSideNames[s], leg, 5);
-      for (int c = 0; c < 5; ++c) lying[static_cast<std::size_t>((s ? kLegR : kLegL) + c)] = static_cast<float>(leg[c]);
+      for (std::size_t c = 0; c < 5; ++c) lying[(s ? kLegR : kLegL) + c] = static_cast<float>(leg[c]);
     }
     ld.row("kick", land.kick[t], 2);
   }

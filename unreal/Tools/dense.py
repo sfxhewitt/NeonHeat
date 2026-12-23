@@ -35,11 +35,19 @@ def edit(name, *swaps):
     exec(compile(src, f'dense:{name}', 'exec'), geo.__dict__)
 
 
+# A true arc, not a near one: pulled in by its own radius (as the caps do) it has to shrink to a single point, or the caps
+# end up with a tangle of points a hair apart and come out with holes in them. Very sharp corners keep the single cut.
 edit('profile', ("            put(p[i] - d[a] * c, nr[a], nr[a], False)\n            put(p[i] + d[b] * c, nr[b], nr[b], False)\n",
-                 "            for s in np.linspace(0, 1, CURVE + 1):\n"
-                 "                q = p[i] - d[a] * c * (1 - s) ** 2 + d[b] * c * s ** 2\n"
-                 "                n = unit(nr[a] * (1 - s) + nr[b] * s)\n"
-                 "                put(q, n, n, False)\n"))
+                 "            half = math.acos(cosang) / 2\n"
+                 "            if half > 0.82:\n"
+                 "                put(p[i] - d[a] * c, nr[a], nr[a], False)\n"
+                 "                put(p[i] + d[b] * c, nr[b], nr[b], False)\n"
+                 "            else:\n"
+                 "                rad = c / math.tan(half)\n"
+                 "                mid = p[i] - d[a] * c - nr[a] * rad\n"
+                 "                for s in np.linspace(0, 1, CURVE + 1):\n"
+                 "                    n = (nr[a] * math.sin((1 - s) * 2 * half) + nr[b] * math.sin(s * 2 * half)) / math.sin(2 * half)\n"
+                 "                    put(mid + n * rad, n, n, False)\n"))
 geo.CURVE = CURVE
 edit('lathe', ("    P, N, _, L, segs = profile(", "    seg = int(seg * ROUND)\n    P, N, _, L, segs = profile("))
 geo.ROUND = ROUND

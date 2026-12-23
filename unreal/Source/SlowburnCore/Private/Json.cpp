@@ -53,7 +53,7 @@ double toDouble(const char* begin, const char* end) {
 
 class JsonParser {
  public:
-  JsonParser(const char* text, std::size_t length) : at_(text), begin_(text), end_(text + length) {}
+  JsonParser(const char* text, std::size_t bytes) : at_(text), begin_(text), end_(text + bytes) {}
 
   bool document(Json& out) {
     if (end_ - at_ >= 3 && std::memcmp(at_, "\xEF\xBB\xBF", 3) == 0) at_ += 3;
@@ -231,9 +231,9 @@ class JsonParser {
   const char* why_ = "";
 };
 
-bool Json::parse(const char* text, std::size_t length, Json& out, std::string* error) {
+bool Json::parse(const char* text, std::size_t bytes, Json& out, std::string* error) {
   out = Json();
-  JsonParser parser(text, length);
+  JsonParser parser(text, bytes);
   if (parser.document(out)) return true;
   out = Json();
   if (error) *error = parser.message();
@@ -245,11 +245,11 @@ const std::string& Json::key(std::size_t n) const {
   return n < keys_.size() ? keys_[n] : kNone;
 }
 
-const Json* Json::child(const char* name, std::size_t length) const {
+const Json* Json::child(const char* name, std::size_t bytes) const {
   if (type_ == Type::Array) {
-    if (length == 0) return nullptr;
+    if (bytes == 0) return nullptr;
     std::size_t n = 0;
-    for (std::size_t k = 0; k < length; ++k) {
+    for (std::size_t k = 0; k < bytes; ++k) {
       if (!isDigit(name[k])) return nullptr;
       n = n * 10 + static_cast<std::size_t>(name[k] - '0');
       if (n >= items_.size()) return nullptr;
@@ -258,7 +258,7 @@ const Json* Json::child(const char* name, std::size_t length) const {
   }
   // From the back: of two equal keys the last one counts, as in JavaScript.
   for (std::size_t k = keys_.size(); k-- > 0;)
-    if (keys_[k].size() == length && std::memcmp(keys_[k].data(), name, length) == 0) return &items_[k];
+    if (keys_[k].size() == bytes && std::memcmp(keys_[k].data(), name, bytes) == 0) return &items_[k];
   return nullptr;
 }
 const Json* Json::get(const char* name) const { return child(name, std::strlen(name)); }

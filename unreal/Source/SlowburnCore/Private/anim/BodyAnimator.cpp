@@ -207,9 +207,9 @@ void BodyAnimator::startReload(Real seconds) {
   reloadLength_ = std::max(0.1, seconds);
 }
 
-void BodyAnimator::flinch(int bone, const Vec3d& dir, Real power) {
+void BodyAnimator::flinch(int bone, const Vec3d& dir, Real force) {
   const FlinchTuning& f = d_->tune.flinch;
-  const Real k = power * style().flinch, w = f.rate;
+  const Real k = force * style().flinch, w = f.rate;
   const Vec3d d = dir * (1.0 / std::max(1e-6, length(dir)));
   const Real level = flat(d.x, d.z);
   if (level > 0.2) {
@@ -820,10 +820,7 @@ void BodyAnimator::tippedBase(const AnimInput& in, Real dt) {
   }
   if (mode_ != Mode::Rise) w_ = weigh(angleDelta(psi_, dir_));
 
-  const auto add = [&o](int channel, Real v) {
-    float& c = o[static_cast<std::size_t>(channel)];
-    c = static_cast<float>(c + v);
-  };
+  const auto add = [&o](std::size_t channel, Real v) { o[channel] = static_cast<float>(o[channel] + v); };
   Real drop = 0.0;
   if (mode_ == Mode::Dive) {
     o = diveShape(dive, in.diveT, w_);
@@ -1056,7 +1053,7 @@ void BodyAnimator::legwork() {
   Quat* q = q_.data();
   const Quat* l = base_.q;
   const Rig& rig = d_->rig;
-  const Real floor = feetIn_.pos.y;
+  const Real ground = feetIn_.pos.y;
   pace_ = inertia_.gap() > 0.12 ? 21.0 : std::min(42.0, pace_ + 90.0 * feetIn_.dt);
   Real lift = 0.0;
   for (int s = 0; s < 2; ++s) {
@@ -1069,7 +1066,7 @@ void BodyAnimator::legwork() {
     rig.joints(p, q, t, t + 4);
     // A leg that stands steeply on the floor carries the body up; one that lies flat is swung clear instead.
     for (int j = 1; j < 4; ++j) {
-      const Real y = floor + kClearance[j] - p[t + j].y;
+      const Real y = ground + kClearance[j] - p[t + j].y;
       if (y <= 0.0) continue;
       const Vec3d d = p[t + j] - p[t];
       lift = std::max(lift, y * smooth((-d.y / std::max(1e-3, length(d)) - 0.3) / 0.45));
@@ -1085,7 +1082,7 @@ void BodyAnimator::legwork() {
     if (legFree_[s]) {
       if (lift > 0.0)
         for (int b = t; b < t + 4; ++b) p[b].y = static_cast<float>(p[b].y + lift);
-      for (int j = 1; j < 4; ++j) clearFloor(t + j - 1, t + j, floor + kClearance[j]);
+      for (int j = 1; j < 4; ++j) clearFloor(t + j - 1, t + j, ground + kClearance[j]);
       steady(t, mode_ == Mode::Clip ? pace_ : std::min(21.0, pace_));
     } else {
       legs_.solve(s, p, q, base_.q, feetIn_.hipYaw);

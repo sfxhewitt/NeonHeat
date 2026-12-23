@@ -51,7 +51,7 @@ Shape landShape(const LandTuning& tune, Real since, const Weights& w) {
   }
   for (int s = 0; s < 2; ++s) {
     const Real kick = w[0] * tune.kick[kForward][s] + w[1] * tune.kick[kSideways][s] + w[2] * tune.kick[kSideways][1 - s] + w[3] * tune.kick[kBackward][s];
-    float& knee = out[static_cast<std::size_t>((s ? kLegR : kLegL) + kKnee)];
+    float& knee = out[(s ? kLegR : kLegL) + kKnee];
     knee = static_cast<float>(knee + kick * hit);
     if (knee < 4.0f) knee = 4.0f;  // a knee does not bend the other way
   }
@@ -60,7 +60,7 @@ Shape landShape(const LandTuning& tune, Real since, const Weights& w) {
 
 void legPose(const Shape& shape, Quat* local) {
   for (int s = 0; s < 2; ++s) {
-    const float* a = &shape[static_cast<std::size_t>(s ? kLegR : kLegL)];
+    const float* a = &shape[s ? kLegR : kLegL];
     Quat* leg = local + thigh(s);
     const Real sg = s ? -1.0 : 1.0;
     leg[0] = fromTurn(0.0, 0.0, a[kAbduct] * kDegree * sg) * fromTurn(-a[kFlex] * kDegree, 0.0, 0.0) * fromTurn(0.0, a[kTurn] * kDegree * sg, 0.0);

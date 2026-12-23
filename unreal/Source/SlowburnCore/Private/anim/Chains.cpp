@@ -140,7 +140,7 @@ Vec3 Chains::lateral(const Chain& c, int k, Vec3 Particle::*where) const {
 /// Model-space rest point carried by a core bone.
 Vec3 Chains::carried(const Vec3* p, const Quat* q, int bone, const Vec3& rest) const { return rotate(q[bone], rest - d_->rig.rest[bone]) + p[bone]; }
 
-void Chains::step(Vec3* p, Quat* q, Real dt, const Vec3d& wind, Real floor) {
+void Chains::step(Vec3* p, Quat* q, Real dt, const Vec3d& wind, Real ground) {
   if (bones_.empty()) return;
   bool restart = !ready_;
   if (ready_) {
@@ -162,13 +162,13 @@ void Chains::step(Vec3* p, Quat* q, Real dt, const Vec3d& wind, Real floor) {
     hipsTurnWas_ = q[0];
     ready_ = true;
   }
-  if (dt > 1e-5) simulate(p, q, dt, wind, floor);
+  if (dt > 1e-5) simulate(p, q, dt, wind, ground);
   dress(p, q);
   hipsWas_ = p[0];
   hipsTurnWas_ = q[0];
 }
 
-void Chains::simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, Real floor) {
+void Chains::simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, Real ground) {
   const CoatTuning& t = d_->tune.coat;
   const int steps = dt > 0.0105 ? 2 : 1;
   const Real h = dt / steps;
@@ -231,7 +231,7 @@ void Chains::simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, 
         j.x = j.x + (above.x + rotate(hips, hang) - j.x) * stiff;
       }
     }
-    for (int round = 0; round < t.iterations; ++round)
+    for (int pass = 0; pass < t.iterations; ++pass)
       for (const Chain& c : chains_) {
         if (c.left >= 0) {
           const int other = chains_[static_cast<std::size_t>(c.left)].first;
@@ -247,8 +247,8 @@ void Chains::simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, 
           outside(i, c.edge, left);
           keepLength(i);
           Particle& j = at(i);
-          if (j.x.y < floor + t.floor)
-            j.x = Vec3(j.x.x + (static_cast<Real>(j.old.x) - j.x.x) * t.friction, floor + t.floor, j.x.z + (static_cast<Real>(j.old.z) - j.x.z) * t.friction);
+          if (j.x.y < ground + t.floor)
+            j.x = Vec3(j.x.x + (static_cast<Real>(j.old.x) - j.x.x) * t.friction, ground + t.floor, j.x.z + (static_cast<Real>(j.old.z) - j.x.z) * t.friction);
         }
       }
     // Length has the last word: the floor may hold a hem back, but cloth never stretches.

@@ -21,8 +21,8 @@ class Chains {
 
   /// Forget the motion: hang the coat in its rest shape on the next step.
   void reset() { ready_ = false; }
-  /// p, q: world pose, core bones in, extra bones out. `floor`: ground height, or far below for none.
-  void step(Vec3* p, Quat* q, Real dt, const Vec3d& wind, Real floor);
+  /// p, q: world pose, core bones in, extra bones out. `ground`: height of the floor, or far below for none.
+  void step(Vec3* p, Quat* q, Real dt, const Vec3d& wind, Real ground);
 
  private:
   struct ExtraBone {
@@ -65,7 +65,7 @@ class Chains {
   void between(int a, int b);
   void below(int k);
   bool wayOut(const Capsule& c, const Vec3d& x, Vec3& out) const;
-  void simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, Real floor);
+  void simulate(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind, Real ground);
   void dress(Vec3* p, Quat* q);
 
   const AnimData* d_;

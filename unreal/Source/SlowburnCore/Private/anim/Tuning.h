@@ -3,6 +3,7 @@
 // meaning are the file's own; see the "about" texts there.
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -11,8 +12,9 @@
 namespace sb {
 
 /// Channels of a tipped-over body shape: pelvis tip, chest tip, height, pelvis twist, then five angles for each leg.
-enum Channel { kPelvis = 0, kChest = 1, kHeight = 2, kTwist = 3, kLegL = 4, kLegR = 9, kChannels = 14 };
-enum LegChannel { kFlex = 0, kAbduct = 1, kTurn = 2, kKnee = 3, kAnkle = 4 };
+constexpr std::size_t kPelvis = 0, kChest = 1, kHeight = 2, kTwist = 3, kLegL = 4, kLegR = 9, kChannels = 14;
+/// Within a leg's five.
+constexpr std::size_t kFlex = 0, kAbduct = 1, kTurn = 2, kKnee = 3, kAnkle = 4;
 using Shape = std::array<float, kChannels>;
 /// How much of forward, left, right and backward there is in a direction seen from the body.
 using Weights = std::array<float, 4>;

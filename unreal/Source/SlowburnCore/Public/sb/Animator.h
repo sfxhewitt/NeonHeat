@@ -33,11 +33,18 @@
 //   const sb::Quat* q = body.rotations();
 //
 //   // Or rotations relative to the parent bone and to the bind pose, the way the clips store them, and the place of the
-//   // hips. Bone lengths never change, so this is the whole pose. Entry 0 is the hips' own rotation in the space asked
-//   // for: here, seen from an actor standing at `feet` and turned by `yaw`.
+//   // hips. Entry 0 is the hips' own rotation in the space asked for: here, seen from an actor standing at `feet` and
+//   // turned by `yaw`.
 //   sb::Vec3 hips;
-//   sb::Quat local[sb::kBoneCount + 21];
+//   sb::Quat local[64];
 //   body.localPose(hips, local, body.boneCount(), feet, yaw);
+//
+//   // Rotations alone are not quite the whole pose. The arms are rolled about their own length after they were bent, and
+//   // the bones lie about a degree off that axis, so elbows and wrists put together from rotations only are a tenth of a
+//   // millimetre out on average and up to 12 mm in a wild swing. Guns sit in the hands as the world transforms have
+//   // them. For the exact pose use those, or the parent-relative joints too:
+//   sb::Vec3 joints[64];
+//   body.localTransforms(joints, local, body.boneCount(), feet, yaw);
 //
 // Units and axes are the browser game's: metres, +Y up, right-handed, facing +Z, left +X, radians, pitch > 0 looks up.
 // The engine layer converts.
@@ -157,7 +164,7 @@ class Animator {
   SLOWBURNCORE_API void recoil(Real strength, Hands hands);
   SLOWBURNCORE_API void startReload(Real seconds);
   /// A living body takes a hit: springs push the bone, the spine and the head. `dir`: the way the bullet flies.
-  SLOWBURNCORE_API void flinch(int bone, const Vec3d& dir, Real power);
+  SLOWBURNCORE_API void flinch(int bone, const Vec3d& dir, Real force);
   /// Blend from a ragdoll's last pose (22 world transforms) into a get-up. The next update's `pos` is where it will stand.
   SLOWBURNCORE_API void fromRagdoll(const Vec3* p, const Quat* q, bool faceUp);
   /// While a ragdoll owns the core bones: takes its 22 world transforms and moves only the coat. The result, core bones
@@ -185,6 +192,8 @@ class Animator {
   /// Without an origin, entry 0 and the hips are in the world.
   SLOWBURNCORE_API void localPose(Vec3& hips, Quat* rotations, int count) const;
   SLOWBURNCORE_API void localPose(Vec3& hips, Quat* rotations, int count, const Vec3d& origin, Real yaw) const;
+  /// The same with every joint's place in its parent's axes: what a bone's local transform is in an engine. Exact.
+  SLOWBURNCORE_API void localTransforms(Vec3* p, Quat* q, int count, const Vec3d& origin, Real yaw) const;
   /// The weapon in a hand: world position of its grip and rotation (+Z = barrel, +Y = up). Two-handed ones are in the right.
   SLOWBURNCORE_API void weaponSocket(Side side, Vec3& p, Quat& q) const;
 

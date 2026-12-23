@@ -32,7 +32,7 @@ class BodyAnimator {
   void play(Action action, Real speed, Facing facing);
   void recoil(Real strength, Hands hands);
   void startReload(Real seconds);
-  void flinch(int bone, const Vec3d& dir, Real power);
+  void flinch(int bone, const Vec3d& dir, Real force);
   void fromRagdoll(const Vec3* p, const Quat* q, bool faceUp);
   void updateExtras(const Vec3* p, const Quat* q, Real dt, const Vec3d& wind);
   void setSupport(const Vec3d* local);

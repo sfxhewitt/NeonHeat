@@ -7,6 +7,11 @@
 
   Every step writes a log to Saved\Build and the state of play to Saved\Build\status.json, so progress can be read from elsewhere.
   Steps that work the graphics card wait until nobody has touched the PC for 15 minutes. -Now skips that wait.
+
+    powershell -ExecutionPolicy Bypass -File build.ps1 -Watch          build again each time Saved\Build\next.json is replaced
+
+  Watch mode runs only the steps below, by name, for this project. It ends by itself after 12 hours, when the PC restarts, or as
+  soon as a file called stop.txt appears in this folder.
 #>
 param(
   [string[]]$Steps = @('check', 'unpack', 'compile', 'content', 'test'),
@@ -15,7 +20,8 @@ param(
   [int]$IdleMinutes = 15,
   [int]$Width = 2560,
   [int]$Height = 1440,
-  [switch]$Now
+  [switch]$Now,
+  [switch]$Watch
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -78,14 +84,29 @@ function Step-check {
   if (-not $ue) { throw 'No Unreal Engine 5 found.' }
 }
 function Step-unpack {
+  # Source.zip is the code; Import.zip.00, .01 ... are the models, textures and sounds, cut up to fit through the door.
+  $mark = Join-Path $Logs 'unpacked.json'
+  $had = if (Test-Path $mark) { Get-Content $mark -Raw | ConvertFrom-Json } else { $null }
+  $now = [ordered]@{ source = ''; import = '' }
+  $src = Join-Path $Root 'Source.zip'
+  if (Test-Path $src) {
+    $now.source = (Get-FileHash $src).Hash
+    if (-not $had -or $had.source -ne $now.source) { Expand-Archive -Path $src -DestinationPath $Root -Force }
+  }
   $parts = Get-ChildItem $Root -Filter 'Import.zip.*' -ErrorAction SilentlyContinue | Sort-Object Name
-  if (-not $parts) { return }
-  $zip = Join-Path $Logs 'Import.zip'
-  $out = [IO.File]::Create($zip)
-  foreach ($p in $parts) { $in = [IO.File]::OpenRead($p.FullName); $in.CopyTo($out); $in.Close() }
-  $out.Close()
-  Expand-Archive -Path $zip -DestinationPath $Root -Force
-  Remove-Item $zip
+  if ($parts) {
+    $now.import = (($parts | Get-FileHash).Hash) -join ''
+    if (-not $had -or $had.import -ne $now.import) {
+      $zip = Join-Path $Logs 'Import.zip'
+      $out = [IO.File]::Create($zip)
+      foreach ($p in $parts) { $in = [IO.File]::OpenRead($p.FullName); $in.CopyTo($out); $in.Close() }
+      $out.Close()
+      if (Test-Path (Join-Path $Root 'Import')) { Remove-Item (Join-Path $Root 'Import') -Recurse -Force }
+      Expand-Archive -Path $zip -DestinationPath $Root -Force
+      Remove-Item $zip
+    }
+  }
+  $now | ConvertTo-Json | Set-Content -Encoding UTF8 $mark
 }
 function Step-compile {
   if (-not $State.facts.compiler) { Step-check }
@@ -118,18 +139,49 @@ function Step-package {
   Invoke-Quiet 'package' (Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat') @('BuildCookRun', "-project=`"$Project`"", '-noP4', '-platform=Win64', '-clientconfig=Development', '-cook', '-build', '-stage', '-pak', '-iostore', '-archive', "-archivedirectory=`"$(Join-Path $Root 'Build')`"", '-unattended', '-utf8output')
 }
 
-try {
-  foreach ($s in $Steps) {
-    $State.step = $s; Save-State
-    & "Step-$s"
-    $State.done += $s; Save-State
+$Allowed = 'check', 'unpack', 'compile', 'content', 'test', 'package'
+function Invoke-Steps([string[]]$List) {
+  $State.started = (Get-Date).ToString('s'); $State.done = @(); $State.failed = ''; $State.note = ''
+  try {
+    foreach ($s in $List) {
+      if ($Allowed -notcontains $s) { throw "There is no step called '$s'." }
+      $State.step = $s; Save-State
+      & "Step-$s"
+      $State.done += $s; Save-State
+    }
+    $State.step = 'finished'
+  } catch {
+    $State.failed = "$($State.step): $($_.Exception.Message)"
   }
-  $State.step = 'finished'
-} catch {
-  $State.failed = "$($State.step): $($_.Exception.Message)"
   Save-State
-  Write-Host $State.failed
-  exit 1
 }
-Save-State
-Get-Content (Join-Path $Logs 'status.json')
+
+if (-not $Watch) {
+  Invoke-Steps $Steps
+  Get-Content (Join-Path $Logs 'status.json')
+  if ($State.failed) { exit 1 }
+  exit 0
+}
+$next = Join-Path $Logs 'next.json'
+$stop = Join-Path $Root 'stop.txt'
+$until = (Get-Date).AddHours(12)
+$last = ''
+$State.note = 'watching'; Save-State
+while ((Get-Date) -lt $until -and -not (Test-Path $stop)) {
+  if (Test-Path $next) {
+    $stamp = (Get-Item $next).LastWriteTimeUtc.Ticks
+    if ("$stamp" -ne $last) {
+      $last = "$stamp"
+      Start-Sleep -Seconds 2
+      try {
+        $job = Get-Content $next -Raw | ConvertFrom-Json
+        $ContentSteps = "$($job.content)"
+        Invoke-Steps @($job.steps)
+      } catch { $State.failed = "next.json: $($_.Exception.Message)" }
+      $State.facts.idleMinutes = Get-Idle
+      $State.note = 'watching'; Save-State
+    }
+  }
+  Start-Sleep -Seconds 5
+}
+$State.step = 'stopped watching'; $State.note = ''; Save-State

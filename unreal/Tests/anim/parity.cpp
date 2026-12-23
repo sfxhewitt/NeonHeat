@@ -1,8 +1,10 @@
 // Replays what generate.ts wrote through the C++ animator and compares every stored pose.
 //
 //   parity <reference file> <apps/slowburn folder>          compare; exit code 1 when a target is missed
+//   parity <reference file> <apps/slowburn folder> --core   the same, but coat bones are only reported, not judged
 //   parity <reference file> <apps/slowburn folder> --bench  only time update()
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -79,6 +81,10 @@ struct Errors {
     }
     if (!(t <= mostTurn)) mostTurn = t;
   }
+  double mean() const { return bones ? sum / static_cast<double>(bones) : 0.0; }
+  double meanTurn() const { return bones ? turnSum / static_cast<double>(bones) : 0.0; }
+  /// Targets: half a millimetre on average, five at worst, half a degree.
+  bool good() const { return mean() < 0.5e-3 && most < 5e-3 && mostTurn < 0.5; }
   void add(const Errors& o) {
     sum += o.sum;
     turnSum += o.turnSum;
@@ -91,31 +97,36 @@ struct Errors {
 enum Op { End = 0, Frame, Play, Recoil, Reload, Flinch, Support, Hold, Wind, Reset, FromRagdoll, Extras };
 
 struct Replay {
-  Errors pose, hands, rebuilt;
+  Errors body, coat, hands, exact, turnsOnly;
   long frames = 0, wrongState = 0, wrongSteps = 0, steps = 0;
   double seconds = 0.0;
 };
 
-/// The pose put together again from localPose() and the bones' rest offsets, as an engine's skeleton would.
-void rebuild(const sb::Animator& a, const sb::Vec3d& origin, double yaw, int frame, Errors& e) {
+void comparePose(const sb::Animator& a, const std::vector<sb::Vec3>& p, const std::vector<sb::Quat>& q, int frame, Replay& r) {
+  for (int b = 0; b < a.boneCount(); ++b)
+    (b < sb::kBoneCount ? r.body : r.coat).add(a.positions()[b], a.rotations()[b], p[static_cast<std::size_t>(b)], q[static_cast<std::size_t>(b)], b, frame);
+}
+
+/// The pose put together again as an engine's skeleton would: from localTransforms(), and from the rotations of
+/// localPose() with the bind pose's bone lengths.
+void rebuild(const sb::Animator& a, const sb::Vec3d& origin, double yaw, int frame, Replay& r) {
   const int n = a.boneCount();
-  std::vector<sb::Quat> local(static_cast<std::size_t>(n)), q(local.size());
-  std::vector<sb::Vec3> p(local.size());
-  sb::Vec3 hips;
-  a.localPose(hips, local.data(), n, origin, yaw);
   const sb::Quat facing = sb::yawTurn(yaw);
-  for (int b = 0; b < n; ++b) {
-    const std::size_t k = static_cast<std::size_t>(b);
-    const int up = a.boneParent(b);
-    if (up < 0) {
-      p[k] = sb::rotate(facing, hips) + origin;
-      q[k] = facing * local[k];
-    } else {
-      const std::size_t u = static_cast<std::size_t>(up);
-      p[k] = sb::rotate(q[u], a.boneRest(b) - a.boneRest(up)) + p[u];
-      q[k] = q[u] * local[k];
+  std::vector<sb::Quat> local(static_cast<std::size_t>(n)), q(local.size());
+  std::vector<sb::Vec3> joint(local.size()), p(local.size());
+  for (const bool exact : {true, false}) {
+    if (exact) a.localTransforms(joint.data(), local.data(), n, origin, yaw);
+    else a.localPose(joint[0], local.data(), n, origin, yaw);
+    for (int b = 0; b < n; ++b) {
+      const std::size_t k = static_cast<std::size_t>(b);
+      const int parent = a.boneParent(b);
+      const std::size_t up = static_cast<std::size_t>(parent < 0 ? 0 : parent);
+      const sb::Quat above = parent < 0 ? facing : q[up];
+      const sb::Vec3d from = parent < 0 ? origin : sb::Vec3d(p[up]);
+      p[k] = sb::rotate(above, exact || parent < 0 ? sb::Vec3d(joint[k]) : a.boneRest(b) - a.boneRest(parent)) + from;
+      q[k] = above * local[k];
+      (exact ? r.exact : r.turnsOnly).add(p[k], q[k], a.positions()[b], a.rotations()[b], b, frame);
     }
-    e.add(p[k], q[k], a.positions()[b], a.rotations()[b], b, frame);
   }
 }
 
@@ -158,8 +169,8 @@ bool replay(Input& in, sb::Animator& a, bool compare, Replay& r) {
         in.pose(p, q, n);
         if (compare) {
           if (std::fabs(t - a.actionTime()) > 1e-6 || std::fabs(length - a.actionLength()) > 1e-6) ++r.wrongState;
-          for (int b = 0; b < n; ++b) r.pose.add(a.positions()[b], a.rotations()[b], p[static_cast<std::size_t>(b)], q[static_cast<std::size_t>(b)], b, frame);
-          rebuild(a, i.pos, i.yaw, frame, r.rebuilt);
+          comparePose(a, p, q, frame, r);
+          rebuild(a, i.pos, i.yaw, frame, r);
         }
         for (const sb::Side s : {sb::Side::Left, sb::Side::Right}) {
           const sb::Vec3 wantP = in.get<sb::Vec3>();
@@ -207,8 +218,7 @@ bool replay(Input& in, sb::Animator& a, bool compare, Replay& r) {
         const double dt = in.real();
         a.updateExtras(p.data(), q.data(), dt, in.vec());
         in.pose(p, q, n);
-        if (compare)
-          for (int b = 0; b < n; ++b) r.pose.add(a.positions()[b], a.rotations()[b], p[static_cast<std::size_t>(b)], q[static_cast<std::size_t>(b)], b, frame);
+        if (compare) comparePose(a, p, q, frame, r);
         break;
       }
       default: return false;
@@ -243,7 +253,7 @@ int checkJson() {
 
 int main(int argc, char** argv) {
   if (argc < 3) return 2;
-  const bool bench = argc > 3 && std::strcmp(argv[3], "--bench") == 0;
+  const bool bench = argc > 3 && std::strcmp(argv[3], "--bench") == 0, coreOnly = argc > 3 && std::strcmp(argv[3], "--core") == 0;
   const std::string app = argv[2];
   const std::vector<char> rig = readFile(app + "/content/rig.json"), tune = readFile(app + "/content/anim.json");
   const std::vector<char> clips = readFile(app + "/public/assets/anim/clips.json"), bin = readFile(app + "/public/assets/anim/clips.bin");
@@ -261,14 +271,15 @@ int main(int argc, char** argv) {
   }
 
   Input in(reference);
-  if (in.text() != "sb-anim-parity-1") return 2;
+  if (in.text() != "sb-anim-parity-2") return 2;
   int bad = checkJson();
   long wrongRandom = 0;
   for (std::uint32_t s = in.get<std::uint32_t>(); s > 0; --s) {
     sb::Rng r(in.get<std::uint32_t>());
     for (std::uint32_t k = in.get<std::uint32_t>(); k > 0; --k) wrongRandom += r.next() != in.real() ? 1 : 0;
   }
-  if (!bench) std::printf("random numbers that differ: %ld\n\n%-50s %7s %9s %9s %8s %8s %6s %6s\n", wrongRandom, "scene", "frames", "mean mm", "max mm", "mean deg", "max deg", "state", "steps");
+  if (!bench) std::printf("random numbers that differ: %ld\n\n%-50s %7s | %8s %8s %8s | %8s %8s %8s | %5s %5s\n%58s | %26s | %26s | %11s\n", wrongRandom, "scene", "frames", "mean mm", "max mm", "max deg", "mean mm", "max mm", "max deg", "state",
+                          "steps", "", "body", "coat", "mismatches");
   bad += wrongRandom ? 1 : 0;
 
   // A damaged tuning file must be refused by name and leave the numbers alone.
@@ -278,57 +289,62 @@ int main(int argc, char** argv) {
   if (library.retune(broken.data(), broken.size(), &why) || why.find("dive.coilDrop") == std::string::npos) ++bad;
   if (!library.retune(tune.data(), tune.size(), &why)) ++bad;
 
-  Errors all, hands, rebuilt;
+  Errors body22, coat, hands, exact, turnsOnly;
+  double seconds = 0.0;
   long frames = 0, wrongState = 0, wrongSteps = 0, steps = 0;
   for (std::uint32_t scene = in.get<std::uint32_t>(); scene > 0; --scene) {
-    const std::string name = in.text(), who = in.text();
-    const std::vector<char> text = readFile(app + "/public/assets/characters/" + who + ".json");
+    const std::string name = in.text(), who = in.text(), text = in.text();
     sb::Json model;
     sb::Style style = sb::Style::Runner;
     if (!sb::Json::parse(text.data(), text.size(), model, &why) || !sb::styleFromName(who.c_str(), style)) return 1;
     Replay r;
     const std::size_t start = in.place();
-    for (int round = 0; round < (bench ? 5 : 1); ++round) {
+    double best = 1e9;
+    for (int round = 0; round < (bench ? 7 : 1); ++round) {  // the best round: this machine has other work, too
       in.rewind(start);
+      r = Replay();
       sb::Animator body(library, style, &model);
       if (!replay(in, body, !bench, r)) {
         std::printf("%s: the reference file is damaged\n", name.c_str());
         return 1;
       }
+      best = std::min(best, r.seconds);
     }
     if (bench) {
-      std::printf("%-50s %8.2f us per frame\n", name.c_str(), r.seconds / static_cast<double>(r.frames) * 1e6);
-      all.sum += r.seconds;
+      std::printf("%-50s %8.2f us per frame\n", name.c_str(), best / static_cast<double>(r.frames) * 1e6);
+      seconds += best;
       frames += r.frames;
       continue;
     }
-    const double n = static_cast<double>(r.pose.bones);
-    std::printf("%-50s %7ld %9.5f %9.4f %8.5f %8.4f %6ld %6ld", name.c_str(), r.frames, r.pose.sum / n * 1e3, r.pose.most * 1e3, r.pose.turnSum / n, r.pose.mostTurn, r.wrongState, r.wrongSteps);
-    if (r.pose.most > 1e-4) std::printf("  worst: bone %d, frame %d", r.pose.worstBone, r.pose.worstFrame);
+    std::printf("%-50s %7ld | %8.5f %8.5f %8.5f | %8.5f %8.5f %8.4f | %5ld %5ld", name.c_str(), r.frames, r.body.mean() * 1e3, r.body.most * 1e3, r.body.mostTurn, r.coat.mean() * 1e3, r.coat.most * 1e3, r.coat.mostTurn, r.wrongState, r.wrongSteps);
+    if (r.body.most > 1e-4) std::printf("  bone %d, frame %d", r.body.worstBone, r.body.worstFrame);
     std::printf("\n");
-    all.add(r.pose);
+    body22.add(r.body);
+    coat.add(r.coat);
     hands.add(r.hands);
-    rebuilt.add(r.rebuilt);
+    exact.add(r.exact);
+    turnsOnly.add(r.turnsOnly);
     frames += r.frames;
     wrongState += r.wrongState;
     wrongSteps += r.wrongSteps;
     steps += r.steps;
   }
   if (bench) {
-    std::printf("\nall: %.2f us per character per frame, %ld frames\n", all.sum / static_cast<double>(frames) * 1e6, frames);
+    std::printf("\nall: %.2f us per character per frame, %ld frames\n", seconds / static_cast<double>(frames) * 1e6, frames);
     return 0;
   }
   const auto line = [](const char* what, const Errors& e) {
-    const double n = static_cast<double>(e.bones);
-    std::printf("%-34s mean %.5f mm, max %.4f mm; mean %.5f deg, max %.4f deg (%ld transforms)\n", what, e.sum / n * 1e3, e.most * 1e3, e.turnSum / n, e.mostTurn, e.bones);
+    std::printf("%-26s mean %.5f mm, max %.4f mm; mean %.5f deg, max %.4f deg (%ld transforms)\n", what, e.mean() * 1e3, e.most * 1e3, e.meanTurn(), e.mostTurn, e.bones);
   };
   std::printf("\n");
-  line("bones", all);
+  line("22 body bones", body22);
+  line("coat bones", coat);
   line("weapon sockets", hands);
-  line("rebuilt from localPose()", rebuilt);
+  line("from localTransforms()", exact);
+  line("from localPose() only", turnsOnly);
   std::printf("%ld frames; action or state differs in %ld; footfall differs in %ld (of %ld with one)\n", frames, wrongState, wrongSteps, steps);
-  const double n = static_cast<double>(all.bones);
-  if (all.sum / n > 0.5e-3 || !(all.most < 5e-3) || !(all.mostTurn < 0.5) || !(hands.most < 5e-3) || !(rebuilt.most < 1e-3) || wrongState || wrongSteps) ++bad;
+  if (!body22.good() || !hands.good() || !(exact.most < 1e-5) || !(turnsOnly.most < 15e-3) || wrongState || wrongSteps) ++bad;
+  if (!coreOnly && !coat.good()) ++bad;
   std::printf(bad ? "FAILED\n" : "passed\n");
   return bad ? 1 : 0;
 }

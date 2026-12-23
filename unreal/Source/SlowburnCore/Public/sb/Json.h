@@ -27,7 +27,7 @@ class Json {
   Json() = default;
 
   /// Reads one document. On failure returns false, leaves `out` null and says what is wrong and on which line.
-  SLOWBURNCORE_API static bool parse(const char* text, std::size_t length, Json& out, std::string* error = nullptr);
+  SLOWBURNCORE_API static bool parse(const char* text, std::size_t bytes, Json& out, std::string* error = nullptr);
 
   Type type() const { return type_; }
   bool isNull() const { return type_ == Type::Null; }
@@ -63,7 +63,7 @@ class Json {
 
  private:
   friend class JsonParser;
-  const Json* child(const char* name, std::size_t length) const;
+  const Json* child(const char* name, std::size_t bytes) const;
 
   Type type_ = Type::Null;
   double number_ = 0.0;
