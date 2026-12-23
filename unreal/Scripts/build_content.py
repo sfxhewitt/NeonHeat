@@ -257,7 +257,8 @@ def materials():
     m.use(U.MATUSAGE_INSTANCED_STATIC_MESHES)
     m.done()
 
-    m = Mat('M_Rain', shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_TRANSLUCENT, disable_depth_test=False)
+    m = Mat('M_Rain', shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_TRANSLUCENT, disable_depth_test=False,
+            translucency_pass=ue.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)     # or a turn of the head smears every drop into a bar
     op = m.node(ue.MaterialExpressionTruncateLWC, x=-600)
     LIB.connect_material_expressions(m.node(ue.MaterialExpressionObjectPositionWS), '', op, '')
     cam = m.node(ue.MaterialExpressionTruncateLWC, x=-600)

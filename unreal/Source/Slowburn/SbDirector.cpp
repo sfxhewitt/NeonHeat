@@ -65,6 +65,22 @@ void ASbDirector::Walls(const TSharedPtr<FJsonObject>& L)
 		B->RegisterComponent();
 		N++;
 	});
+	// Doorways have no floor of their own under the thickness of the wall: 30 cm that nobody sees, and that no path will cross.
+	// Nothing in the level is lower than the street, so one slab under all of it closes every such gap.
+	const TSharedPtr<FJsonObject>* Bounds = nullptr;
+	if (L->TryGetObjectField(TEXT("bounds"), Bounds))
+	{
+		const FVector Lo = FSbData::Vec(*Bounds, TEXT("min")), Hi = FSbData::Vec(*Bounds, TEXT("max")), Mid = (Lo + Hi) * 0.5, Half = (Hi - Lo) * 0.5;
+		UBoxComponent* B = NewObject<UBoxComponent>(this);
+		B->SetupAttachment(GetRootComponent());
+		B->SetMobility(EComponentMobility::Static);
+		B->SetBoxExtent(FVector(Half.X, Half.Y, 10), false);
+		B->SetRelativeLocation(FVector(Mid.X, Mid.Y, -10));
+		B->SetCollisionProfileName(TEXT("BlockAll"));
+		B->SetCollisionResponseToChannel(Sb::BulletChannel, ECR_Ignore);
+		B->SetCanEverAffectNavigation(true);
+		B->RegisterComponent();
+	}
 	// The real surfaces, tagged when the map was built, are there for bullets alone.
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
