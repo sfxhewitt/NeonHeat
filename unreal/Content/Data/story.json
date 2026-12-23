@@ -1,0 +1,51 @@
+{
+  "loading": [
+    "Slowburn does not slow the world down. It stops you waiting for it.",
+    "Push the stick as you hit Slowburn to dive.",
+    "Touch someone in mid-air. They stay in mid-air.",
+    "Everything you land in Slowburn is saved up. Then it isn't.",
+    "Glass is more of a suggestion.",
+    "If it glows orange, stand somewhere else.",
+    "Neon signs can be shot out. The landlord has been informed.",
+    "Near misses count for something. Ask your chip."
+  ],
+  "lantern": [
+    { "at": "start", "speaker": "LITANY", "text": "Evening. Kurogane took Vesper from the garage an hour ago. Politely, with a van." },
+    { "at": "start", "speaker": "LITANY", "text": "That chip behind your ear is called Slowburn. Try it on someone you don't like." },
+    { "at": "enc:row", "speaker": "LITANY", "text": "Rustmouth lads, hired by the hour. Let's not use the whole hour." },
+    { "at": "clear:row", "speaker": "LITANY", "text": "Somebody left a Hornet lying about. Finders keepers." },
+    { "at": "enc:noodles", "speaker": "LITANY", "text": "More in the noodle bar. You could leave by the door. I'm just saying there are windows." },
+    { "at": "clear:noodles", "speaker": "NOODLE BAR", "text": "You break it, you bought it. You broke all of it." },
+    { "at": "enc:square", "speaker": "LITANY", "text": "Up on the footbridge. Low railings, aren't they?" },
+    { "at": "clear:square", "speaker": "GAFFER ODGE", "text": "Oi. Those were my best lads." },
+    { "at": "enc:gate", "speaker": "LITANY", "text": "That one is wearing a boiler. Keep hitting him until he's somewhere else." },
+    { "at": "end", "speaker": "LITANY", "text": "The van stopped at the Choir Loft. Mother Lune is expecting you. She's furious, which is how she says hello." }
+  ],
+  "choir": [
+    { "at": "start", "speaker": "MOTHER LUNE", "text": "Darling. Kurogane bought my doormen, my bar staff and my tenor. Do send them home." },
+    { "at": "enc:door", "speaker": "LITANY", "text": "Mirrors everywhere. Shoot the one that shoots back." },
+    { "at": "enc:floor", "speaker": "MOTHER LUNE", "text": "Mind the dance floor, it's worth more than you are. Oh, go on then." },
+    { "at": "clear:floor", "speaker": "LITANY", "text": "Nobody's asking for a refund, so that's something." },
+    { "at": "enc:gallery", "speaker": "LITANY", "text": "Long rifles upstairs. If you can see a red line, please stop being on the end of it." },
+    { "at": "enc:stage", "speaker": "MOTHER LUNE", "text": "Those two are not on my guest list. They would not fit on it." },
+    { "at": "clear:stage", "speaker": "MOTHER LUNE", "text": "A triumph. I shall be sending Kurogane the bill, and you a drink." },
+    { "at": "end", "speaker": "LITANY", "text": "Vesper's phone just pinged. Top of the Kurogane tower. Of course it is." }
+  ],
+  "tower": [
+    { "at": "start", "speaker": "SATO-REYES", "text": "Good evening. You do not have an appointment. We have made one for you." },
+    { "at": "enc:doors", "speaker": "LITANY", "text": "Front desk. Be polite. Then be the other thing." },
+    { "at": "enc:atrium", "speaker": "SATO-REYES", "text": "That marble is imported. I would like that noted." },
+    { "at": "clear:atrium", "speaker": "LITANY", "text": "It's been noted. It's been noted all over the floor." },
+    { "at": "enc:mezz", "speaker": "LITANY", "text": "Meeting rooms. All glass. I didn't know offices could be fun." },
+    { "at": "enc:lifts", "speaker": "SATO-REYES", "text": "Our heavy division has just finished lunch. Do say hello." },
+    { "at": "clear:lifts", "speaker": "LITANY", "text": "Lift's yours. Roof, please. Mind the doors." },
+    { "at": "end", "speaker": "SATO-REYES", "text": "You are becoming a line item. The Auditor handles those." }
+  ],
+  "helipad": [
+    { "at": "start", "speaker": "LITANY", "text": "Vesper's in the aircraft. It can't take off in this. It would quite like to." },
+    { "at": "enc:plant", "speaker": "LITANY", "text": "Drones. Think of them as expensive clay pigeons." },
+    { "at": "enc:auditor", "speaker": "THE AUDITOR", "text": "You have cost this company four hundred and eleven windows. I am here about the windows." },
+    { "at": "clear:auditor", "speaker": "VESPER", "text": "Took you long enough. Is that my coat? No. Better than my coat." },
+    { "at": "end", "speaker": "VESPER", "text": "Right. Noodles. You're paying, I've had a day." }
+  ]
+}

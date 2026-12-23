@@ -1,0 +1,13 @@
+# Made by the build: never by hand, never in git
+Import/
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Shots/
+Content/Slowburn/
+Content/Maps/
+.vs/
+*.sln
+*.vsconfig

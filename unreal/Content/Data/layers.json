@@ -1,0 +1,24 @@
+{
+  "layers": [
+    {"name": "asphalt", "albedo": "asphalt_a.avif", "nrm": "asphalt_n.avif", "metal": 0.0, "metres": 3.0, "normal": 1.0, "wetness": 0.95, "surface": "asphalt"},
+    {"name": "concrete", "albedo": "concrete_a.avif", "nrm": "concrete_n.avif", "metal": 0.0, "metres": 3.0, "normal": 1.0, "wetness": 0.7, "surface": "concrete"},
+    {"name": "concrete_panel", "albedo": "concrete_panel_a.avif", "nrm": "concrete_panel_n.avif", "metal": 0.0, "metres": 3.6, "normal": 1.0, "wetness": 0.55, "surface": "concrete"},
+    {"name": "paving", "albedo": "paving_a.avif", "nrm": "paving_n.avif", "metal": 0.0, "metres": 2.8, "normal": 1.0, "wetness": 0.9, "surface": "concrete"},
+    {"name": "brick", "albedo": "brick_a.avif", "nrm": "brick_n.avif", "metal": 0.0, "metres": 2.0, "normal": 1.0, "wetness": 0.55, "surface": "concrete"},
+    {"name": "metal_painted", "albedo": "metal_painted_a.avif", "nrm": "metal_painted_n.avif", "metal": 0.0, "metres": 2.0, "normal": 1.0, "wetness": 0.35, "surface": "metal"},
+    {"name": "metal_brushed", "albedo": "metal_brushed_a.avif", "nrm": "metal_brushed_n.avif", "metal": 1.0, "metres": 1.2, "normal": 1.0, "wetness": 0.2, "surface": "metal"},
+    {"name": "metal_plate", "albedo": "metal_plate_a.avif", "nrm": "metal_plate_n.avif", "metal": 0.9, "metres": 1.2, "normal": 1.0, "wetness": 0.7, "surface": "metal"},
+    {"name": "corrugated", "albedo": "corrugated_a.avif", "nrm": "corrugated_n.avif", "metal": 0.8, "metres": 1.6, "normal": 1.0, "wetness": 0.4, "surface": "metal"},
+    {"name": "marble_black", "albedo": "marble_black_a.avif", "nrm": "marble_black_n.avif", "metal": 0.0, "metres": 3.0, "normal": 1.0, "wetness": 0.25, "surface": "marble"},
+    {"name": "marble_white", "albedo": "marble_white_a.avif", "nrm": "marble_white_n.avif", "metal": 0.0, "metres": 3.0, "normal": 1.0, "wetness": 0.25, "surface": "marble"},
+    {"name": "wood_dark", "albedo": "wood_dark_a.avif", "nrm": "wood_dark_n.avif", "metal": 0.0, "metres": 1.6, "normal": 1.0, "wetness": 0.3, "surface": "wood"},
+    {"name": "velvet", "albedo": "velvet_a.avif", "nrm": "velvet_n.avif", "metal": 0.0, "metres": 1.4, "normal": 1.0, "wetness": 0.05, "surface": "fabric"},
+    {"name": "tiles", "albedo": "tiles_a.avif", "nrm": "tiles_n.avif", "metal": 0.0, "metres": 1.2, "normal": 1.0, "wetness": 0.45, "surface": "tile"},
+    {"name": "plaster", "albedo": "plaster_a.avif", "nrm": "plaster_n.avif", "metal": 0.0, "metres": 2.6, "normal": 1.0, "wetness": 0.45, "surface": "concrete"},
+    {"name": "carpet", "albedo": "carpet_a.avif", "nrm": "carpet_n.avif", "metal": 0.0, "metres": 1.5, "normal": 1.0, "wetness": 0.1, "surface": "fabric"},
+    {"name": "rubber", "albedo": "rubber_a.avif", "nrm": "rubber_n.avif", "metal": 0.0, "metres": 1.0, "normal": 1.0, "wetness": 0.5, "surface": "plastic"},
+    {"name": "brass", "albedo": "brass_a.avif", "nrm": "brass_n.avif", "metal": 1.0, "metres": 1.2, "normal": 1.0, "wetness": 0.15, "surface": "metal"},
+    {"name": "gravel", "albedo": "gravel_a.avif", "nrm": "gravel_n.avif", "metal": 0.0, "metres": 1.8, "normal": 1.0, "wetness": 0.8, "surface": "dirt"},
+    {"name": "leather", "albedo": "leather_a.avif", "nrm": "leather_n.avif", "metal": 0.0, "metres": 0.6, "normal": 1.0, "wetness": 0.1, "surface": "fabric"}
+  ]
+}

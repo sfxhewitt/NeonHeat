@@ -1,0 +1,15 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "",
+  "Description": "NEON HEAT: SLOWBURN, the Unreal version",
+  "Modules": [
+    { "Name": "SlowburnCore", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "Slowburn", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": ["Engine", "AIModule", "UMG"] }
+  ],
+  "Plugins": [
+    { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "EnhancedInput", "Enabled": true }
+  ]
+}
