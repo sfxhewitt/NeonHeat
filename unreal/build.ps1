@@ -68,7 +68,7 @@ function Step-check {
     $State.facts.engineVersion = "$($v.MajorVersion).$($v.MinorVersion).$($v.PatchVersion)"
   }
   $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-  $State.facts.compiler = if (Test-Path $vswhere) { "$(& $vswhere -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion)" } else { '' }
+  $State.facts.compiler = if (Test-Path $vswhere) { "$(& $vswhere -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.14.38.17.8.x86.x64 -requiresAny -property installationVersion)" } else { '' }
   $State.facts.windowsSdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', '
   $State.facts.freeGB = [math]::Round((Get-PSDrive C).Free / 1GB)
   $State.facts.gpu = (Get-CimInstance Win32_VideoController | ForEach-Object Name) -join ', '
@@ -82,11 +82,6 @@ function Step-unpack {
   $mark = Join-Path $Logs 'unpacked.json'
   $had = if (Test-Path $mark) { Get-Content $mark -Raw | ConvertFrom-Json } else { $null }
   $now = [ordered]@{ source = ''; import = '' }
-  $src = Join-Path $Root 'Source.zip'
-  if (Test-Path $src) {
-    $now.source = (Get-FileHash $src).Hash
-    if (-not $had -or $had.source -ne $now.source) { Expand-Archive -Path $src -DestinationPath $Root -Force }
-  }
   $parts = Get-ChildItem $Root -Filter 'Import.zip.*' -ErrorAction SilentlyContinue | Sort-Object Name
   if ($parts) {
     $now.import = (($parts | Get-FileHash).Hash) -join ''
@@ -100,6 +95,11 @@ function Step-unpack {
       Remove-Item $zip
     }
   }
+  $src = Join-Path $Root 'Source.zip'
+  if (Test-Path $src) {
+    $now.source = (Get-FileHash $src).Hash
+    if (-not $had -or $had.source -ne $now.source) { Expand-Archive -Path $src -DestinationPath $Root -Force }
+  }
   $now | ConvertTo-Json | Set-Content -Encoding UTF8 $mark
 }
 function Step-compile {
@@ -110,7 +110,7 @@ function Step-compile {
   $json = Get-Content $Project -Raw
   $fixed = $json -replace '"EngineAssociation":\s*"[^"]*"', "`"EngineAssociation`": `"$mm`""
   if ($fixed -ne $json) { Set-Content -Path $Project -Value $fixed -Encoding UTF8 -NoNewline }
-  Invoke-Quiet 'compile' (Join-Path $ue 'Engine\Build\BatchFiles\Build.bat') @('SlowburnEditor', 'Win64', 'Development', "-Project=`"$Project`"", '-WaitMutex', '-NoHotReloadFromIDE')
+  Invoke-Quiet 'compile' (Join-Path $ue 'Engine\Build\BatchFiles\Build.bat') @('SlowburnEditor', 'Win64', 'Development', "-Project=`"$Project`"", '-WaitMutex', '-NoHotReloadFromIDE', '-NoUBA')
 }
 function Step-content {
   Wait-Idle

@@ -90,7 +90,8 @@ private:
 	float RunSpeed = 530.f, RunFiring = 440.f, SlowRun = 560.f, TurnRate = 14.f, TurnAim = 26.f;
 	float DiveSpeed = 740.f, DiveUp = 370.f, DiveGravity = 960.f, SlideDrag = 750.f, DiveDamage = 0.45f, RecoverT = 0.42f, JumpEarly = 0.14f, Gravity = 2200.f;
 	float RegenDelay = 4.5f, RegenRate = 13.f, RegenCap = 0.62f;
-	struct FCam { float Fov, BurnFov, DiveFov, Dist, BurnDist, DiveDist, Side, Up, DiveUp, PitchMin, PitchMax, Follow, FollowY, R, DiveRoll, Shake, TightDist, TightSide, TightLift, TightDive, TightDiveLift, DiveFloor, DiveFrame; } Cam;
+	struct FCam { float Fov, BurnFov, DiveFov, Dist, BurnDist, DiveDist, Side, Up, DiveUp, PitchMin, PitchMax, Follow, FollowY, R, DiveRoll, Shake, TightDist, TightSide, TightLift, TightDive, TightDiveLift, DiveFloor, DiveFrame; };
+	FCam Cam;
 
 	friend class USbGuns;
 };

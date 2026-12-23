@@ -92,6 +92,15 @@ def trailer(shots=''):
     say('trailer ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
 
 
+def build(steps='compile'):
+    # The real game, through build.ps1: compile, test, package.
+    t = time.time()
+    with open(LOGS / 'build.log', 'wb') as log:
+        code = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'build.ps1'), '-Steps', f'check,{steps}', '-Now'], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, timeout=7200).returncode
+    say(f'build {steps} ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
+    return code
+
+
 def film(frames='0-211'):
     shots(film=frames)
 
@@ -101,5 +110,5 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer}[name](*([rest] if rest else []))
+        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build}[name](*([rest] if rest else []))
     say('finished; pictures:', len(list((ROOT / 'Shots').rglob('*.png'))) if (ROOT / 'Shots').exists() else 0)

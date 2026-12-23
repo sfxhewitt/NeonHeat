@@ -95,7 +95,8 @@ private:
 	TMap<FString, int32> Takes;
 	struct FGroupLight { TWeakObjectPtr<class ULightComponent> Light; float Full; int32 Group; };
 	TArray<FGroupLight> GroupLights;
-	struct FGroupDef { FName Mode; float Speed, Min, Max; } GroupDefs[3];
+	struct FGroupDef { FName Mode; float Speed, Min, Max; };
+	FGroupDef GroupDefs[3];
 	int32 NextHole = 0, NextLamp = 0;
 	FRandomStream Rng{99};
 	float T = 0.f;

@@ -93,7 +93,8 @@ void ASbFx::BeginPlay()
 	Kind(Brass, Can, TEXT("M_Brass"), 160, 0, true);
 	Kind(Puffs, Ball, TEXT("M_Smoke"), 110, 2, false);
 	for (int32 I = 0; I < 8; I++) Kind(Glass[I], FString::Printf(TEXT("/Game/Slowburn/Fx/shard_%d"), I), nullptr, 90, 1, false);
-	const TPair<const TCHAR*, TArray<const TCHAR*>> Kinds[] = {
+	struct FBreak { const TCHAR* Key; TArray<const TCHAR*> Value; };
+	const FBreak Kinds[] = {
 		{TEXT("planks"), {TEXT("piece_plank_a"), TEXT("piece_plank_b"), TEXT("piece_plank_c")}}, {TEXT("plastic"), {TEXT("piece_plastic_a"), TEXT("piece_plastic_b")}},
 		{TEXT("metal"), {TEXT("piece_metal_a"), TEXT("piece_metal_b")}}, {TEXT("stone"), {TEXT("piece_stone_a"), TEXT("piece_stone_b")}}, {TEXT("card"), {TEXT("piece_card_a"), TEXT("piece_card_b")}}};
 	for (const auto& K : Kinds)
@@ -425,7 +426,7 @@ void ASbFx::Splash(const FVector& At, const FVector& Dir, float Size)
 void ASbFx::Hole(const FVector& At, const FVector& Normal, float Size)
 {
 	if (HoleLooks.IsEmpty()) return;
-	const FRotator Face = FQuat(Normal, Rng.FRandRange(0.f, 6.28f)) * (-Normal).ToOrientationQuat();
+	const FRotator Face = (FQuat(Normal, Rng.FRandRange(0.f, 6.28f)) * (-Normal).ToOrientationQuat()).Rotator();
 	UDecalComponent* D = nullptr;
 	if (Holes.Num() < 160)
 	{
@@ -541,7 +542,7 @@ void ASbFx::NeonAt(const FVector& At)
 		// The light it gave goes with it, bounce and all.
 		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 			if (ULightComponent* L = It->FindComponentByClass<ULightComponent>())
-				if (It.Get() != this && FVector::Dist(It->GetActorLocation(), S.At) < S.Half.GetMax() + 60.0) L->SetVisibility(false);
+				if (*It != this && FVector::Dist(It->GetActorLocation(), S.At) < S.Half.GetMax() + 60.0) L->SetVisibility(false);
 		return;
 	}
 }
