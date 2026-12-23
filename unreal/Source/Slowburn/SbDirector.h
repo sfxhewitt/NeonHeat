@@ -38,6 +38,9 @@ public:
 	void Score(const TCHAR* What, ASbFoe* Who);
 	/** Everything back to the last checkpoint. */
 	void Retry();
+	/** Where to go when nobody is left to fight. False while somebody is. */
+	bool NextStop(FVector& Where) const;
+	FString State() const;
 
 	int32 Points = 0, Combo = 1;
 	float ComboLeft = 0.f, BannerAge = 99.f;

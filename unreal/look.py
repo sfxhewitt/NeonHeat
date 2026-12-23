@@ -110,5 +110,8 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build}[name](*([rest] if rest else []))
+        code = {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build}[name](*([rest] if rest else []))
+        if name == 'build' and code:
+            say('stopped there: the build needs fixing first')
+            break
     say('finished; pictures:', len(list((ROOT / 'Shots').rglob('*.png'))) if (ROOT / 'Shots').exists() else 0)

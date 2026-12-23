@@ -218,6 +218,7 @@ def materials():
         'UV': m.uv(), 'WP': world_pos(m), 'T': m.node(ue.MaterialExpressionTime), 'NW': m.node(ue.MaterialExpressionVertexNormalWS),
         'TA': m.texture('A', T('T_runner_A')), 'TN': m.texture('N', T('T_runner_N'), True), 'TM': m.texture('M', T('T_runner_M'), True),
         'Glow': m.vector('Glow', (0.024, 0.87, 1, 1)), 'GlowGain': m.scalar('GlowGain', 9), 'Tint': m.vector('Tint', (1, 1, 1, 1)), 'Wet': m.scalar('Wet', 0.8), 'Hit': m.scalar('Hit', 0),
+        'Cam': m.node(ue.MaterialExpressionCameraVectorWS),
     }, more=[('Rough', F1), ('NormalT', F3), ('MetalO', F1), ('AO', F1), ('Emit', F3)])
     m.to(c, 'return', P.MP_BASE_COLOR)
     m.to(c, 'Rough', P.MP_ROUGHNESS)
@@ -265,7 +266,7 @@ def materials():
                                'Wind': m.vector('Wind', (LEVEL['weather']['wind'][0], LEVEL['weather']['wind'][1], 0, 0)), 'Half': m.vector('Half', (900, 900, 600, 0))})
     m.to(c, '', P.MP_WORLD_POSITION_OFFSET)
     m.to(m.vector('Colour', (0.55, 0.68, 0.9, 1)), '', P.MP_EMISSIVE_COLOR)
-    m.to(m.scalar('Alpha', 0.10), '', P.MP_OPACITY)
+    m.to(m.scalar('Alpha', 0.24), '', P.MP_OPACITY)
     m.use(U.MATUSAGE_INSTANCED_STATIC_MESHES)
     m.done()
 

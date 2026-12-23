@@ -109,7 +109,7 @@ BODY = NOISE + r'''
   NormalT = normalize(float3(n, sqrt(saturate(1 - dot(n, n))) + 1e-3));
   MetalO = m.r;
   AO = m.b;
-  Emit = Glow.rgb * (m.g * GlowGain) + Hit * float3(1.0, 0.75, 0.5);
+  Emit = Glow.rgb * (m.g * GlowGain) + Hit * float3(1.0, 0.72, 0.45) * (0.10 + 1.6 * pow(1 - saturate(dot(normalize(NW), normalize(Cam))), 3));
   return lerp(a, a * 0.8, Wet * (1 - m.r) * 0.6);
 '''
 

@@ -37,6 +37,7 @@ ASbDirector::ASbDirector()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	GetRootComponent()->SetMobility(EComponentMobility::Static);        // the walls hang on it, and walls do not move
 }
 
 ASbDirector* ASbDirector::Of(const UObject* Context)
@@ -198,6 +199,22 @@ void ASbDirector::Begin(int32 I)
 	CheckYaw = Fights[I].CheckYaw;
 	Say(Fights[I].Title, FString());
 	Send(Fights[I].Waves[0]);
+}
+
+bool ASbDirector::NextStop(FVector& Where) const
+{
+	if (Now != INDEX_NONE || bFinished) return false;
+	Where = Exit;
+	for (const FFight& F : Fights) if (!F.bDone) { Where = F.Trigger.GetCenter(); break; }
+	return true;
+}
+
+FString ASbDirector::State() const
+{
+	int32 Done = 0, Up = 0;
+	for (const FFight& F : Fights) Done += F.bDone ? 1 : 0;
+	for (const ASbFoe* F : Live) Up += IsValid(F) && F->IsUp() ? 1 : 0;
+	return FString::Printf(TEXT("fight %d of %d done, now %d wave %d, %d up, %d waiting"), Done, Fights.Num(), Now, Wave, Up, Queue.Num());
 }
 
 void ASbDirector::Send(const FWave& W)

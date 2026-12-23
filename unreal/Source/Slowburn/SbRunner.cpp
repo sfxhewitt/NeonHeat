@@ -464,9 +464,9 @@ void ASbRunner::DressCamera(float Burn, float Dt)
 	FPostProcessSettings& P = Camera->PostProcessSettings;
 	const float Low3 = FMath::Clamp(1.f - Hp / (MaxHp * 0.4f), 0.f, 1.f), Bad = FMath::Max(Hurt, Low3 * 0.35f);
 	P.bOverride_SceneFringeIntensity = true;
-	P.SceneFringeIntensity = 0.25f + 1.9f * Burn + 3.f * Flash + 2.f * Hurt;
+	P.SceneFringeIntensity = 0.2f + 0.3f * Burn + 1.6f * Flash + 1.2f * Hurt;
 	P.bOverride_VignetteIntensity = true;
-	P.VignetteIntensity = 0.45f + 0.4f * Burn + 0.4f * Bad;
+	P.VignetteIntensity = 0.4f + 0.25f * Burn + 0.4f * Bad;
 	P.bOverride_BloomIntensity = true;
 	P.BloomIntensity = 0.55f + 0.35f * Burn + 0.8f * Flash;
 	P.bOverride_ColorSaturation = true;
@@ -478,9 +478,9 @@ void ASbRunner::DressCamera(float Burn, float Dt)
 	const float Con = FMath::Lerp(1.06f, 1.14f, Burn);
 	P.ColorContrast = FVector4(Con, Con, Con, 1);
 	P.bOverride_AutoExposureBias = true;
-	P.AutoExposureBias = 0.6f - 0.45f * Burn + 0.8f * Flash;
+	P.AutoExposureBias = 0.6f - 0.15f * Burn + 0.8f * Flash;
 	P.bOverride_MotionBlurAmount = true;
-	P.MotionBlurAmount = FMath::Lerp(0.35f, 0.7f, Burn);
+	P.MotionBlurAmount = FMath::Lerp(0.3f, 0.22f, Burn);     // slow motion is for seeing things clearly
 	// Focus on what you are aiming at; the rest goes soft only while time is slow, or while we watch the last one fall.
 	const bool bShow = Subject.IsValid();
 	P.bOverride_DepthOfFieldFstop = true;

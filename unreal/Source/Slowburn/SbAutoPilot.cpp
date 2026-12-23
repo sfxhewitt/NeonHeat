@@ -9,6 +9,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "UnrealClient.h"
 
 ASbAutoPilot::ASbAutoPilot()
@@ -23,6 +25,22 @@ void ASbAutoPilot::Snap(const TCHAR* Name)
 	const FString File = Folder / FString::Printf(TEXT("%02d_%s.png"), Taken++, Name);
 	FScreenshotRequest::RequestScreenshot(File, true, false);
 	Log.Add(FString::Printf(TEXT("%6.2f  %s"), T, *FPaths::GetCleanFilename(File)));
+}
+
+FRotator ASbAutoPilot::Way(const FVector& From, const ASbDirector* D)
+{
+	// On to the next fight by the navigation mesh, which is what the Syndicate walks on: if this gets there, so do they.
+	FVector Stop;
+	bPath = false;
+	if (!D->NextStop(Stop)) return FRotator(-4.f, -90.f, 0.f);
+	Stop.Z = From.Z;
+	const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), From, Stop);
+	if (Path && Path->PathPoints.Num() > 1)
+	{
+		bPath = true;
+		for (int32 I = 1; I < Path->PathPoints.Num(); I++) if (FVector::Dist2D(Path->PathPoints[I], From) > 90.0) { Stop = Path->PathPoints[I]; break; }
+	}
+	return FRotator(-4.f, (Stop - From).Rotation().Yaw, 0.f);
 }
 
 void ASbAutoPilot::Tick(float DeltaSeconds)
@@ -49,7 +67,7 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 	}
 	const bool bFoe = Best && Close < 1e7;
 	const FVector From = R->Camera->GetComponentLocation();
-	const FRotator Want = bFoe ? (Best->GetTargetLocation() - From).Rotation() : FRotator(-4.f, -90.f, 0.f), Now = R->GetAim();
+	const FRotator Want = bFoe ? (Best->GetTargetLocation() - From).Rotation() : Way(R->GetActorLocation(), D), Now = R->GetAim();
 	const float Rate = FMath::Min(1.f, Dt * (bFoe ? 9.f : 3.f));
 	R->Look(FMath::FindDeltaAngleDegrees(Now.Yaw, Want.Yaw) * Rate, FMath::FindDeltaAngleDegrees(Now.Pitch, Want.Pitch) * Rate);
 	R->WantMove = bFoe ? FVector2D(FMath::Sin(T * 0.9f) * 0.9, Close > 650.0 ? 0.6 : 0.0) : FVector2D(0, 1);
@@ -65,11 +83,19 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 
 	R->Drive();
 
+	if (T > NextNote)
+	{
+		NextNote = T + 2.5f;
+		const FVector P = R->GetActorLocation();
+		Log.Add(FString::Printf(TEXT("%6.2f  at %.0f %.0f %.0f, health %.0f, %d points, %s, %s"), T, P.X, P.Y, P.Z, R->HealthShare() * 100.f, D->Points, *D->State(), bPath ? TEXT("path") : TEXT("no path")));
+	}
+
 	if (At(2.5f)) Snap(TEXT("start"));
 	if (At(5.f)) Snap(TEXT("alley"));
-	if (C->GetBurn() > 0.7f && T > NextShot && Taken < 26) { Snap(R->IsDiving() ? TEXT("dive") : TEXT("slow")); NextShot = T + 0.55f; }
-	else if (T > 8.f && T > NextShot + 2.2f && Taken < 26) { Snap(TEXT("play")); NextShot = T; }
-	if (T > 75.f || D->bFinished) Finish();
+	if (C->GetBurn() > 0.7f && T > NextShot && Taken < 44) { Snap(R->IsDiving() ? TEXT("dive") : TEXT("slow")); NextShot = T + 1.1f; }
+	else if (T > 8.f && T > NextShot + 2.8f && Taken < 44) { Snap(TEXT("play")); NextShot = T; }
+	if (D->bFinished && Over <= 0.f) { Over = T + 2.f; Snap(TEXT("cleared")); }
+	if (T > 200.f || (Over > 0.f && T > Over)) Finish();
 }
 
 void ASbAutoPilot::Finish()

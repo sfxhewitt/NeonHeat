@@ -4,7 +4,9 @@
 #include "SbDirector.h"
 #include "SbGuns.h"
 #include "SbRunner.h"
+#include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
+#include "Misc/Paths.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
 #include "Rendering/DrawElements.h"
@@ -13,6 +15,14 @@
 
 namespace
 {
+	/** Chakra Petch, the lettering of the whole game, straight from its file. */
+	TSharedPtr<const FCompositeFont> Letters(bool bBold)
+	{
+		static const TSharedPtr<const FCompositeFont> Heavy = MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ProjectContentDir() / TEXT("Slate/ChakraPetch-Bold.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		static const TSharedPtr<const FCompositeFont> Plain = MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ProjectContentDir() / TEXT("Slate/ChakraPetch-Regular.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		return bBold ? Heavy : Plain;
+	}
+
 	/** Draws in units of a 1080-line screen, so everything is the same size on a laptop and on a 4K television. */
 	struct FPen
 	{
@@ -46,7 +56,7 @@ namespace
 		/** Align: 0 left, 0.5 middle, 1 right. */
 		void Text(const FString& S, FVector2f At, float Points, FLinearColor C, float Align = 0.f, const TCHAR* Face = TEXT("Bold"), int32 Spacing = 40) const
 		{
-			FSlateFontInfo F = FCoreStyle::GetDefaultFontStyle(Face, FMath::Max(1, FMath::RoundToInt(Points * K)));
+			FSlateFontInfo F(Letters(FCString::Strcmp(Face, TEXT("Bold")) == 0), static_cast<float>(FMath::Max(1, FMath::RoundToInt(Points * K))));
 			F.LetterSpacing = Spacing;
 			const FVector2D M = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, F);
 			const FVector2f P = At * K - FVector2f(static_cast<float>(M.X) * Align, static_cast<float>(M.Y) * 0.5f);
