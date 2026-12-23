@@ -9,6 +9,8 @@
 #include "Slowburn.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -62,6 +64,15 @@ void ASbDirector::Walls(const TSharedPtr<FJsonObject>& L)
 		B->RegisterComponent();
 		N++;
 	});
+	// The real surfaces, tagged when the map was built, are there for bullets alone.
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(TEXT("static"))) continue;
+		UStaticMeshComponent* C = It->GetStaticMeshComponent();
+		C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		C->SetCollisionResponseToAllChannels(ECR_Ignore);
+		C->SetCollisionResponseToChannel(Sb::BulletChannel, ECR_Block);
+	}
 	UE_LOG(LogSb, Log, TEXT("%d walls and floors"), N);
 }
 

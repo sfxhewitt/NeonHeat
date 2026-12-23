@@ -51,6 +51,23 @@ def load(path):
     return a
 
 
+def flatten(folder):
+    """The importer files each thing under its own name and kind. Bring everything up to one plain folder."""
+    root = f'{G}/{folder}'
+    for path in EAL.list_assets(root):
+        clean = path.split('.')[0]
+        name = clean.rsplit('/', 1)[1]
+        if clean == f'{root}/{name}':
+            continue
+        if EAL.does_asset_exist(f'{root}/{name}'):
+            EAL.delete_asset(f'{root}/{name}')
+        if not EAL.rename_asset(clean, f'{root}/{name}'):
+            problems.append(f'could not move {clean}')
+    for d in EAL.list_assets(root, recursive=False, include_folder=True):
+        if d.endswith('/') and not EAL.list_assets(d):
+            EAL.delete_directory(d.rstrip('/'))
+
+
 def bring(files, folder):
     tasks = []
     for f in files:
@@ -253,13 +270,14 @@ def materials():
 
 
 # ------------------------------------------------------------------ meshes
-def nanite(mesh, on=True, keep=1.0):
+def nanite(mesh, on=True, keep=100.0):
+    """Set straight on the mesh: the editor's own helper for this does not exist when nothing is on screen."""
     try:
-        sub = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
-        s = sub.get_nanite_settings(mesh)
-        s.set_editor_property('enabled', on)
-        s.set_editor_property('fallback_percent_triangles', keep)
-        sub.set_nanite_settings(mesh, s, True)
+        n = mesh.get_editor_property('nanite_settings')
+        put(n, 'enabled', on)
+        put(n, 'fallback_target', ue.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        put(n, 'fallback_percent_triangles', keep / 100.0)
+        mesh.set_editor_property('nanite_settings', n)
     except Exception as e:                              # noqa: BLE001
         problems.append(f'nanite {mesh.get_name()}: {e}')
 
@@ -289,6 +307,7 @@ def meshes():
         return next((table[k] for k in sorted(table, key=len, reverse=True) if name.startswith(k)), None)
     for folder in ('Level', 'Weapons', 'Props', 'Fx'):
         bring(sorted((IMPORT / folder).glob('*.glb')), f'{G}/{folder}')
+        flatten(folder)
         for path in EAL.list_assets(f'{G}/{folder}'):
             a = EAL.load_asset(path)
             if isinstance(a, ue.StaticMesh):
@@ -316,6 +335,7 @@ def meshes():
 
 def people():
     bring(sorted((IMPORT / 'Characters').glob('*.glb')), f'{G}/Characters')
+    flatten('Characters')
     for path in EAL.list_assets(f'{G}/Characters'):
         a = EAL.load_asset(path)
         if isinstance(a, ue.SkeletalMesh):
@@ -379,11 +399,11 @@ def build_map():
         c = a.static_mesh_component
         c.set_static_mesh(load(f'{G}/Level/{n}'))
         c.set_mobility(ue.ComponentMobility.STATIC)
-        c.set_collision_profile_name('Custom')
+        # Solid things are tagged, and the game decides what may hit them: bullets meet these real surfaces,
+        # people and props meet the simple boxes the game lays down.
         c.set_collision_enabled(ue.CollisionEnabled.QUERY_ONLY if kind == 'static' else ue.CollisionEnabled.NO_COLLISION)
         c.set_collision_response_to_all_channels(ue.CollisionResponseType.ECR_IGNORE)
-        # Bullets meet the real surface; people and props meet the simple boxes the game lays down.
-        c.set_collision_response_to_channel(ue.CollisionChannel.ECC_GAME_TRACE_CHANNEL1, ue.CollisionResponseType.ECR_BLOCK)
+        a.tags = [kind]
         put(c, 'can_ever_affect_navigation', False)
         if kind in ('emit', 'decal', 'glass'):
             put(c, 'cast_shadow', False)

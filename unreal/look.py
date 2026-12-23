@@ -2,6 +2,7 @@
 
   python look.py            unpack, build every asset and the map, take pictures
   python look.py shots      only the pictures
+  python look.py unpack content:meshes,map shots
 
 Everything it does is written to Saved/Look/look.log. It starts Unreal once per step, waits for it, and leaves nothing running.
 """
@@ -54,9 +55,9 @@ def run(name, exe, args, minutes, env=None):
     say(name, 'ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
 
 
-def content():
+def content(only=''):
     # One step at a time, each in its own process: if one falls over the others still get their turn.
-    for step in ('textures', 'materials', 'meshes', 'people', 'sounds', 'map'):
+    for step in only.split(',') if only else ('textures', 'materials', 'meshes', 'people', 'sounds', 'map'):
         run(f'content_{step}', 'UnrealEditor-Cmd.exe', ['-run=pythonscript', f'-script={(ROOT / "Scripts/build_content.py").as_posix()}', '-unattended', '-nosplash', '-nop4', '-stdout', '-FullStdOutLogOutput'], 40, {'SB_STEPS': step})
 
 
@@ -68,5 +69,6 @@ if __name__ == '__main__':
     todo = sys.argv[1:] or ['unpack', 'content', 'shots']
     say('begin', *todo)
     for s in todo:
-        {'unpack': unpack, 'content': content, 'shots': shots}[s]()
+        name, _, rest = s.partition(':')
+        {'unpack': unpack, 'content': content, 'shots': shots}[name](*([rest] if rest else []))
     say('finished; pictures:', len(list((ROOT / 'Shots').glob('look_*.png'))) if (ROOT / 'Shots').exists() else 0)

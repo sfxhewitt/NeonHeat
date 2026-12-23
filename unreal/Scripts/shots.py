@@ -20,6 +20,14 @@ log = []
 state = {'i': -1, 't': time.time(), 'snap': False, 'busy': False}
 
 
+def alive(on):
+    # Without this the editor closes as soon as the script's last line has run.
+    try:
+        ue.EditorPythonScripting.set_keep_python_script_alive(on)
+    except Exception as e:                              # noqa: BLE001
+        note(f'keep alive: {e}')
+
+
 def note(s):
     log.append(f'{time.strftime("%H:%M:%S")} {s}')
     (OUT / 'look.txt').write_text('\n'.join(log))
@@ -46,7 +54,7 @@ def tick(_):
             if now > 6:
                 note('done')
                 ue.unregister_slate_post_tick_callback(handle)
-                ue.SystemLibrary.quit_editor()
+                alive(False)
         elif not state['snap'] and now > EACH:
             name = views[i][0]
             ue.AutomationLibrary.take_high_res_screenshot(WIDE, HIGH, str(OUT / f'look_{name}.png'))
@@ -59,11 +67,12 @@ def tick(_):
     except Exception as e:                              # noqa: BLE001
         note(f'stopped: {e}')
         ue.unregister_slate_post_tick_callback(handle)
-        ue.SystemLibrary.quit_editor()
+        alive(False)
     finally:
         state['busy'] = False
 
 
+alive(True)
 ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level('/Game/Maps/LanternRow')
 for c in ('ShowFlag.Game 1', 'r.ScreenPercentage 100', 'r.EditorViewportGameView 1', 'viewmode lit', 'r.RayTracing.ForceAllRayTracingEffects -1'):
     ue.SystemLibrary.execute_console_command(None, c)
