@@ -84,9 +84,15 @@ def lay(x, at, gain):
     mix[a:a + m] += x[:m] * gain[:m]
 
 
-g = edit.get('mix', {})
-lay(sfx, 0, env([(0, -60), (0.4, 4), (4.2, 4), (6.1, -2.5), (t_still, -2.5), (t_still + 1.0, 1), (snap - 0.1, 1), (snap, -1), (t_end - 0.05, -1), (t_end + 0.3, 3), (seconds - 0.7, 3), (seconds, -40)], len(sfx)))
-lay(music, 0, env([(0, 2), (4.4, 4), (6.1, 4.5), (t_still - 0.02, 5), (t_still + 0.55, -14), (snap - 0.06, -14), (snap - 0.01, 6.5), (t_end - 0.01, 6.5), (t_end + 0.05, -8), (t_end + 0.9, -60), (99, -60)], len(music)))
+t_row = starts['row'] / FPS
+dive, land = t_row + 34 / FPS, t_row + 168 / FPS
+quiet = -80
+# The fights: guns in front, band right behind them. The dive: everything steps back, so that landing hits.
+lay(sfx, 0, env([(0, -60), (0.4, 4), (4.2, 4), (t_row, -2.5), (dive, -2.5), (dive + 0.5, -5.5), (land - 0.08, -5.5), (land, -1.5), (land + 0.8, -2.5), (t_still + 0.25, -2.5), (t_still + 0.95, -13), (snap - 0.05, -13), (snap, -0.5), (t_end - 0.05, -1.5), (t_end + 0.3, 3), (seconds - 0.7, 3), (seconds, -40)], len(sfx)))
+lay(music, 0, env([(0, 2), (4.4, 4), (t_row, 4.5), (dive, 4.5), (dive + 0.4, 3), (land - 0.05, 3), (land, 6), (land + 2, 5), (t_still - 0.02, 5), (t_still + 0.5, -16), (snap - 0.05, -16), (snap - 0.005, 6.5), (t_end - 0.01, 6.5), (t_end + 0.05, -8), (t_end + 0.9, quiet), (99, quiet)], len(music)))
+# One heart, one pair of lungs, and nobody else in the building.
+heart = rd('heart')
+lay(heart, 0, env([(0, quiet), (t_still + 0.2, quiet), (t_still + 0.7, 1), (t_still + 1.8, -2), (snap - 0.04, -2), (snap, quiet), (99, quiet)], len(heart)))
 lay(title, t_end, env([(0, 5), (3.6, 5), (seconds - t_end, -30)], len(title)))
 # Glue: a gentle compressor on the sum, then a look-ahead limiter; loudness is set afterwards.
 raw = work / 'mix.f32'

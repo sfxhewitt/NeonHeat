@@ -26,12 +26,11 @@ jobs:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           only=$(printf '%s' "$MSG" | grep -oE '\[film [a-z0-9:,]+\]' | head -1 | sed 's/\[film //; s/\]//')
-          echo "matrix=$(node apps/slowburn/tools/trailer/plan.mjs 10 "$only")" >> "$GITHUB_OUTPUT"
-  # On Macs, because they have a real graphics chip that Chrome will use without a screen: 2.4 s a frame at 2880 x 1620,
-  # against half a minute in software on Linux.
+          echo "matrix=$(node apps/slowburn/tools/trailer/plan.mjs "$only")" >> "$GITHUB_OUTPUT"
+  # Which machine draws what, and why, is in plan.mjs. A frame at 2880 x 1620 takes 2.4 s on a Mac, about 15 s on Linux.
   film:
     needs: plan
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -44,12 +43,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: which ffmpeg || brew install ffmpeg
-      - run: pnpm exec playwright install chromium
+      - run: which ffmpeg || brew install ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Film ${{ matrix.shot }} ${{ matrix.from }}-${{ matrix.to }}
         working-directory: apps/slowburn
         env:
-          GPU: metal
+          GPU: ${{ matrix.gpu }}
           SHOT: ${{ matrix.shot }}
           FROM: ${{ matrix.from }}
           TO: ${{ matrix.to }}
