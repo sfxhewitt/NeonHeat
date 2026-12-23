@@ -268,7 +268,8 @@ def materials():
                                'TR': m.texture('Roof', T('T_runner_M'), True), 'At': m.vector('RoofAt', (-1e7, -1e7, 0, 0)), 'Size': m.vector('RoofSize', (2e7, 2e7, 1, 0))})
     m.to(c, '', P.MP_WORLD_POSITION_OFFSET)
     m.to(m.vector('Colour', (0.55, 0.68, 0.9, 1)), '', P.MP_EMISSIVE_COLOR)
-    m.to(m.scalar('Alpha', 0.17), '', P.MP_OPACITY)
+    # A drop a hand's breadth from the lens would be a white stick: they fade in between one and five metres.
+    m.to(m.custom('  return A * saturate((D - 110) / 400);', {'A': m.scalar('Alpha', 0.19), 'D': m.node(ue.MaterialExpressionPixelDepth)}, out=F1), '', P.MP_OPACITY)
     m.use(U.MATUSAGE_INSTANCED_STATIC_MESHES)
     m.done()
 
@@ -477,7 +478,7 @@ def build_map():
     put(c, 'source_type', ue.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
     put(c, 'cubemap', ue.load_asset('/Engine/EngineResources/GrayTextureCube'))
     c.set_light_color(ue.LinearColor(0.20, 0.27, 0.62, 1))
-    c.set_intensity(0.5)
+    c.set_intensity(0.7)
 
     f = LEVEL['fog']
     a = spawn(ue.ExponentialHeightFog, (0, -2500, 0), name='Haze', folder='Air')

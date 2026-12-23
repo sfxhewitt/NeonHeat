@@ -119,7 +119,7 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 	if (C->GetBurn() > 0.7f && T > NextShot && Taken < 40) { Snap(R->IsDiving() ? TEXT("dive") : TEXT("slow")); NextShot = T + 1.1f; }
 	else if (T > 8.f && T > NextShot + (T > 60.f ? 7.f : 2.8f) && Taken < 60) { Snap(TEXT("play")); NextShot = T; }
 	if (D->bFinished && Over <= 0.f) { Over = T + 2.f; Snap(TEXT("cleared")); }
-	if (T > 200.f || (Over > 0.f && T > Over)) Finish();
+	if (T > 400.f || (Over > 0.f && T > Over)) Finish();
 }
 
 void ASbAutoPilot::Finish()
