@@ -81,6 +81,19 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 	}
 	if (bFoe && T > NextDive && C->IsSlow()) { NextDive = T + 4.f; R->WantMove = FVector2D(1, 0.15); R->PressJump(); }
 
+	// Stood on a shelf or behind a counter: hop about until it is free, as anybody would.
+	if (T > NextCheck)
+	{
+		if (FVector::Dist(R->GetActorLocation(), LastAt) < 60.0) Loose = T + 1.2f;
+		LastAt = R->GetActorLocation();
+		NextCheck = T + 2.f;
+	}
+	if (T < Loose)
+	{
+		const float Way = FMath::FloorToFloat(T / 1.2f) * 2.4f;
+		R->WantMove = FVector2D(FMath::Sin(Way), FMath::Cos(Way));
+		if (Was < Loose - 1.f && T >= Loose - 1.f) R->PressJump();
+	}
 	R->Drive();
 
 	if (T > NextNote)

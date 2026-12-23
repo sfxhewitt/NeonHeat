@@ -136,7 +136,7 @@ RAIN_WPO = r'''
   float3 p = seed * Half * 2 + fall - Cam;
   p = p - floor(p / (Half * 2)) * (Half * 2) - Half + Cam;
   // Under a roof it does not rain: the game measures how high the town stands above every spot, once, as it starts.
-  float roof = Texture2DSampleLevel(TR, TRSampler, (p.xy - At.xy) / At.zw, 0).r;
+  float roof = Texture2DSampleLevel(TR, TRSampler, (p.xy - At.xy) / Size.xy, 0).r;
   if (p.z < roof) p.z = -200000;
   return p - OP;
 '''

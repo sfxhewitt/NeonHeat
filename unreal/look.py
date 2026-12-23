@@ -101,6 +101,18 @@ def build(steps='compile'):
     return code
 
 
+def exe(_=''):
+    # The finished game, exactly as it will be double-clicked, playing itself with nothing on screen.
+    t = time.time()
+    game = ROOT / 'Build/Windows/Slowburn.exe'
+    with open(LOGS / 'exe.log', 'wb') as log:
+        try:
+            code = subprocess.run([str(game), '-SbShots', '-RenderOffscreen', '-ResX=2560', '-ResY=1440', '-ForceRes', '-unattended', '-nosound', '-stdout', '-FullStdOutLogOutput'], cwd=game.parent, stdout=log, stderr=subprocess.STDOUT, timeout=600).returncode
+        except subprocess.TimeoutExpired:
+            code = 'too slow, stopped'
+    say('exe ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
+
+
 def film(frames='0-211'):
     shots(film=frames)
 
@@ -110,7 +122,7 @@ if __name__ == '__main__':
     say('begin', *todo)
     for s in todo:
         name, _, rest = s.partition(':')
-        code = {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build}[name](*([rest] if rest else []))
+        code = {'unpack': unpack, 'content': content, 'shots': shots, 'film': film, 'probe': probe, 'trailer': trailer, 'build': build, 'exe': exe}[name](*([rest] if rest else []))
         if name == 'build' and code:
             say('stopped there: the build needs fixing first')
             break

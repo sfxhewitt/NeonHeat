@@ -15,6 +15,7 @@ param(
   [int]$IdleMinutes = 15,
   [int]$Width = 2560,
   [int]$Height = 1440,
+  [string]$Config = 'Shipping',          # what package makes: Shipping to play, Development to look for mistakes
   [switch]$Now
 )
 $ErrorActionPreference = 'Stop'
@@ -132,7 +133,7 @@ function Step-test {
 }
 function Step-package {
   $ue = Find-Engine
-  Invoke-Quiet 'package' (Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat') @('BuildCookRun', "-project=`"$Project`"", '-noP4', '-platform=Win64', '-clientconfig=Development', '-cook', '-build', '-stage', '-pak', '-iostore', '-archive', "-archivedirectory=`"$(Join-Path $Root 'Build')`"", '-unattended', '-utf8output', '-ubtargs=-NoUBA')
+  Invoke-Quiet 'package' (Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat') @('BuildCookRun', "-project=`"$Project`"", '-noP4', '-platform=Win64', "-clientconfig=$Config", '-cook', '-build', '-stage', '-pak', '-iostore', '-archive', "-archivedirectory=`"$(Join-Path $Root 'Build')`"", '-unattended', '-utf8output', '-ubtargs=-NoUBA')
 }
 
 $Allowed = 'check', 'unpack', 'compile', 'content', 'test', 'package'

@@ -23,7 +23,8 @@ private:
 	FString Folder;
 	TArray<float> Frames;
 	TArray<FString> Log;
-	float T = 0.f, NextBurn = 4.f, NextDive = 6.f, NextShot = 0.f, NextNote = 1.f, Over = 0.f;
+	float T = 0.f, NextBurn = 4.f, NextDive = 6.f, NextShot = 0.f, NextNote = 1.f, Over = 0.f, NextCheck = 4.f, Loose = 0.f;
+	FVector LastAt = FVector::ZeroVector;
 	int32 Taken = 0;
 	bool bDone = false, bPath = false;
 };

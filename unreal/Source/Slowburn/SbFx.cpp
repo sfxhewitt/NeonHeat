@@ -121,7 +121,8 @@ void ASbFx::Shelter()
 	Mip.BulkData.Unlock();
 	Map->UpdateResource();
 	Look->SetTextureParameterValue(TEXT("Roof"), Map);
-	Look->SetVectorParameterValue(TEXT("RoofAt"), FLinearColor(Town.Min.X, Town.Min.Y, Size.X, Size.Y));
+	Look->SetVectorParameterValue(TEXT("RoofAt"), FLinearColor(Town.Min.X, Town.Min.Y, 0.f, 0.f));
+	Look->SetVectorParameterValue(TEXT("RoofSize"), FLinearColor(Size.X, Size.Y, 1.f, 0.f));
 }
 
 void ASbFx::BeginPlay()
