@@ -23,7 +23,7 @@ const every = Number(o.every);
 mkdirSync(o.out, { recursive: true });
 
 const gpu = process.env.GPU === 'metal' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const browser = await chromium.launch({ args: [...gpu, '--disable-dev-shm-usage', '--mute-audio', '--force-color-profile=srgb'] });
+const browser = await chromium.launch({ args: [...gpu, '--disable-dev-shm-usage', '--mute-audio', '--force-color-profile=srgb', '--js-flags=--expose-gc'] });
 const t0 = Date.now();
 try {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(o.ss) });
@@ -53,7 +53,7 @@ try {
     if (keep && o.hud) {
       await page.evaluate(() => { S.tick(); window.__an(); S.render(); });
       data = await page.screenshot({ type: 'png', animations: 'allow' });
-    } else data = await page.evaluate((k) => { S.tick(); window.__an?.(); if (k === 0) return null; S.render(); return k === 2 ? document.querySelector('canvas').toDataURL('image/png').slice(22) : null; }, keep ? 2 : f < from ? 1 : 0);
+    } else data = await page.evaluate((k) => { S.tick(); window.__an?.(); window.gc?.(); if (k === 0) return null; S.render(); return k === 2 ? document.querySelector('canvas').toDataURL('image/png').slice(22) : null; }, keep ? 2 : f < from ? 1 : 0);
     if (!keep) continue;
     const buf = typeof data === 'string' ? Buffer.from(data, 'base64') : data;
     if (ff) { if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r)); } else writeFileSync(join(o.out, `${name}-${String(f).padStart(4, '0')}.png`), buf);
