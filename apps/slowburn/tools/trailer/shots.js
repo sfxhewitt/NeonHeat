@@ -218,6 +218,7 @@ h.exact = S.n >= 16 && boom < 0 ? S.v3([S.can.pos.x, S.can.pos.y + 0.12, S.can.p
       const h = S.hands, { V, ease, lerp } = S;
       S.full = true;
       S.gunSlow = 0.7;
+      S.wake = 0.35;
       const SNAP = 262;
       S.act = (t, i) => {
         h.move = [0, 1];

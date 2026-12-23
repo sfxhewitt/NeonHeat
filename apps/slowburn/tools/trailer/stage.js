@@ -53,6 +53,10 @@
   S.gun = (id) => { g.guns.give(id); g.guns.current = id; g.guns.reloadT = 0; g.guns.cooldown = 0; g.held = null; };
   S.angles = (to) => { const p = S.playerCam.pos; return [Math.atan2(to.x - p.x, to.z - p.z), Math.atan2(to.y - p.y, Math.hypot(to.x - p.x, to.z - p.z))]; };
 
+  // Bent air behind a bullet: at a quarter of the game's slowest speed it sits still long enough to look like a stain on a sleeve.
+  const air = g.d.fx.distort, wake = air.wake.bind(air);
+  S.wake = 1;
+  air.wake = (...a) => { a[7] *= S.wake; wake(...a); };
   // The player's camera always runs, because the guns aim with it. A shot may put a second one in its place for the picture.
   S.playerCam = { pos: new V(), q: cam.quaternion.clone(), fov: cam.fov };
   const keep = () => { S.playerCam.pos.copy(cam.position); S.playerCam.q.copy(cam.quaternion); S.playerCam.fov = cam.fov; };

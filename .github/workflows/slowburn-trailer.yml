@@ -26,10 +26,12 @@ jobs:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           only=$(printf '%s' "$MSG" | grep -oE '\[film [a-z,]+\]' | head -1 | sed 's/\[film //; s/\]//')
-          echo "matrix=$(node apps/slowburn/tools/trailer/plan.mjs 20 "$only")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(node apps/slowburn/tools/trailer/plan.mjs 10 "$only")" >> "$GITHUB_OUTPUT"
+  # On Macs, because they have a real graphics chip that Chrome will use without a screen: 2.4 s a frame at 2880 x 1620,
+  # against half a minute in software on Linux.
   film:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -42,11 +44,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: which ffmpeg || brew install ffmpeg
+      - run: pnpm exec playwright install chromium
       - name: Film ${{ matrix.shot }} ${{ matrix.from }}-${{ matrix.to }}
         working-directory: apps/slowburn
         env:
+          GPU: metal
           SHOT: ${{ matrix.shot }}
           FROM: ${{ matrix.from }}
           TO: ${{ matrix.to }}
@@ -63,35 +66,4 @@ jobs:
           name: film-${{ matrix.shot }}-${{ matrix.from }}
           path: apps/slowburn/film
           retention-days: 7
-          compression-level: 0
-  # A Mac has a real graphics chip: the same frames in a fraction of the time, if Chrome will use it without a screen.
-  mac:
-    if: contains(github.event.head_commit.message, '[try mac]')
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: which ffmpeg || brew install ffmpeg
-      - run: pnpm exec playwright install chromium
-      - name: Film on the graphics chip
-        working-directory: apps/slowburn
-        env:
-          GPU: metal
-        run: |
-          pnpm build
-          (npx vite preview --port 4199 > /tmp/preview.log 2>&1 &)
-          sleep 3
-          node tools/trailer/film.mjs still --size 1920x1080 --tier max --ss 1.5 --from 100 --to 160 --out film
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: film-mac
-          path: apps/slowburn/film
-          retention-days: 3
           compression-level: 0
