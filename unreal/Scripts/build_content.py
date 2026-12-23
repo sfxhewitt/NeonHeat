@@ -157,7 +157,7 @@ def materials():
 
     m = Mat('M_Screen', shading_model=S.MSM_UNLIT)
     vc = m.node(ue.MaterialExpressionVertexColor)
-    c = m.custom(hl.SCREEN, {'UV': m.uv(), 'VC': (vc, ''), 'VCA': (vc, 'A'), 'T': m.node(ue.MaterialExpressionTime), 'TA': m.texture('A', T('T_signage_A')), 'Gain': m.scalar('Gain', 1)})
+    c = m.custom(hl.SCREEN, {'UV': m.uv(), 'VC': (vc, ''), 'VCA': (vc, 'A'), 'T': m.node(ue.MaterialExpressionTime), 'TA': m.texture('A', T('T_signage_A')), 'Gain': m.scalar('Gain', 0.5)})
     m.to(c, '', P.MP_EMISSIVE_COLOR)
     m.use(U.MATUSAGE_NANITE)
     m.done()
@@ -474,7 +474,7 @@ def build_map():
     put(c, 'source_type', ue.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
     put(c, 'cubemap', ue.load_asset('/Engine/EngineResources/GrayTextureCube'))
     c.set_light_color(ue.LinearColor(0.20, 0.27, 0.62, 1))
-    c.set_intensity(0.22)
+    c.set_intensity(0.5)
 
     f = LEVEL['fog']
     a = spawn(ue.ExponentialHeightFog, (0, -2500, 0), name='Haze', folder='Air')

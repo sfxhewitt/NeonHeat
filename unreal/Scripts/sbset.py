@@ -143,8 +143,8 @@ class Rain:
             fall = (s * tall + v * world) % tall
             t = fall / v
             z = self.hi[2] - fall
-            long = 0.022 + v * scale / 60 * 0.55
-            out.append((ue.Transform(ue.Vector((x + self.wind[0] * t) * 100, (y + self.wind[1] * t) * 100, z * 100), lean, ue.Vector(0.0055 * size, 0.0055 * size, long * size * (0.6 if scale > 0.5 else 1))), ()))
+            long = 0.022 + v * scale / 60 * 3.2
+            out.append((ue.Transform(ue.Vector((x + self.wind[0] * t) * 100, (y + self.wind[1] * t) * 100, z * 100), lean, ue.Vector(0.0055 * size, 0.0055 * size, long * size)), ()))
         self.pool.show(out)
 
 

@@ -7,11 +7,6 @@
 
   Every step writes a log to Saved\Build and the state of play to Saved\Build\status.json, so progress can be read from elsewhere.
   Steps that work the graphics card wait until nobody has touched the PC for 15 minutes. -Now skips that wait.
-
-    powershell -ExecutionPolicy Bypass -File build.ps1 -Watch          build again each time Saved\Build\next.json is replaced
-
-  Watch mode runs only the steps below, by name, for this project. It ends by itself after 12 hours, when the PC restarts, or as
-  soon as a file called stop.txt appears in this folder.
 #>
 param(
   [string[]]$Steps = @('check', 'unpack', 'compile', 'content', 'test'),
@@ -20,8 +15,7 @@ param(
   [int]$IdleMinutes = 15,
   [int]$Width = 2560,
   [int]$Height = 1440,
-  [switch]$Now,
-  [switch]$Watch
+  [switch]$Now
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -156,32 +150,7 @@ function Invoke-Steps([string[]]$List) {
   Save-State
 }
 
-if (-not $Watch) {
-  Invoke-Steps $Steps
-  Get-Content (Join-Path $Logs 'status.json')
-  if ($State.failed) { exit 1 }
-  exit 0
-}
-$next = Join-Path $Logs 'next.json'
-$stop = Join-Path $Root 'stop.txt'
-$until = (Get-Date).AddHours(12)
-$last = ''
-$State.note = 'watching'; Save-State
-while ((Get-Date) -lt $until -and -not (Test-Path $stop)) {
-  if (Test-Path $next) {
-    $stamp = (Get-Item $next).LastWriteTimeUtc.Ticks
-    if ("$stamp" -ne $last) {
-      $last = "$stamp"
-      Start-Sleep -Seconds 2
-      try {
-        $job = Get-Content $next -Raw | ConvertFrom-Json
-        $ContentSteps = "$($job.content)"
-        Invoke-Steps @($job.steps)
-      } catch { $State.failed = "next.json: $($_.Exception.Message)" }
-      $State.facts.idleMinutes = Get-Idle
-      $State.note = 'watching'; Save-State
-    }
-  }
-  Start-Sleep -Seconds 5
-}
-$State.step = 'stopped watching'; $State.note = ''; Save-State
+Invoke-Steps $Steps
+Get-Content (Join-Path $Logs 'status.json')
+if ($State.failed) { exit 1 }
+exit 0

@@ -22,6 +22,16 @@ docs/AAA.md           what the big games do and where we stand
 Progress is in `Saved/Build/status.json`; pictures and frame times from the self-played run are in `Shots/`.
 Steps that use the graphics card wait until the PC has been untouched for 15 minutes.
 
+## Only the look, without a compiler
+
+`python look.py` builds the assets and the map and takes pictures, one Unreal run per step, nothing on screen, and stops.
+`python look.py unpack "shots:03,05,dive"` retakes chosen pictures (mind the quotes in PowerShell). `python look.py film:0-211` films a dive recorded from the browser game.
+
+## Where it stands (23 December 2026)
+
+Done: every asset, the map, the lights, the set dressing. Pictures from the same spot as the browser game hold up well.
+Not yet: the game code has never been compiled (no C++ tools on the PC yet), and the people in the pictures have only been seen in their rest pose; the fix is in and waits for the next run.
+
 ## Controls
 
 WASD move, mouse look, left click fire, **right click slow motion and nothing else, Space jump and nothing else** (a dive on the run),
