@@ -1,0 +1,16 @@
+{
+  "fps": 60,
+  "shots": [
+    { "shot": "arrive", "in": 0, "out": 264 },
+    { "shot": "wait", "in": 0, "out": 105 },
+    { "shot": "row", "in": 0, "out": 206 },
+    { "shot": "noodles", "in": 14, "out": 127 },
+    { "shot": "brawl", "in": 0, "out": 75, "hud": true },
+    { "shot": "rail", "in": 10, "out": 122 },
+    { "shot": "club", "in": 12, "out": 125 },
+    { "shot": "barrel", "in": 6, "out": 81 },
+    { "shot": "auditor", "in": 12, "out": 87 },
+    { "shot": "still", "in": 0, "out": 345 },
+    { "shot": "end", "in": 0, "out": 290, "ss": 1 }
+  ]
+}
