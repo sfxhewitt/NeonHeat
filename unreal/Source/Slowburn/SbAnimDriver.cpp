@@ -79,6 +79,7 @@ struct FSbAnimDriver::FCore
 	TArray<int32> Map;
 	TArray<FTransform> Rest;
 	TArray<sb::Quat> Local;
+	TArray<sb::Vec3> Place;
 	FVector Feet = FVector::ZeroVector;
 	FName Weapon;
 };
@@ -110,6 +111,7 @@ void FSbAnimDriver::Init(USkeletalMeshComponent* InMesh, const FString& BodyId, 
 		Core->Map[I] = C ? *C : INDEX_NONE;
 	}
 	Core->Local.SetNum(Count);
+	Core->Place.SetNum(Count);
 	Skin = Mesh->CreateDynamicMaterialInstance(0);
 	if (Skin) for (int32 I = 1; I < Mesh->GetNumMaterials(); I++) Mesh->SetMaterial(I, Skin);
 	const FVector Wind = FSbData::Vec(FSbData::Get().Obj(TEXT("lantern.weather")), TEXT("wind"));
@@ -147,20 +149,17 @@ void FSbAnimDriver::Update(const FSbAnimIn& In)
 	Show();
 }
 
-/** Core pose to mesh pose. Bone lengths never change, so offsets stay as they were built and only turns are copied. */
+/** Core pose to mesh pose, seen from the feet. The core stretches a joint by a hair here and there to plant a foot or reach a grip, so places are copied as well as turns. */
 void FSbAnimDriver::Show()
 {
 	USbBodyAnim* A = Cast<USbBodyAnim>(Mesh->GetAnimInstance());
 	if (!A) return;
-	sb::Vec3 Hips;
-	Core->Body.localPose(Hips, Core->Local.GetData(), Core->Local.Num());
+	Core->Body.localTransforms(Core->Place.GetData(), Core->Local.GetData(), Core->Local.Num(), ::Core(Core->Feet), 0.0);
 	A->Local = Core->Rest;
 	for (int32 I = 0; I < A->Local.Num(); I++)
 	{
 		const int32 C = Core->Map[I];
-		if (C == INDEX_NONE) continue;
-		A->Local[I].SetRotation(Turn(Core->Local[C]));
-		if (C == 0) A->Local[I].SetTranslation(World(Hips) - Core->Feet);
+		if (C != INDEX_NONE) A->Local[I] = FTransform(Turn(Core->Local[C]), World(Core->Place[C]));
 	}
 }
 

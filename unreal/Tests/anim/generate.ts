@@ -229,11 +229,12 @@ scene('ragdoll picked up off a rail, head over hips', 'guard', 2, (d) => {
   d.run(0.4);
   for (const up of [true, false]) { const rag = d.body(); d.i.pos.x += 0.2; d.fromRagdoll(rag, up).run(1.8); }
 });
-/** Bones no real model has yet: a lone tail, a chain of one, a bone that hangs stiffly, parents by number. */
+/** Bones no real model has yet: a lone tail, a chain of one, bones that hang stiffly, parents by number. The two chains are
+ *  kept apart: neighbours of unequal length are sewn together here and read past their end; the port leaves them unsewn. */
 scene('odd extra bones', 'guard', 2, (d) => { d.wind(3, 0, 1).run(0.6).move(0.7, 5).run(1).move(0, 0).run(0.6).play('knockdown').run(1).play('getup').run(1.4); }, {
   extraBones: [
     { name: 'tail_1', parent: 0, head: [0, 0.98, -0.14] }, { name: 'tail_2', parent: 'tail_1', head: [0, 0.8, -0.17] },
-    { name: 'strap', parent: 'spine3', head: [0.1, 1.3, -0.15] }, { name: 'badge', parent: 'head', head: [0, 1.75, 0.1] }, { name: 'pin', parent: 25, head: [0, 1.78, 0.12] },
+    { name: 'strap', parent: 'spine3', head: [0.1, 1.3, 0.15] }, { name: 'badge', parent: 'head', head: [0, 1.75, 0.1] }, { name: 'pin', parent: 25, head: [0, 1.78, 0.12] },
   ],
   chains: [['tail_1', 'tail_2'], ['strap'], ['nobody']],
 });

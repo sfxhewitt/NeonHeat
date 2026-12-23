@@ -1,0 +1,72 @@
+"""Builds Lantern Row in Unreal and photographs it, without the game's code: no C++ compiler needed, nothing on screen.
+
+  python look.py            unpack, build every asset and the map, take pictures
+  python look.py shots      only the pictures
+
+Everything it does is written to Saved/Look/look.log. It starts Unreal once per step, waits for it, and leaves nothing running.
+"""
+import os
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+UE = Path(os.environ.get('SB_UE', r'C:\Program Files\Epic Games\UE_5.6')) / 'Engine/Binaries/Win64'
+LOGS = ROOT / 'Saved/Look'
+LOGS.mkdir(parents=True, exist_ok=True)
+PROJECT = ROOT / 'Look.uproject'
+
+
+def say(*a):
+    line = time.strftime('%H:%M:%S ') + ' '.join(str(x) for x in a)
+    print(line, flush=True)
+    with open(LOGS / 'look.log', 'a', encoding='utf-8') as f:
+        f.write(line + '\n')
+
+
+def unpack():
+    if (ROOT / 'Source.zip').exists():
+        with zipfile.ZipFile(ROOT / 'Source.zip') as z:
+            z.extractall(ROOT)
+    parts = sorted(ROOT.glob('Import.zip.*'))
+    if parts and not (ROOT / 'Import/Level').exists():
+        whole = LOGS / 'Import.zip'
+        with open(whole, 'wb') as out:
+            for p in parts:
+                out.write(p.read_bytes())
+        with zipfile.ZipFile(whole) as z:
+            z.extractall(ROOT)
+        whole.unlink()
+    say('unpacked')
+
+
+def run(name, exe, args, minutes, env=None):
+    t = time.time()
+    with open(LOGS / f'{name}.log', 'wb') as log:
+        p = subprocess.Popen([str(UE / exe), str(PROJECT), *args], stdout=log, stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}, creationflags=getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+        try:
+            code = p.wait(minutes * 60)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            code = 'too slow, stopped'
+    say(name, 'ended with', code, f'after {(time.time() - t) / 60:.1f} minutes')
+
+
+def content():
+    # One step at a time, each in its own process: if one falls over the others still get their turn.
+    for step in ('textures', 'materials', 'meshes', 'people', 'sounds', 'map'):
+        run(f'content_{step}', 'UnrealEditor-Cmd.exe', ['-run=pythonscript', f'-script={(ROOT / "Scripts/build_content.py").as_posix()}', '-unattended', '-nosplash', '-nop4', '-stdout', '-FullStdOutLogOutput'], 40, {'SB_STEPS': step})
+
+
+def shots():
+    run('shots', 'UnrealEditor-Cmd.exe', ['/Game/Maps/LanternRow', f'-ExecutePythonScript={(ROOT / "Scripts/shots.py").as_posix()}', '-RenderOffscreen', '-ResX=2560', '-ResY=1440', '-unattended', '-nosplash', '-nop4', '-nosound', '-stdout', '-FullStdOutLogOutput'], 30)
+
+
+if __name__ == '__main__':
+    todo = sys.argv[1:] or ['unpack', 'content', 'shots']
+    say('begin', *todo)
+    for s in todo:
+        {'unpack': unpack, 'content': content, 'shots': shots}[s]()
+    say('finished; pictures:', len(list((ROOT / 'Shots').glob('look_*.png'))) if (ROOT / 'Shots').exists() else 0)

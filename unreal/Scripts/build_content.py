@@ -497,8 +497,13 @@ def build_map():
 RUN = {'textures': textures, 'materials': materials, 'meshes': meshes, 'people': people, 'sounds': sounds, 'map': build_map}
 for step in STEPS:
     say('step', step)
-    RUN[step]()
-report = ROOT / 'Saved' / 'content_report.txt'
+    try:
+        RUN[step]()
+    except Exception:                                   # noqa: BLE001
+        import traceback
+        problems.append(f'STEP {step} FAILED\n' + traceback.format_exc())
+        ue.log_error('slowburn: ' + problems[-1])
+report = ROOT / 'Saved' / f"content_report_{'_'.join(STEPS) if len(STEPS) < 3 else 'all'}.txt"
 report.parent.mkdir(exist_ok=True)
 report.write_text('\n'.join(problems) or 'clean')
 say('finished with', len(problems), 'notes, see', report)

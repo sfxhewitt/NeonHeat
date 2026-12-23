@@ -1,5 +1,9 @@
 #include "sb/Animator.h"
 
+#include <algorithm>
+#include <initializer_list>
+#include <vector>
+
 #include "anim/BodyAnimator.h"
 
 namespace sb {

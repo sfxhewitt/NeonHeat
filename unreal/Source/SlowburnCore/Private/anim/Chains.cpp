@@ -98,7 +98,7 @@ Chains::Chains(const AnimData& data, const Json* model) : d_(&data) {
     Chain &ca = chains_[a.chain], &cb = chains_[b.chain];
     Real gap = b.angle - a.angle;
     if (gap <= 0.0) gap += kTau;
-    if (gap < 1.25 && ca.n == cb.n) {  // joints are paired by number
+    if (gap < 1.25 && ca.n == cb.n) {  // joints are paired by number, so only chains of equal length
       ca.left = static_cast<int>(b.chain);
       cb.right = static_cast<int>(a.chain);
     }
