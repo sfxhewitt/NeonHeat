@@ -58,8 +58,21 @@ jobs:
           pnpm build
           (npx vite preview --port 4199 > /tmp/preview.log 2>&1 &)
           sleep 3
-          # In software Chrome takes every core there is, and a runner that cannot phone home is switched off: be polite.
-          nice -n 15 node tools/trailer/film.mjs "$SHOT" --size 1920x1080 --tier max --ss "$SS" --from "$FROM" --to "$TO" --out film $HUD
+          if [ -n "$GPU" ]; then
+            node tools/trailer/film.mjs "$SHOT" --size 1920x1080 --tier max --ss "$SS" --from "$FROM" --to "$TO" --out film $HUD
+          else
+            # In software Chrome takes every core and, over time, all the memory; a runner that cannot phone home is switched
+            # off. So: some swap, one core left alone, and a fresh browser every few frames.
+            sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 > /dev/null && sudo swapon /mnt/swap2 || true
+            for ((f = FROM; f < TO; f += 9)); do
+              t=$((f + 9 < TO ? f + 9 : TO))
+              for try in 1 2 3; do
+                timeout -k 10 900 taskset -c 0-2 nice -n 15 node tools/trailer/film.mjs "$SHOT" --size 1920x1080 --tier max --ss "$SS" --from "$f" --to "$t" --out film $HUD && break
+                rm -f "film/$SHOT-$(printf %04d "$f").mp4"; pkill -9 -f headless_shell || true
+              done
+              free -m | sed -n 2,3p
+            done
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

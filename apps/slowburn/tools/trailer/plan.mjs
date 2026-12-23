@@ -12,7 +12,7 @@ for (const { shot, r } of only.length ? only : shots) {
   const s = shots.find((x) => x.shot === shot);
   const soft = ['lantern', 'helipad'].includes(SHOTS[s.shot].level);
   const a = r ? r[0] : Math.max(0, s.in - HANDLE), b = r ? r[1] : s.out + HANDLE;
-  const n = s.hud ? 1 : Math.max(1, Math.round((b - a) / (soft ? (s.ss === 1 ? 75 : 55) : 100)));
+  const n = s.hud ? 1 : Math.max(1, Math.round((b - a) / (soft ? 27 : 100)));
   for (let i = 0; i < n; i++) include.push({ shot: s.shot, from: Math.round(a + ((b - a) * i) / n), to: Math.round(a + ((b - a) * (i + 1)) / n), ss: s.ss ?? 1.5, hud: s.hud ? '--hud' : '', os: soft ? 'ubuntu-latest' : 'macos-15', gpu: soft ? '' : 'metal' });
 }
 console.info(JSON.stringify({ include }));
