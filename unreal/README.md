@@ -29,8 +29,12 @@ Steps that use the graphics card wait until the PC has been untouched for 15 min
 
 ## Where it stands (23 December 2026)
 
-Done: every asset, the map, the lights, the set dressing. Pictures from the same spot as the browser game hold up well.
-Not yet: the game code has never been compiled (no C++ tools on the PC yet), and the people in the pictures have only been seen in their rest pose; the fix is in and waits for the next run.
+Lantern Row plays from start to finish: four fights, checkpoints, slow motion, dives, ragdolls, breakables, the last-one-down camera, score.
+Built with Unreal 5.6.1 and Visual Studio Build Tools 2022 (MSVC 14.38, Windows SDK 22621). On an RTX 5090 at 1440p it averages about 110 frames a second.
+The game plays itself for testing: `python look.py build:test` (in the editor's engine) or `python look.py exe` (the finished game); read `Shots/report.txt`.
+`python look.py unpack build:compile "content:materials,meshes,people,map" build:test build:package shortcut` does everything.
+
+Known: brief hitches (about 1 frame in 100 takes over 22 ms), rain smears when the camera swings, no main menu, one level.
 
 ## Controls
 

@@ -164,9 +164,11 @@ void ASbFoe::Place()
 	{
 		// Nowhere to hide: keep moving sideways in the open.
 		const FVector Out = (GetActorLocation() - R->GetActorLocation()).GetSafeNormal2D(), Across(-Out.Y, Out.X, 0);
-		Spot = R->GetActorLocation() + Out * Want + Across * Rng.FRandRange(-300.f, 300.f);
+		// Up on the bridge, or down below it, stay on your own level.
+		const bool bLevel = FMath::Abs(GetActorLocation().Z - R->GetActorLocation().Z) < 150.0;
+		Spot = bLevel ? R->GetActorLocation() + Out * Want + Across * Rng.FRandRange(-300.f, 300.f) : GetActorLocation();
 		FNavLocation On;
-		if (const UNavigationSystemV1* Nav = UNavigationSystemV1::GetCurrent(GetWorld())) if (Nav->GetRandomReachablePointInRadius(Spot, 250.f, On)) Spot = On.Location;
+		if (const UNavigationSystemV1* Nav = UNavigationSystemV1::GetCurrent(GetWorld())) if (Nav->GetRandomReachablePointInRadius(Spot, bLevel ? 250.f : 420.f, On)) Spot = On.Location;
 	}
 	Go(Spot, Def.Run);
 	Until = 2.5f + static_cast<float>(FVector::Dist2D(Spot, GetActorLocation())) / Def.Run * 1.9f;

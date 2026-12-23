@@ -6,9 +6,11 @@
 #include "Slowburn.h"
 #include "Camera/CameraComponent.h"
 #include "HAL/PlatformMisc.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "UnrealClient.h"
@@ -101,6 +103,9 @@ void ASbAutoPilot::Tick(float DeltaSeconds)
 	}
 	R->Drive();
 
+	if (Was <= 0.f)
+		for (TActorIterator<ARecastNavMesh> It(GetWorld()); It; ++It)
+			Log.Add(FString::Printf(TEXT("ways: squares of %.0f cm, body %.0f cm"), It->GetCellSize(ENavigationDataResolution::Default), It->AgentRadius));
 	if (T > NextNote)
 	{
 		NextNote = T + 2.5f;
