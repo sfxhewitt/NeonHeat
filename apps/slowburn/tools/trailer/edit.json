@@ -1,16 +1,157 @@
 {
-  "fps": 60,
-  "shots": [
-    { "shot": "arrive", "in": 0, "out": 264 },
-    { "shot": "wait", "in": 0, "out": 105 },
-    { "shot": "row", "in": 0, "out": 206 },
-    { "shot": "noodles", "in": 14, "out": 127 },
-    { "shot": "brawl", "in": 0, "out": 75, "hud": true },
-    { "shot": "rail", "in": 10, "out": 122 },
-    { "shot": "club", "in": 12, "out": 125 },
-    { "shot": "barrel", "in": 6, "out": 81 },
-    { "shot": "auditor", "in": 12, "out": 87 },
-    { "shot": "still", "in": 0, "out": 345 },
-    { "shot": "end", "in": 0, "out": 290, "ss": 1 }
-  ]
+ "fps": 60,
+ "shots": [
+  {
+   "shot": "arrive",
+   "in": 0,
+   "out": 264,
+   "music": {
+    "level": [
+     0.2,
+     0.3
+    ]
+   }
+  },
+  {
+   "shot": "wait",
+   "in": 0,
+   "out": 105,
+   "music": {
+    "level": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "shot": "row",
+   "in": 0,
+   "out": 206,
+   "music": {
+    "slow": true,
+    "level": [
+     0.8,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "noodles",
+   "in": 14,
+   "out": 127,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "brawl",
+   "in": 0,
+   "out": 75,
+   "hud": true,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "rail",
+   "in": 10,
+   "out": 122,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "club",
+   "in": 12,
+   "out": 125,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "barrel",
+   "in": 6,
+   "out": 81,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "auditor",
+   "in": 12,
+   "out": 87,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "still",
+   "in": 0,
+   "out": 345,
+   "music": {
+    "slow": true,
+    "level": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "shot": "end",
+   "in": 0,
+   "out": 290,
+   "ss": 1,
+   "music": {
+    "level": [
+     1,
+     1
+    ]
+   }
+  }
+ ],
+ "fromBar": 28.86,
+ "words": [
+  {
+   "shot": "arrive",
+   "from": 36,
+   "to": 138,
+   "text": "They took a friend of mine tonight."
+  },
+  {
+   "shot": "arrive",
+   "from": 146,
+   "to": 246,
+   "text": "In the rain, too."
+  },
+  {
+   "shot": "still",
+   "from": 58,
+   "to": 150,
+   "text": "I was out of patience."
+  },
+  {
+   "shot": "still",
+   "from": 156,
+   "to": 256,
+   "text": "Time, I had plenty of."
+  }
+ ]
 }

@@ -249,7 +249,7 @@ h.exact = S.n >= 16 && boom < 0 ? S.v3([S.can.pos.x, S.can.pos.y + 0.12, S.can.p
       const { V, ease, lerp } = S;
       S.cine = (t) => {
         const k = t / 5.4;
-        S.look(new V(lerp(-0.15, 0.15, k), lerp(2.0, 2.05, k), lerp(-26.2, -25.4, k)), new V(0, lerp(5.6, 5.75, k), -10), 46);
+        S.look(new V(lerp(-0.2, 0.2, k), 2.0, lerp(-28.5, -27.6, k)), new V(0, 7.5, -10), 46);
       };
       void ease;
     },
